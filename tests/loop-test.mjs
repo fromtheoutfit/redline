@@ -3768,11 +3768,16 @@ function samePrefix(name, first, second, n) {
   // A reshape is asked for every field the checks read.
   const bounced = await go('defer: a bounced plan reshapes a deferral', { ...baseArgs, deferrals: goAhead('R1-1') }, { reviews: [[f('R1-1', 'correctness')], []], defer: ['R1-1'], planBounce: 1, commitIds: [['R1-1']] })
   check('defer: the reshape prompt asks for the mitigation and the drafted issue', bounced.res.status === 'done' && (pick(bounced.calls, 'reshape r1 #1') || { prompt: '' }).prompt.includes('its drafted issue as title, found, why and fullFix'), [bounced.res.status, bounced.res.error])
-  // Each drafted issue's body field is asked for as one paragraph (#97, R3-3): a field with a line
-  // break is escaped whole, its code spans included, so the shape, reshape and resolve prompts ask
-  // for one paragraph with code in inline spans.
-  const oneParagraph = 'found, why and fullFix each as one paragraph with no line break'
-  check('defer: the shape, reshape and resolve prompts ask for each drafted issue field as one paragraph', [(pick(mitigated.calls, 'shape r1') || { prompt: '' }).prompt, (pick(bounced.calls, 'reshape r1 #1') || { prompt: '' }).prompt, (pick(resolved.calls, 'resolve r1') || { prompt: '' }).prompt].every((p) => p.includes(oneParagraph)), 'shape r1, reshape r1 #1, resolve r1')
+  // No prompt asks for a drafted issue's field as one paragraph any more (#88, decision 17). #97,
+  // R3-3 asked the shaper and the resolve agent for it because a field with a line break was
+  // escaped whole, its code included; the block rule keeps a field's code as written (#101), so the
+  // sentence's reason is false and it is gone from the shape, reshape and resolve prompts, which
+  // close over the place it stood.
+  const shapeAsked = (pick(mitigated.calls, 'shape r1') || { prompt: '' }).prompt
+  const reshapeAsked = (pick(bounced.calls, 'reshape r1 #1') || { prompt: '' }).prompt
+  const resolveAsked = (pick(resolved.calls, 'resolve r1') || { prompt: '' }).prompt
+  check('defer: no shape, reshape or resolve prompt asks for a drafted issue field as one paragraph', [shapeAsked, reshapeAsked, resolveAsked].every((p) => p !== '' && !/one paragraph|no line break|escaped whole/.test(p)), 'shape r1, reshape r1 #1, resolve r1')
+  check('defer: each prompt closes over the place the sentence stood', shapeAsked.includes('it always carries a drafted issue that stands on its own. Every decided entry under Decisions in shape.md') && reshapeAsked.includes('becomes a judgment call, never a quiet change.\n') && /stays pending and goes under unresolved[^\n]*\n\nReturn only the JSON your instructions specify\./.test(resolveAsked), [shapeAsked.slice(shapeAsked.indexOf('stands on its own'), shapeAsked.indexOf('stands on its own') + 120), reshapeAsked.slice(reshapeAsked.indexOf('never a quiet change'), reshapeAsked.indexOf('never a quiet change') + 120), resolveAsked.slice(-260)])
 
   // A decline that points at follow-up work is warned about, one case per form, beside the
   // reasons that stand and a "could not confirm" that names a later test. The forms include the

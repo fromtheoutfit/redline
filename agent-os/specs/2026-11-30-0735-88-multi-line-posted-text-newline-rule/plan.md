@@ -1375,7 +1375,7 @@ The shared pin was also seen red from the workflow's side: three mutations of `i
 - **Task 9** runs Table B again on the script as built, with the same forged bodies.
 
 
-### Task 6: Table C (2026-11-30)
+### Task 6: Table C (2026-11-30, `11d7f98`)
 
 **Red, then green.** With the pins written, `node tests/loop-test.mjs` run against the workflow file as Task 5's commit left it printed `2225 checks passed, 8 failed`. As built it prints `2233 checks passed, 0 failed`.
 
@@ -1406,4 +1406,23 @@ The shared pin was also seen red from the workflow's side: three mutations of `i
 - C15, the fence is two longer than the longest run: `2230 checks passed, 3 failed`
 
 **For the tasks after this one.** Task 9's sweep expects a finish call to differ only where its comment holds a run of three backticks, and a review or shape call only where its text holds a line of three angle brackets.
+
+
+### Task 7: remove `DRAFT_FORM` (2026-11-30)
+
+**Red, then green.** With the pin inverted, `node tests/loop-test.mjs` run against the workflow file as Task 6's commit left it printed `2232 checks passed, 2 failed`. As built it prints `2234 checks passed, 0 failed`.
+
+**What was built.** The constant `DRAFT_FORM` and its comment are gone from `workflows/redline-loop.js`, and with them the sentence in the shape prompt, in a Redline round's reshape prompt and in the resolve prompt (decision 17). Each prompt closes over the place the sentence stood: no doubled space, no empty line left behind. The comment above `issueDraft` had already lost its mention of the sentence in Task 3.
+
+**The pins.** The check that the three prompts asked for one paragraph is replaced by two: none of the three holds the words "one paragraph", "no line break" or "escaped whole", and each reads on over the seam.
+
+**Where it differs from the plan.** Nothing. Two places still say what the sentence said, and are changed where the plan puts them: the paragraph of `docs/running.md` under "How the review is posted" (Task 8), and line 48 of the workflow/agents standard (the retrospective, Task 10).
+
+**Mutations.** 3, each putting the sentence back into one prompt, each run through the harness loaded against a mutated copy in the temp directory. Each printed a count and went red.
+
+- D01, the shape prompt asks for one paragraph again: `2232 checks passed, 2 failed`
+- D02, the reshape prompt asks for one paragraph again: `2232 checks passed, 2 failed`
+- D03, the resolve prompt asks for one paragraph again: `2232 checks passed, 2 failed`
+
+**For the tasks after this one.** Task 9's sweep expects every shape call, every reshape call of a Redline round and every resolve call to differ from `cf9be0c` by this sentence and nothing else.
 
