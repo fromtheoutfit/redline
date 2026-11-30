@@ -1295,7 +1295,7 @@ The same as built, and a quote with and without its closing mark:
 - **Task 8.** README Known limits has to name: a backtick shown as a plain character where a text leaves one open or is escaped whole; a path holding a backtick posted in a longer run; a login the session wrote in a restatement no longer a mention.
 
 
-### Task 5: readers by position (2026-11-30)
+### Task 5: readers by position (2026-11-30, `9882818`)
 
 **Red, then green.** With the cases and fixtures written, `tests/gh-test.sh` run against the script as Task 4's commit left it printed `291 passed, 11 failed`. As built it prints `302 passed, 0 failed`. `node tests/loop-test.mjs` prints `2215 checks passed, 0 failed`, with the shared pin for `inCode` added. CI's `shellcheck -S warning` over `scripts/*.sh`, `tests/*.sh` and `.claude/redline/checks.sh` printed nothing and exited 0 (shellcheck 0.11.0).
 
@@ -1373,4 +1373,37 @@ The shared pin was also seen red from the workflow's side: three mutations of `i
 
 - **Task 8.** `docs/running.md` has to say what each reader takes. README Known limits has to name: a finding whose inline comment was deleted by hand is not read back; the issue lookup reads a body's last line, so an issue someone added text below is not found; a title posted before 0.5.2 with a line break reads back cut at its first line.
 - **Task 9** runs Table B again on the script as built, with the same forged bodies.
+
+
+### Task 6: Table C (2026-11-30)
+
+**Red, then green.** With the pins written, `node tests/loop-test.mjs` run against the workflow file as Task 5's commit left it printed `2225 checks passed, 8 failed`. As built it prints `2233 checks passed, 0 failed`.
+
+**What was built.** `finishPrompt` opens and closes its fence with a run one backtick longer than the longest in the comment, three at least (C4). `delimited` writes the PR description, in the review and the shape prompt, and a teammate's review body, in a human pass's shape prompt, between lines one longer than the longest line of angle brackets in the text, three at least (C7 to C9).
+
+**How the pins read a prompt.** As an agent that takes the prompt as written would: the text is the lines after the opening line, up to the first line that closes it. Under the old prompts that reading stops at the comment's first fence line, or at the description's `>>>` line.
+
+**Where it differs from the plan.** Nothing in what was built. Two details the plan left open are in the build defaults in `shape.md`: a line of angle brackets counts with spaces around it and between lone carriage returns, and both delimiter lines grow together.
+
+**Pins that held before the task** are the three that say a text with no run of three backticks, or no line of three angle brackets, keeps its prompt. Each is seen red under a mutation: the fence of three under C15, the two on the delimiter lines under C13 and C14.
+
+**Mutations.** 15, each run through the harness loaded against a mutated copy in the temp directory. Fourteen printed a count and went red. C03 stops the harness instead: with a fence that may be shorter than three, the harness's own reader finds no fence in a finish prompt and throws.
+
+- C01, the fence is always three backticks: `2229 checks passed, 4 failed`
+- C02, the fence is as long as the longest run: `2229 checks passed, 4 failed`
+- C03, the fence may be shorter than three: no count printed: no count: the harness stopped
+- C04, the lines are always three: `2229 checks passed, 4 failed`
+- C05, only a line of > counts: `2231 checks passed, 2 failed`
+- C06, only a line of < counts: `2231 checks passed, 2 failed`
+- C07, a line with spaces around it does not count: `2231 checks passed, 2 failed`
+- C08, the lines are as long as the longest line in the text: `2229 checks passed, 4 failed`
+- C09, the review prompt keeps its lines of three: `2232 checks passed, 1 failed`
+- C10, the shape prompt keeps its lines of three: `2232 checks passed, 1 failed`
+- C11, a human pass keeps its lines of three: `2231 checks passed, 2 failed`
+- C12, a lone carriage return ends no line: `2232 checks passed, 1 failed`
+- C13, the lines may be shorter than three: `2232 checks passed, 1 failed`
+- C14, the lines are two longer than the longest line in the text: `2227 checks passed, 6 failed`
+- C15, the fence is two longer than the longest run: `2230 checks passed, 3 failed`
+
+**For the tasks after this one.** Task 9's sweep expects a finish call to differ only where its comment holds a run of three backticks, and a review or shape call only where its text holds a line of three angle brackets.
 

@@ -76,7 +76,8 @@ function mock(scenario) {
     }
     if (t === 'redline:redline-github') {
       if (opts.label.startsWith('gather')) {
-        return { number: 114, title: 'T', body: 'PR BODY TEXT', state: 'OPEN', baseRefName: 'main', headRefName: 'redline-seed-3', headRefOid: scenario.heads ? scenario.heads.shift() : 'a'.repeat(40), url: 'https://github.com/example/repo/pull/114', error: '' }
+        // scenario.description (#88) is the pull request's description, in place of the default.
+        return { number: 114, title: 'T', body: scenario.description !== undefined ? scenario.description : 'PR BODY TEXT', state: 'OPEN', baseRefName: 'main', headRefName: 'redline-seed-3', headRefOid: scenario.heads ? scenario.heads.shift() : 'a'.repeat(40), url: 'https://github.com/example/repo/pull/114', error: '' }
       }
       if (opts.label.startsWith('post')) {
         // A dry run posts nothing, as the real agent answers it: no review, no comments.
@@ -575,9 +576,13 @@ function schemaFaults(schema, value, at = '') {
 }
 // What every shape, human-pass and reshape prompt asks of a finding's files (#100).
 const FILES_ASKED = 'an empty list when it has no task'
+// The comment a finish prompt gives the GitHub agent to write: the text inside the fence the
+// prompt opens, which is longer than three backticks when the comment holds a run of three (#88).
 const comment = (calls, label) => {
   const p = pick(calls, label).prompt
-  return p.slice(p.indexOf('```markdown\n') + 12, p.lastIndexOf('\n```'))
+  const fence = /(`{3,})markdown\n/.exec(p)
+  const from = fence.index + fence[0].length
+  return p.slice(from, p.indexOf(`\n${fence[1]}\n`, from))
 }
 const replies = (calls, label) => {
   const call = pick(calls, label)
@@ -2928,6 +2933,63 @@ function samePrefix(name, first, second, n) {
     const aside = await go('posted value: a set-aside line and its note', { ...covArgs, scope: 'correctness' }, { reviews: [[f('R1-1', 'correctness'), f('R1-2', 'nit', { file: one, title: span })], []], commitIds: [['R1-1']], coverage: [listed, listed], coverageOut: [accounted, [{ index: 1, outcome: 'settled', ref: 'R1-1' }, accounted[1], accounted[2]]] })
     const asideBody = review(aside.calls, 'post r1').body
     check('posted value: a set-aside line, the note of one collapsed into it, and a line declined under the scope name the path the same way', asideBody.includes('\n- ``app/a`b.php:9`` · the summary `<b>x</b> @param` here · refuted: because\n') && asideBody.includes('\n- `app/z.php:4` · the same again · duplicate: candidate 2 (candidate 2, ``app/a`b.php:9``: refuted)\n') && asideBody.includes('\n- R1-2 · ``app/a`b.php:1`` · ' + span + '\n'), asideBody)
+  }
+
+  // The texts a prompt hands an agent inside a fence or between delimiter lines (#88, decision 16;
+  // the spec's Table C). The finish prompt gives the comment to write inside a fence of backticks.
+  // A comment that holds a fenced block closed that fence at its own first fence line, so the
+  // fence is now one backtick longer than the longest run in the comment, and three at least. The
+  // review and the shape prompts give the PR description, and a human pass's shape prompt the
+  // teammate's review body, between a line of `<` and a line of `>`. A line of `>` in the text read
+  // as the end, so the two lines are now one longer than any line of angle brackets in it, and
+  // three at least. A text that holds neither keeps the prompt it had.
+  {
+    // The text as an agent that reads the prompt as written takes it: the lines after the opening
+    // line, up to the first line that closes it, with the opening and the closing line.
+    const fencedIn = (p) => {
+      const lines = p.split('\n')
+      const open = lines.findIndex((l) => /^`{3,}markdown$/.test(l))
+      const run = lines[open].length - 'markdown'.length
+      const close = lines.findIndex((l, i) => i > open && new RegExp('^ {0,3}`{' + run + ',}[ \\t]*$').test(l))
+      return [lines[open], lines.slice(open + 1, close).join('\n'), lines[close], lines.slice(close + 1, close + 3).join('\n')]
+    }
+    const between = (p, lead) => {
+      const lines = p.split('\n')
+      const open = lines.findIndex((l, i) => /^<{3,}$/.test(l) && i > 0 && lines[i - 1].startsWith(lead))
+      const close = lines.findIndex((l, i) => i > open && /^>+$/.test(l.trim()) && l.trim().length >= lines[open].length)
+      return [lines[open], lines.slice(open + 1, close).join('\n'), lines[close]]
+    }
+    const fenceEnd = 'The guard is already there:\n\n```php\nif ($a < $b) { return; }\n```'
+    const four = 'It quotes a fence:\n\n````\n```\nx\n```\n````'
+    const held = await go('table C: a handoff that holds fenced blocks', baseArgs, { reviews: [[f('R1-1', 'correctness'), f('R1-2', 'correctness')], []], decline: ['R1-1', 'R1-2'], reason: { 'R1-1': fenceEnd, 'R1-2': four }, commitIds: [[]] })
+    const heldPrompt = pick(held.calls, 'handoff comment').prompt
+    const [heldOpen, heldText, heldClose, heldAfter] = fencedIn(heldPrompt)
+    check('table C: a comment that holds a run of four backticks is given inside a fence of five', held.res.status === 'done' && heldOpen === '`````markdown' && heldClose === '`````', [held.res.status, held.res.error, heldOpen, heldClose])
+    check('table C: the comment sits whole inside the prompt\'s fence, its own fences as written, and the step after it follows the closing line', heldText.startsWith('Redline handoff\n') && heldText.includes('\n  ```php\n  if ($a < $b) { return; }\n  ```\n') && heldText.includes('\n  ````\n  ```\n  x\n  ```\n  ````\n') && heldText.endsWith('\n\n  · decided by: redline') && heldAfter.startsWith('\nStep 2. '), [heldText, heldAfter])
+    check('table C: the harness reads the same comment out of the prompt', comment(held.calls, 'handoff comment') === heldText, comment(held.calls, 'handoff comment'))
+    const three = await go('table C: a handoff that holds a run of three backticks', baseArgs, { reviews: [[f('R1-1', 'correctness')], []], decline: ['R1-1'], reason: { 'R1-1': fenceEnd }, commitIds: [[]] })
+    check('table C: a comment whose longest run is three is given inside a fence of four', fencedIn(pick(three.calls, 'handoff comment').prompt)[0] === '````markdown' && fencedIn(pick(three.calls, 'handoff comment').prompt)[1].endsWith('\n\n  · decided by: redline'), fencedIn(pick(three.calls, 'handoff comment').prompt))
+    const plain = await go('table C: a handoff with no fenced block', baseArgs, { reviews: [[f('R1-1', 'correctness', { title: 'holds ``a`b`` in a span' })], []], decline: ['R1-1'], commitIds: [[]] })
+    const plainPrompt = pick(plain.calls, 'handoff comment').prompt
+    check('table C: a comment whose longest run is two keeps the fence of three, so its prompt is as it was', plainPrompt.includes('\n\n```markdown\nRedline handoff\n') && plainPrompt.includes('\n- **R1-1** holds ``a`b`` in a span: declined: the spec keeps R1-1 as it is on purpose · decided by: redline\n```\n\nStep 2. ') && comment(plain.calls, 'handoff comment').endsWith(' · decided by: redline'), plainPrompt)
+
+    // The PR description, in the review prompt and in the shape prompt.
+    const marked = 'Intro.\n>>>\nAfter a line of three.\n  <<<<  \nThe end.'
+    const described = await go('table C: a PR description that holds lines of angle brackets', baseArgs, { reviews: [[f('R1-1', 'correctness')], []], description: '\n' + marked + '\n', commitIds: [['R1-1']] })
+    check('table C: the review prompt gives the description between lines one longer than its longest line of angle brackets, whole', described.res.status === 'done' && JSON.stringify(between(pick(described.calls, 'review r1').prompt, 'PR description:')) === JSON.stringify(['<<<<<', marked, '>>>>>']), [described.res.status, between(pick(described.calls, 'review r1').prompt, 'PR description:')])
+    check('table C: the shape prompt gives the description the same way', JSON.stringify(between(pick(described.calls, 'shape r1').prompt, 'PR description, as the reviewer read it:')) === JSON.stringify(['<<<<<', marked, '>>>>>']), between(pick(described.calls, 'shape r1').prompt, 'PR description, as the reviewer read it:'))
+    const quoted = await go('table C: a PR description with a blockquote and no line of three', baseArgs, { reviews: [[f('R1-1', 'correctness')], []], description: 'Intro.\n> quoted\n>\n>> deeper\n>>\nThe end.', commitIds: [['R1-1']] })
+    check('table C: a description whose longest line of angle brackets is two keeps the lines of three, so its prompts are as they were', pick(quoted.calls, 'review r1').prompt.includes('\nPR description:\n<<<\nIntro.\n> quoted\n>\n>> deeper\n>>\nThe end.\n>>>') && pick(quoted.calls, 'shape r1').prompt.includes('PR description, as the reviewer read it:\n<<<\nIntro.\n> quoted\n>\n>> deeper\n>>\nThe end.\n>>>'), pick(quoted.calls, 'review r1').prompt)
+
+    check('table C: a description with no line of angle brackets keeps the lines of three too', pick(held.calls, 'review r1').prompt.includes('\nPR description:\n<<<\nPR BODY TEXT\n>>>') && pick(held.calls, 'shape r1').prompt.includes('PR description, as the reviewer read it:\n<<<\nPR BODY TEXT\n>>>'), pick(held.calls, 'review r1').prompt)
+
+    // A human pass's shape prompt: the teammate's review body.
+    const hf = { id: 'H1-1', file: 'app/x.php', line: 1, side: 'RIGHT', category: 'human', severity: 'medium', confidence: 'confirmed', title: 'comment H1-1', description: 'Please change H1-1.', proposedFix: '', needsDecision: false, knownAs: '', source: '@marcamos', commentId: 900, threadId: 900, reviewId: 7 }
+    const said = 'Two things inline.\n>>>\nAnd one general.'
+    const reviewed = await go('table C: a teammate\'s review body that holds a line of three', { ...baseArgs, firstRound: 3, revise: { kind: 'human', n: 1, reviewer: 'marcamos', reviewIds: [7], body: said, specFolder: 'agent-os/specs/2026-10-20-1600-114-human-review-1', findings: [hf], commentIds: { 'H1-1': 900 }, posted: true } }, { reviews: [[]], commitIds: [['H1-1']] })
+    const returned = await go('table C: a teammate\'s review body whose line of three sits between lone carriage returns', { ...baseArgs, firstRound: 3, revise: { kind: 'human', n: 1, reviewer: 'marcamos', reviewIds: [7], body: 'Two things inline.\r>>>\rAnd one general.', specFolder: 'agent-os/specs/2026-10-20-1600-114-human-review-1', findings: [hf], commentIds: { 'H1-1': 900 }, posted: true } }, { reviews: [[]], commitIds: [['H1-1']] })
+    check('table C: a line of angle brackets between lone carriage returns counts as a line', pick(returned.calls, 'shape h1').prompt.includes('no file and no line):\n<<<<\nTwo things inline.\r>>>\rAnd one general.\n>>>>'), pick(returned.calls, 'shape h1').prompt)
+    check('table C: a human pass\'s shape prompt gives the teammate\'s review body between lines of four, whole', JSON.stringify(between(pick(reviewed.calls, 'shape h1').prompt, 'The review\'s body, as @marcamos wrote it')) === JSON.stringify(['<<<<', said, '>>>>']), [reviewed.res.status, reviewed.res.error, between(pick(reviewed.calls, 'shape h1').prompt, 'The review\'s body, as @marcamos wrote it')])
   }
 
   // The agent files whose text is posted in a comment or a reply carry the backtick sentence,

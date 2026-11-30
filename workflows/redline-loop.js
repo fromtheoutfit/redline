@@ -1653,9 +1653,24 @@ function unfenced(line) {
 // comment's path line by the same rule, and prior-findings reads the longer run back.
 function inCode(value) {
   const text = String(value)
-  const run = '`'.repeat(Math.max(0, ...[...text.matchAll(/`+/g)].map((m) => m[0].length)) + 1)
+  const run = '`'.repeat(longestRun(text) + 1)
   const pad = /^`|`$/.test(text) ? ' ' : ''
   return `${run}${pad}${text}${pad}${run}`
+}
+
+// The length of the longest run of backticks in a text, 0 when it holds none.
+function longestRun(text) {
+  return Math.max(0, ...[...text.matchAll(/`+/g)].map((m) => m[0].length))
+}
+
+// A text a prompt gives an agent to read, between a line of `<` and a line of `>` (#88, decision
+// 16; the spec's Table C): the PR description, or a teammate's review body. A line of `>` in the
+// text reads as the end of it, so the two lines are one longer than the longest line of angle
+// brackets the text holds, and three at least. A text with no such line of three keeps the lines
+// of three, so its prompt is as it was.
+function delimited(text) {
+  const longest = Math.max(2, ...text.split(/\r\n?|\n/).map((line) => line.trim()).filter((line) => /^(?:<+|>+)$/.test(line)).map((line) => line.length))
+  return `${'<'.repeat(longest + 1)}\n${text}\n${'>'.repeat(longest + 1)}`
 }
 
 // A title read back from GitHub (redline-gh.sh prior-findings) as the finder or the verifier
@@ -2282,9 +2297,7 @@ function reviewPrompt(round, reviewed, range, facts, history, source, candidates
     `- Your scratch Pest test, if you write one: ${scratchTest('reviewer', `r${round}`)}`,
     '',
     'PR description:',
-    '<<<',
-    (facts.body || '').trim(),
-    '>>>',
+    delimited((facts.body || '').trim()),
   ]
   if (history.length) {
     // With candidates, the header carries the decline-reopen exception (#94, R1-1), so it agrees
@@ -2661,7 +2674,7 @@ function shapePrompt(round, specFolder, reviewed, inScope, prBody) {
     ? '\nThis round has no correctness findings: it is the final nit round, and the plan covers the nits only.\n'
     : ''
   const description = typeof prBody === 'string'
-    ? `PR description, as the reviewer read it:\n<<<\n${prBody.trim()}\n>>>`
+    ? `PR description, as the reviewer read it:\n${delimited(prBody.trim())}`
     : `PR description: read it with \`${GH} pr ${pr}\` (the body field).`
   return `This is a Redline run; follow shape-spec in unattended mode.
 
@@ -2692,7 +2705,7 @@ Return only the JSON object your instructions specify: specFolder, findings (for
 function humanShapePrompt(pass, record, inScope) {
   const human = record.human
   const body = human.body.trim() !== ''
-    ? `The review's body, as ${pass.reviewer} wrote it (when it is a finding below, that finding has no file and no line):\n<<<\n${human.body.trim()}\n>>>`
+    ? `The review's body, as ${pass.reviewer} wrote it (when it is a finding below, that finding has no file and no line):\n${delimited(human.body.trim())}`
     : 'The review has no body text; every finding is an inline comment.'
   return `This is a Redline run; follow shape-spec in unattended mode.
 
@@ -3071,15 +3084,19 @@ function finishPrompt(kind, specFolder, file, content) {
   const operation = kind === 'handoff'
     ? 'comment (the Redline handoff) and request-review'
     : kind === 'cap-hit' ? 'comment (the cap-hit comment)' : 'comment (the Redline human review summary; the reviewer is already on the PR, so no handoff and no review request)'
+  // The comment sits inside a fence one backtick longer than the longest run it holds, and three
+  // at least (#88, decision 16; the spec's Table C): a comment that holds a fenced block, in a
+  // reason or in an earlier reply, would close a fence of three at its own first fence line.
+  const fence = '`'.repeat(Math.max(3, longestRun(content) + 1))
   return `${RUN_LINE}
 
 Operation: ${operation}. PR #${pr}. Spec folder: ${abs(specFolder)}. postToGitHub: ${postToGitHub}. Do not touch the PR description; it is not part of this operation.
 
 Step 1. Write this file with the Write tool, byte for byte: ${abs(file)}
 
-\`\`\`markdown
+${fence}markdown
 ${content}
-\`\`\`
+${fence}
 
 ${post}
 

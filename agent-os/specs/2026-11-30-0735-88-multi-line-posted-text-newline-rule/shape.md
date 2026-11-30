@@ -152,6 +152,13 @@ Build defaults of Task 5 (not asked: each follows from decisions 12, 13 and 23):
 - **An earlier fixture is edited:** `tests/gh-fixtures/reviews-18.json`. Its finding with no file had no comment and no marker, which `place` never leaves: the body now ends with the moved block `place` writes for it. No earlier case's expected text changes in `tests/gh-test.sh`.
 - **`docs/scripts.md` quotes the script's header,** and is updated with it in the same commit.
 
+Build defaults of Task 6 (not asked: each follows from decision 16 and Table C):
+
+- **The finish prompt's fence** is one backtick longer than the longest run of backticks in the comment, and three at least. A comment whose longest run is two or less keeps the fence of three, so its prompt is as it was.
+- **The delimiter lines** around a PR description or a teammate's review body are one longer than the longest line of `<` or of `>` in the text, and three at least. A line counts with spaces around it, and between lone carriage returns. A blockquote's bare `>` or `>>` line changes nothing.
+- **One helper, `delimited`,** writes all three texts; `inCode` and the fence share `longestRun`.
+- **The harness** reads a comment out of the fence the prompt opens, and its mock gains the knob `scenario.description`.
+
 Shaping defaults (recorded, not asked; shown in the plan and approved with it):
 
 - **Layout of a multi-line text.**
