@@ -687,9 +687,11 @@ case "$cmd" in
                    then ($all | map(select(.in_reply_to_id == $cid and ((.body // "") | test("^Redline round [0-9]+: ")))) | sort_by(.id) | last)
                    else ($issue_comments | map(select((.body // "") | test("^<!-- redline:" + $f.id + " -->\n\\*\\*" + $f.id + "\\*\\* · [^\n]*from the Redline round " + ($n | tostring) + " review body\n"))) | sort_by(.id) | last)
                    end) as $reply
+                # A reply is read by its place (#144, R1-2): from its first line, or from its fourth
+                # behind a marker (an issue comment), with its round prefix taken off there once.
                 | {id: $f.id, round: $n, review_id: $r.id, category: $f.category, severity: $f.severity, confidence: $f.confidence,
                    file: $f.file, line: ($f.line | tonumber), title: $t.title, comment_id: $cid, body: ($root.body // ""),
-                   reply: (if $reply == null then null else {id: $reply.id, body: ($reply.body | sub("^Redline round [0-9]+: "; "") | sub("^[\\s\\S]*?Redline round [0-9]+: "; ""))} end),
+                   reply: (if $reply == null then null else {id: $reply.id, body: ($reply.body | split("\n") | (if (.[0] // "") | startswith("<!-- redline:") then .[3:] else . end) | join("\n") | sub("^Redline round [0-9]+: "; ""))} end),
                    carried_from: ($t.from // ""), carried_to: "", disposition: ""}] as $list
             | $list | map(. as $p
                 | ($list | map(select(.carried_from == $p.id)) | first) as $later

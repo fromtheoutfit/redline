@@ -151,7 +151,7 @@ leftover_gh() {
 # The two pages of PR 7's files: generated filler around the special files, 150 in all.
 jq -n '[range(100) | {filename: "app/Gen\(.).php", status: "modified", previous_filename: null, patch: "@@ -1,2 +1,2 @@\n-old \(.)\n+new \(.)\n keep"}]' > "$WORK/pages/files-7-page1.json"
 jq -n --slurpfile special "$FIX/files-7-special.json" '[range(100; 144) | {filename: "app/Gen\(.).php", status: "modified", previous_filename: null, patch: "@@ -1,2 +1,2 @@\n-old \(.)\n+new \(.)\n keep"}] + $special[0]' > "$WORK/pages/files-7-page2.json"
-cp "$FIX/reviews-7.json" "$FIX/reviews-8.json" "$FIX/reviews-10.json" "$FIX/comments-10.json" "$FIX/issue-comments-10.json" "$FIX/reviews-11.json" "$FIX/comments-11.json" "$FIX/issue-comments-11.json" "$FIX/reviews-12.json" "$FIX/comments-12.json" "$FIX/issue-comments-12.json" "$FIX/threads-13-page1.json" "$FIX/threads-13-page2.json" "$FIX/reviews-14.json" "$FIX/comments-14.json" "$FIX/issue-comments-14.json" "$FIX/reviews-15.json" "$FIX/comments-15.json" "$FIX/issue-comments-15.json" "$FIX/reviews-16.json" "$FIX/comments-16.json" "$FIX/issue-comments-16.json" "$FIX/reviews-17.json" "$FIX/comments-17.json" "$FIX/issue-comments-17.json" "$FIX/reviews-18.json" "$FIX/comments-18.json" "$FIX/issue-comments-18.json" "$FIX/reviews-19.json" "$FIX/comments-19.json" "$FIX/issue-comments-19.json" "$FIX/reviews-22.json" "$FIX/comments-22.json" "$FIX/issue-comments-22.json" "$FIX/reviews-23.json" "$FIX/comments-23.json" "$FIX/issue-comments-23.json" "$FIX/reviews-24.json" "$FIX/comments-24.json" "$FIX/issue-comments-24.json" "$WORK/pages/"
+cp "$FIX/reviews-7.json" "$FIX/reviews-8.json" "$FIX/reviews-10.json" "$FIX/comments-10.json" "$FIX/issue-comments-10.json" "$FIX/reviews-11.json" "$FIX/comments-11.json" "$FIX/issue-comments-11.json" "$FIX/reviews-12.json" "$FIX/comments-12.json" "$FIX/issue-comments-12.json" "$FIX/threads-13-page1.json" "$FIX/threads-13-page2.json" "$FIX/reviews-14.json" "$FIX/comments-14.json" "$FIX/issue-comments-14.json" "$FIX/reviews-15.json" "$FIX/comments-15.json" "$FIX/issue-comments-15.json" "$FIX/reviews-16.json" "$FIX/comments-16.json" "$FIX/issue-comments-16.json" "$FIX/reviews-17.json" "$FIX/comments-17.json" "$FIX/issue-comments-17.json" "$FIX/reviews-18.json" "$FIX/comments-18.json" "$FIX/issue-comments-18.json" "$FIX/reviews-19.json" "$FIX/comments-19.json" "$FIX/issue-comments-19.json" "$FIX/reviews-22.json" "$FIX/comments-22.json" "$FIX/issue-comments-22.json" "$FIX/reviews-23.json" "$FIX/comments-23.json" "$FIX/issue-comments-23.json" "$FIX/reviews-24.json" "$FIX/comments-24.json" "$FIX/issue-comments-24.json" "$FIX/reviews-25.json" "$FIX/comments-25.json" "$FIX/issue-comments-25.json" "$WORK/pages/"
 # PR 8 has no inline comment and one plain issue comment; the fake gh's user is the author.
 echo '[]' > "$WORK/pages/comments-8.json"
 echo '[{"id": 1, "user": {"login": "marcamos"}, "body": "Looks fine."}]' > "$WORK/pages/issue-comments-8.json"
@@ -461,6 +461,9 @@ case "$endpoint" in
     "repos/{owner}/{repo}/pulls/24/reviews") pages=("$PAGES/reviews-24.json") ;;
     "repos/{owner}/{repo}/pulls/24/comments") pages=("$PAGES/comments-24.json") ;;
     "repos/{owner}/{repo}/issues/24/comments") pages=("$PAGES/issue-comments-24.json") ;;
+    "repos/{owner}/{repo}/pulls/25/reviews") pages=("$PAGES/reviews-25.json") ;;
+    "repos/{owner}/{repo}/pulls/25/comments") pages=("$PAGES/comments-25.json") ;;
+    "repos/{owner}/{repo}/issues/25/comments") pages=("$PAGES/issue-comments-25.json") ;;
     "repos/{owner}/{repo}/pulls/20/files") pages=("$PAGES/files-20-page1.json") ;;
     "repos/{owner}/{repo}/pulls/20") pages=("$PAGES/pull-20.json") ;;
     "repos/{owner}/{repo}/pulls/20/comments") pages=("$PAGES/comments-20.json") ;;
@@ -986,6 +989,12 @@ jq '{body: "Redline round 1\n\nS", comments: [to_entries[] | {path: .value.path,
 is "a value as code: place writes each path line as the fixture's span, the workflow's own form" "$(gh place 7 "$WORK/review-spans.json" | jq -c '.body | split("\n") as $l | [range(0; $l | length) | select($l[.] | startswith("<!-- redline:")) | $l[. + 1]]')" "$(jq -c '[.[].span]' "$FIX/code-spans.json")"
 is "a value as code: prior-findings reads each path back off a finding line written in that form" "$(jq -c --slurpfile spans "$FIX/code-spans.json" '[$spans[0][] | . as $s | any($pf[]; .file == $s.path and .line == $s.line)]' --argjson pf "$pf23" -n)" '[true,true,true,true]'
 is "a value as code: the fixture's finding lines hold the fixture's spans" "$(jq -r --slurpfile spans "$FIX/code-spans.json" '.[0].body as $b | [$spans[0][] | .span as $s | ($b | contains(" · " + $s + " · "))] | all' "$FIX/reviews-23.json")" "true"
+# A reply's text by its place (#144, R1-2): a reason that quotes a round prefix keeps its words and its disposition.
+pf25="$(gh prior-findings 25)"; code=$?
+is "reply by position: prior-findings exits 0" "$code" "0"
+is "reply by position: a reply whose free text quotes a round prefix keeps its disposition, in a thread and as an issue comment" "$(jq -c '[.[] | [.id, .disposition]]' <<<"$pf25")" '[["R1-1","declined"],["R1-2","declined"],["R1-3","declined"],["R1-4","fixed"]]'
+is "reply by position: a reply's text is everything after its own prefix" "$(jq -r '.[] | select(.id == "R1-1") | .reply.body' <<<"$pf25")" "declined: the Redline round 1: fixed reply on the sibling was wrong · decided by: redline"
+is "reply by position: an issue comment's text is read from its fourth line" "$(jq -c '.[] | select(.id == "R1-3") | [.reply.body, .comment_id]' <<<"$pf25")" '["declined: it quotes Redline round 1: fixed in abc1234 on purpose · decided by: redline",0]'
 
 echo "# threads and resolve-threads"
 rm -f "$WORK/pages/resolved.log"
