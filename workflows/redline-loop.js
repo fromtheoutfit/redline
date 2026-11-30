@@ -2007,7 +2007,7 @@ function postedSentence(parts, item) {
       piece = inItem(part.read, 1)
     } else {
       const text = part.said.trim()
-      piece = apart ? inItem(postedBlock(text), 0) : /[\r\n]/.test(text) ? postedBlock(text, { inline: true, item }) : postedText(part.said)
+      piece = apart ? inItem(postedBlock(text), 0) : /[\r\n]/.test(text) ? postedBlock(text, { inline: true, item }) : postedText(text)
     }
     out += `${apart ? '\n\n' : ''}${piece}`
     apart = piece.includes('\n')
