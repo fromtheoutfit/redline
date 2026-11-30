@@ -1981,9 +1981,13 @@ function plainSentence(...parts) {
 // workflow's words, and the owner's `decided by: @login` stays live. A free text that begins such
 // a paragraph is at the start of a line, so it is read as a block from its first line. `item` says
 // the sentence is a list item's (a handoff line): every later line is indented two spaces to stay
-// inside the item. A field and a reposted text always follow words of the workflow's on their line.
+// inside the item. A carriage return, alone or before a newline, ends a line there as a newline
+// does, as GitHub reads one (decision 24): a reposted text can hold one, and a fence run behind a
+// lone carriage return would stand at the start of a line and take the rest of the comment
+// (measured; the spec's plan, As built). A field and a reposted text always follow words of the
+// workflow's on their line.
 function postedSentence(parts, item) {
-  const inItem = (text, from) => (item ? text.split('\n').map((row, i) => (i < from || emptyLine(row) ? row : `  ${untabbed(row)}`)).join('\n') : text)
+  const inItem = (text, from) => (item ? text.split(/\r\n?|\n/).map((row, i) => (i < from || emptyLine(row) ? row : `  ${untabbed(row)}`)).join('\n') : text)
   let out = ''
   let apart = false
   for (const part of parts.flat(Infinity)) {

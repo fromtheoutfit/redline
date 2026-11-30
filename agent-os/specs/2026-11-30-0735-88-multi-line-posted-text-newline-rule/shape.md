@@ -167,6 +167,17 @@ Build defaults of Task 8 (not asked: each follows from decisions 9, 16, 17 and 1
 - **The agent files are unchanged** (decision 9). Their sentence, "a bare `@word` notifies a GitHub account", still holds for the pull request's description, and the docs say that this is where it now matters.
 - **Five pins of the documents' statements** go in `tests/loop-test.mjs`, beside the earlier `statements:` cases, and the header comment of the test's section 16 is rewritten, since it still said the shaper's and the person's text is posted as written.
 
+Answered while building Task 9 (2026-11-30, one at a time, @michaelfromtheoutfit). Table A, run again on the code as built, showed one row that leaked, and the sweep showed two differences outside the plan's list, so each was put to the user before it was recorded. The measurements are in `plan.md` under As built, Task 9.
+
+24. **A reposted reply's line breaks are read where it is laid into its item.** A carriage return, alone or before a newline, ends a line there as a newline does, so every later line is indented two spaces. Nothing else in the reply changes.
+    - What leaked: an earlier reply on an Earlier rounds line of the handoff (A24) that holds a lone carriage return before a fence left open. GitHub reads the carriage return as a line break, so the fence stood at the start of a line and took the rest of the handoff: the next items, the Commits heading and the commit list.
+    - This corrects decision 18, which said a fence in a reposted reply cannot take the rest of the comment. That held behind a newline, and behind a carriage return and a newline. It holds behind a lone carriage return only as built.
+    - The class was measured: both places a text is reposted as read, with a text that leaves a fence open behind each kind of line break. As built nothing after a reposted reply is taken, in six forms.
+    - The carried description (A12) is left as read. A fence left open in it takes the last line of its own comment, behind any line break, and nothing outside the comment. Known limits says so.
+    - Only text posted before 0.5.2, or edited by hand, can hold either: from 0.5.2 the rule closes every fence it keeps and posts no carriage return.
+25. **The sweep is recorded twice.** On the same input, six calls before Finish and one result differ by more than the removed sentence, in two scenarios whose earlier finding holds a title as 0.5.2 posts it. The built script decodes that title at intake (decision 18) and the script at `cf9be0c` cannot. In a second sweep, each script reading the title in the form it would itself have posted, those calls and that result are identical. Both are in `plan.md`. The difference is one of the input's form, never of a prompt's wording.
+26. **The warning about changed agent files keeps the handoff's function.** The run's result warns with the same list the handoff posts (Table E, E9), so an agent file's path that holds a backtick is written in the longer run there too. The session shows the warning as Markdown, where one backtick each side would break such a path. A path with no backtick is written as before.
+
 Shaping defaults (recorded, not asked; shown in the plan and approved with it):
 
 - **Layout of a multi-line text.**
@@ -190,61 +201,69 @@ The six texts: **T1** `uses @param here`; **T2** `a bare <b> tag`; **T3** prose 
 - **Escaped (through `postedText`):** T1 no mention; T2 tag shown as text; T3 the fenced code is changed (`&lt;template`, `&amp;&amp;`, `@&#8288;param` inside the fence), prose inert; T4 and T5 the forged line is posted at the start of a line; T6 posted as written.
 - **Raw:** T1 mention live; T2 tag live; T3 code as written, prose live; T4 and T5 the forged line at the start of a line; T6 as written.
 
-| # | Place | Free text | Whose | Today | After |
-|---|---|---|---|---|---|
-| A1 | Review body | summary | verifier | Escaped | one line, `&#10;` |
-| A2 | Review body | finding line: title | verifier | Escaped | one line, `&#10;`, `&#183;` |
-| A3 | Review body | Would confirm line | verifier | Escaped | one line |
-| A4 | Review body | Already tracked: title and knownAs | verifier | Escaped | one line |
-| A5 | Review body | Resolved from earlier rounds: title and why | verifier | Escaped | one line |
-| A6 | Review body | scope-declined line: title | verifier | Escaped | one line |
-| A7 | Review body, handoff | set-aside line: summary and ref | finder, verifier | Escaped | one line |
-| A8 | Inline comment | title | verifier | Escaped | one line |
-| A9 | Inline comment | Would confirm sentence | verifier | Escaped | one line |
-| A10 | Inline comment | description | verifier | Raw | block rule |
-| A11 | Inline comment | proposed fix | verifier | Raw | block rule |
-| A12 | Inline comment | description of a fallback carry (an earlier body, reposted) | earlier post | Raw | as read (18) |
-| A13 | Inline comment, reply, handoff | a repository rule's reason | the person | Raw for T1, T2; a newline is refused at launch, a lone carriage return passes and is posted | one line |
-| A14 | Not placed inline | the whole moved comment, appended by `place` | as above | description and fix raw, in the review body | as its comment; below the heading no reader takes |
-| A15 | Reply | commit subject | implementer | Raw | one line |
-| A16 | Reply | decline reason | shaper | Raw | block rule |
-| A17 | Reply | decision sentence; a dropped draft's reason | the person | Raw | block rule |
-| A18 | Reply | not-picked reason (review dial) | the person | Raw (the same line as A17) | block rule |
-| A19 | Reply in an earlier thread | resolved why; carried knownAs | verifier | Raw | block rule; one line |
-| A20 | Reply, human pass | no change requested: why | shaper | Raw | block rule |
-| A21 | Handoff, cap-hit | title on every list by outcome | verifier | Escaped | one line |
-| A22 | Handoff, cap-hit | outcome after the title | shaper, the person | Raw | block rule, in the item |
-| A23 | Handoff | Left to: rule reason, autopilot's open recommendation | the person, shaper | Raw | one line; block rule |
-| A24 | Handoff | Earlier rounds: an earlier reply, reposted | earlier post | Raw | as read, indented (18) |
-| A25 | Handoff | Earlier rounds: why and knownAs | verifier | Escaped | one line |
-| A26 | Handoff | Commits: subject | implementer | Raw | one line |
-| A27 | Cap-hit comment | Still open: finding line | verifier | Escaped | one line |
-| A28 | Human review summary | none: ids, counts, logins | workflow | no free text | unchanged |
-| A29 | Drafted issue | found, why, fullFix | shaper, resolve | Escaped, so T3's code is changed (#101) | block rule |
-| A30 | Drafted issue | title | shaper, the person | plain text: a line break is a space, `@` and `<` as written (#95) | unchanged |
-| A31 | Defer to print | the same draft, in the result | shaper, resolve | as A29, A30 | as A29, A30 |
-| A32 | PR description | `pr-body.md`, posted from the file by `update` | an agent | not run: the workflow never holds the text | left (drafted issue) |
+| # | Place | Free text | Whose | Today | After | As built |
+|---|---|---|---|---|---|---|
+| A1 | Review body | summary | verifier | Escaped | one line, `&#10;` | One line; a leading run of tildes as references |
+| A2 | Review body | finding line: title | verifier | Escaped | one line, `&#10;`, `&#183;` | One line; a middle dot `&#183;` |
+| A3 | Review body | Would confirm line | verifier | Escaped | one line | One line |
+| A4 | Review body | Already tracked: title and knownAs | verifier | Escaped | one line | One line |
+| A5 | Review body | Resolved from earlier rounds: title and why | verifier | Escaped | one line | One line |
+| A6 | Review body | scope-declined line: title | verifier | Escaped | one line | One line |
+| A7 | Review body, handoff | set-aside line: summary and ref | finder, verifier | Escaped | one line | One line |
+| A8 | Inline comment | title | verifier | Escaped | one line | One line |
+| A9 | Inline comment | Would confirm sentence | verifier | Escaped | one line | One line |
+| A10 | Inline comment | description | verifier | Raw | block rule | Block |
+| A11 | Inline comment | proposed fix | verifier | Raw | block rule | Block, after the workflow's words |
+| A12 | Inline comment | description of a fallback carry (an earlier body, reposted) | earlier post | Raw | as read (18) | As read |
+| A13 | Inline comment, reply, handoff | a repository rule's reason | the person | Raw for T1, T2; a newline is refused at launch, a lone carriage return passes and is posted | one line | One line for T1 and T2; a newline is refused at launch; a lone carriage return is posted `&#13;` |
+| A14 | Not placed inline | the whole moved comment, appended by `place` | as above | description and fix raw, in the review body | as its comment; below the heading no reader takes | Block, as its comment; under the heading, where no reader takes a line (B1 to B3) |
+| A15 | Reply | commit subject | implementer | Raw | one line | One line for T1 and T2; a lone carriage return is posted `&#13;` |
+| A16 | Reply | decline reason | shaper | Raw | block rule | Block |
+| A17 | Reply | decision sentence; a dropped draft's reason | the person | Raw | block rule | Block |
+| A18 | Reply | not-picked reason (review dial) | the person | Raw (the same line as A17) | block rule | Block; not run apart, pinned by `posted reply: a finding not picked` |
+| A19 | Reply in an earlier thread | resolved why; carried knownAs | verifier | Raw | block rule; one line | The why: Block. The knownAs: One line, pinned by `posted reply: the earlier rounds' threads` |
+| A20 | Reply, human pass | no change requested: why | shaper | Raw | block rule | Block |
+| A21 | Handoff, cap-hit | title on every list by outcome | verifier | Escaped | one line | One line |
+| A22 | Handoff, cap-hit | outcome after the title | shaper, the person | Raw | block rule, in the item | Block, in its item |
+| A23 | Handoff | Left to: rule reason, autopilot's open recommendation | the person, shaper | Raw | one line; block rule | The reason: One line for T1 and T2. The recommendation: Block, in its item |
+| A24 | Handoff | Earlier rounds: an earlier reply, reposted | earlier post | Raw | as read, indented (18) | As read, laid into its item with every line break read (decision 24) |
+| A25 | Handoff | Earlier rounds: why and knownAs | verifier | Escaped | one line | One line |
+| A26 | Handoff | Commits: subject | implementer | Raw | one line | One line for T1 and T2 |
+| A27 | Cap-hit comment | Still open: finding line | verifier | Escaped | one line | One line |
+| A28 | Human review summary | none: ids, counts, logins | workflow | no free text | unchanged | Unchanged: no free text |
+| A29 | Drafted issue | found, why, fullFix | shaper, resolve | Escaped, so T3's code is changed (#101) | block rule | Found: Block. Why and Proposed fix: Block, in its item |
+| A30 | Drafted issue | title | shaper, the person | plain text: a line break is a space, `@` and `<` as written (#95) | unchanged | Plain text, unchanged |
+| A31 | Defer to print | the same draft, in the result | shaper, resolve | as A29, A30 | as A29, A30 | As A29 and A30 |
+| A32 | PR description | `pr-body.md`, posted from the file by `update` | an agent | not run: the workflow never holds the text | left (drafted issue) | Not run; left (draft 2) |
+
+As built (Task 9), each class as the six texts came out of the workflow, with every body rendered (`plan.md`, As built, Task 9):
+
+- **One line:** T1 no mention; T2 the tag as text; T3 escaped whole, on one line; T4 and T5 no line starts; T6 `&#13;`, and the fence run as references.
+- **Block:** T1 no mention; T2 the tag as text; T3 the code as written and the prose inert; T4 and T5 the forged line starts a line of its own text, where no reader takes one (Table B); T6 a newline, and the fence closed.
+- **Block, in its item:** the same, with the later lines indented two spaces.
+- **As read:** as it was posted, live where the text was posted before 0.5.2 (decision 18).
+- **Plain text:** as written; GitHub shows an issue title as plain text.
 
 Rendered at 0.5.1: A10's `@param` links to an account and its `<b>` bolds the rest of the comment and, moved (A14), the rest of the review body. A1 with T6 turns every finding line after the summary into code. A16 with a reason that ends in a fence puts ` · decided by: redline` on the closing fence's line, so the fence never closes; in the handoff (A22) the rest of the comment becomes code. A29 with T3 shows `&lt;template v-if="a &amp;&amp; b">@&#8288;param&lt;/template>` inside the code block.
 
 ## Table B: every reader that picks a line out of posted text by its shape
 
-| # | Reader | Reads today | Forged by | Measured at 0.5.1 | After |
-|---|---|---|---|---|---|
-| B1 | `has-review <n> 9` | `Redline round 9` at the start of any line of any review body | summary T5; title T5; a moved description; a fenced block in a moved description | exit 0 in all four; an inline description, not moved, holds | the first line of a review body |
-| B2 | `last-round` | the same | the same | 9 where 1 is right | the first line of a review body |
-| B3 | `prior-findings`, finding lines | any finding-shaped line of a Redline review body | the same four, with T4 | R1-9 read as a finding in all four; with T4 in a title, R1-1's title reads back as `first` | lines above `### Not placed inline`, each only with its own comment or marker (13) |
-| B4 | `prior-findings`, the title's tail | the workflow's suffixes at the end of a finding line | a title that ends ` · first reported as R1-1` | R1-1, fixed, reads as carried to R2-1 | `&#183;` in the title (14) |
-| B5 | `prior-findings`, disposition | the first words of the reply | a decision sentence opening `not changed in this round.` or `fixed in ` | read as `not-changed` and `fixed` | left to #82 (15) |
-| B6 | `prior-findings`: review, round, root comment, replies, `carried_to` | the start of a body (jq's `^` matches only there) | a marker and a header in the middle of a handoff | holds | unchanged |
-| B7 | `last-human-review` | `Redline human review 9` at the start of any line of any inline or issue comment | a description; a decline reason | 9 where 0 is right | the first line of a comment, the fourth of one that opens with a marker |
-| B8 | `human-review`, the answers marker | the first `<!-- redline:answers … -->` anywhere in a reply | a decision sentence holding the marker | comment 900, answered, reported open; 905 hidden | the last line of a reply |
-| B9 | `human-review`: Redline review, Redline reply, an answered body | the start of a body | a header in the middle of a handoff | holds | unchanged |
-| B10 | `defer`, the lookup of a filed issue | any line of any issue body equal to the draft's last line | `found` of R1-1 holding a newline and R1-2's last line | R1-2 recorded as #301, no issue opened | the last non-blank line of an issue body |
-| B11 | `defer`, the draft's own last line and title line | the draft file | none found | holds | unchanged |
-| B12 | `place`, the id of a moved comment | the leading `**R1-2**` of a comment body | a line opening `**R9-9**` | holds | unchanged |
-| B13 | a lone carriage return, every line reader | lines | a carriage return then `Redline round 9` | holds as the script reads it; GitHub renders one as a line break; how it stores one was not measured | no free text posts one |
-| B14 | the GitHub agent's own reads | `pr-comments` output; the finish prompt's fence | a line in the checked shape; a fence in the content | not runnable; the fence closes at character 665 of 743 | the fence fixed (Table C); the checks left (16) |
+| # | Reader | Reads today | Forged by | Measured at 0.5.1 | After | As built |
+|---|---|---|---|---|---|---|
+| B1 | `has-review <n> 9` | `Redline round 9` at the start of any line of any review body | summary T5; title T5; a moved description; a fenced block in a moved description | exit 0 in all four; an inline description, not moved, holds | the first line of a review body | exit 1 in all six: the four forged, and two moved |
+| B2 | `last-round` | the same | the same | 9 where 1 is right | the first line of a review body | 1 in all six |
+| B3 | `prior-findings`, finding lines | any finding-shaped line of a Redline review body | the same four, with T4 | R1-9 read as a finding in all four; with T4 in a title, R1-1's title reads back as `first` | lines above `### Not placed inline`, each only with its own comment or marker (13) | R1-1 alone in all five; with T4 in the title, R1-1's title reads back whole |
+| B4 | `prior-findings`, the title's tail | the workflow's suffixes at the end of a finding line | a title that ends ` · first reported as R1-1` | R1-1, fixed, reads as carried to R2-1 | `&#183;` in the title (14) | R1-1 stays fixed; R2-1 is read with its title as posted (`&#183;`) |
+| B5 | `prior-findings`, disposition | the first words of the reply | a decision sentence opening `not changed in this round.` or `fixed in ` | read as `not-changed` and `fixed` | left to #82 (15) | unchanged: `not-changed` and `fixed` (left to #82) |
+| B6 | `prior-findings`: review, round, root comment, replies, `carried_to` | the start of a body (jq's `^` matches only there) | a marker and a header in the middle of a handoff | holds | unchanged | holds |
+| B7 | `last-human-review` | `Redline human review 9` at the start of any line of any inline or issue comment | a description; a decline reason | 9 where 0 is right | the first line of a comment, the fourth of one that opens with a marker | 0 in both |
+| B8 | `human-review`, the answers marker | the first `<!-- redline:answers … -->` anywhere in a reply | a decision sentence holding the marker | comment 900, answered, reported open; 905 hidden | the last line of a reply | 905 is open, with the forged marker and without |
+| B9 | `human-review`: Redline review, Redline reply, an answered body | the start of a body | a header in the middle of a handoff | holds | unchanged | holds |
+| B10 | `defer`, the lookup of a filed issue | any line of any issue body equal to the draft's last line | `found` of R1-1 holding a newline and R1-2's last line | R1-2 recorded as #301, no issue opened | the last non-blank line of an issue body | R1-2's issue is opened: a list call, then a create |
+| B11 | `defer`, the draft's own last line and title line | the draft file | none found | holds | unchanged | holds |
+| B12 | `place`, the id of a moved comment | the leading `**R1-2**` of a comment body | a line opening `**R9-9**` | holds | unchanged | holds |
+| B13 | a lone carriage return, every line reader | lines | a carriage return then `Redline round 9` | holds as the script reads it; GitHub renders one as a line break; how it stores one was not measured | no free text posts one | holds; the summary posts `&#13;` |
+| B14 | the GitHub agent's own reads | `pr-comments` output; the finish prompt's fence | a line in the checked shape; a fence in the content | not runnable; the fence closes at character 665 of 743 | the fence fixed (Table C); the checks left (16) | the fence closes at the content's last character (754 of 754); the checks left (draft 1) |
 
 Out-of-scope issues that share a reader: #82 (`classify`, B5). #104 names `issueDraft`, a writer this spec changes; a draft's version is still counted over its text within one run, and no run crosses a version.
 

@@ -1427,7 +1427,7 @@ The shared pin was also seen red from the workflow's side: three mutations of `i
 **For the tasks after this one.** Task 9's sweep expects every shape call, every reshape call of a Redline round and every resolve call to differ from `cf9be0c` by this sentence and nothing else.
 
 
-### Task 8: docs and version (2026-11-30)
+### Task 8: docs and version (2026-11-30, `832feb2`)
 
 **Red, then green.** Five pins of what the documents say were written first. With `README.md`, `docs/running.md` and `docs/upgrading.md` as Task 7's commit left them, `node tests/loop-test.mjs` printed `2234 checks passed, 5 failed`. As built it prints `2239 checks passed, 0 failed`. `tests/setup-test.sh`, which holds the three version strings to each other, prints `570 passed, 0 failed`.
 
@@ -1651,4 +1651,267 @@ The first row is decision 18's rider, and holds. The fourth is decision 20's, wh
 
 - **Task 9.** The workflow file's one change in this task is the version constant. The sweep runs each script under its own version, so a line that names the version differs between the two and is expected.
 - **Task 10.** The retrospective's known edits are `workflow/agents.md` lines 18, 44 and 48 and `testing/tests.md` line 10. One more to put to the user: a rider is run before it is recorded.
+
+
+### Task 9: the sweep, and Tables A and B as built (2026-11-30)
+
+**The task stopped for the user three times,** as the plan says for a row that leaks and for a difference outside its list. The answers are decisions 24 to 26 in `shape.md`.
+
+**Red, then green** (decision 24). With the pin written, `node tests/loop-test.mjs` printed `2240 checks passed, 1 failed`. As built it prints `2241 checks passed, 0 failed`.
+
+**What was built.** Where a reposted text is laid into a handoff item, `postedSentence` reads a carriage return, alone or before a newline, as a line break. `docs/running.md` says so under "What is posted as read", and README Known limits says what a fence left open in an earlier comment's text still takes.
+
+**Where it differs from the plan.**
+
+- **The base script has one edit:** its version constant is set to the built one. The workflow refuses a launch under another version, and every scenario launches under the harness's. Task 8's note said each script would run under its own version; one constant set is the smaller change, and no line then differs by the version alone.
+- **One scenario is not swept:** `pin: relaunch with the edited script` runs an edited copy of the built script.
+- **A second sweep** was added (decision 25).
+- **The plan's list of expected differences was short.** Beside the removed sentence and the free text it names, the sweep shows: a title decoded at intake (decision 25); a drafted issue's body, in its `file deferred` call and in the result that carries a printed draft (A29 to A31); one warning in a result (decision 26); and what decisions 19 to 23 added while building (a backtick as its reference, the quote, the reference before `math`, a value in a longer run of backticks) with the layout the plan approved (a paragraph of its own around a text of several lines, later lines laid into the item, a closing fence line added).
+- **Table A leaked in one row,** and the code changed for it (decision 24). This task's commit therefore holds the workflow file, the test, `docs/running.md` and `README.md` beside the spec's two files.
+- **Every body of the Table A runs was rendered,** which the plan did not ask.
+- **Table B's row B4 was run on a body the workflow as built posts.** The shaping fixture's second finding has no comment of its own, so the reader as built does not read it at all (decision 13).
+- **Table C was not run again.** Task 6 pinned it, and the sweep shows its four rows: C4 in the finish calls, C7 to C9 in five calls.
+
+**Mutations** (decision 24). Each was run through the harness loaded against a mutated copy in the temp directory, and each went red on the one pin.
+
+- R01, a lone carriage return ends no line of a reposted text: `2240 checks passed, 1 failed`
+- R02, a carriage return before a newline ends a line of its own: `2240 checks passed, 1 failed`
+- R03, only a newline ends a line of a reposted text: `2240 checks passed, 1 failed`
+
+**The sweep.** A copy of `tests/loop-test.mjs` in the temp directory ran every scenario twice in one process: first under the workflow file of `cf9be0c`, on copies of the scenario's args and scripted answers, then as the harness runs it. Each call's label, agent, prompt, options and schema, and each result, were compared. The as-built run is the harness's own, and printed `2241 checks passed, 0 failed`.
+
+- Scenarios: 880; swept 879. Not swept: `pin: relaunch with the edited script`, which runs an edited copy of the script that only the built file gives.
+- Calls: 14515 as built and 14515 under the base. The labels are the same, in the same order, in 879 of 879 scenarios, and no call's options or schema differ (0 differ).
+- Results: 876 of 879 are the same.
+
+| Call | Calls | Differ | By the sentence alone | By more |
+|---|---|---|---|---|
+| `deferred replies rN` | 8 | 2 | 0 | 2 |
+| `file deferred rN` | 128 | 2 | 0 | 2 |
+| `handoff comment` | 508 | 26 | 0 | 26 |
+| `implement rN` | 627 | 1 | 0 | 1 |
+| `plan approver rN` | 671 | 1 | 0 | 1 |
+| `post rN` | 1280 | 24 | 0 | 24 |
+| `push and reply hN` | 34 | 1 | 0 | 1 |
+| `push and reply rN` | 603 | 18 | 0 | 18 |
+| `re-review rN` | 429 | 2 | 0 | 2 |
+| `reshape rN #N` | 129 | 129 | 129 | 0 |
+| `resolve hN` | 16 | 16 | 16 | 0 |
+| `resolve rN` | 278 | 278 | 278 | 0 |
+| `resolve rN #N` | 14 | 14 | 14 | 0 |
+| `review rN` | 777 | 3 | 0 | 3 |
+| `shape hN` | 45 | 2 | 0 | 2 |
+| `shape rN` | 829 | 829 | 827 | 2 |
+
+No call differs in the other 33 kinds, 8139 calls: `gather rN` (1289), `spec status rN` (829), `standards approver rN` (671), `snapshot rN` (630), `baseline` (595), `check rN` (627), `last round` (553), `PR description` (503), `resolve threads` (449), `record files` (560), `record commit` (559), `final nit pass rN` (74), `cap-hit comment` (14), `repair rN` (24), `recheck rN` (24), `check rN verdict` (11), `baseline verdict` (2), `spec status hN` (45), `plan approver hN` (35), `standards approver hN` (35), `snapshot hN` (34), `implement hN` (34), `check hN` (34), `summary comment` (32), `spec status rN #N` (128), `plan approver rN #N` (92), `standards approver rN #N` (92), `coverage rN` (141), `reshape hN #N` (5), `spec status hN #N` (5), `plan approver hN #N` (4), `standards approver hN #N` (4), `file deferred hN` (5).
+
+**The 84 calls that differ by more than the sentence,** in 38 scenarios, sorted mechanically:
+
+- **The delimiter lines alone (C7 to C9), 5 calls.** Every differing line is a line of angle brackets.
+  - `table C: a PR description that holds lines of angle brackets`: review r1, shape r1, re-review r2
+  - `table C: a teammate's review body that holds a line of three`: shape h1
+  - `table C: a teammate's review body whose line of three sits between lone carriage returns`: shape h1
+- **A title in the form 0.5.2 posts it, decoded at intake (decisions 18 and 25), 7 calls.** Each is identical in the second sweep.
+  - `posted text: the round trip per mode`: review r2
+  - `posted text: a title that ends in a suffix's words`: review r2, shape r2, plan approver r2, implement r2, re-review r3, handoff comment
+- **The same titles where they are posted again, 1 calls.** The base, which cannot decode the title, escapes its reference a second time (`&amp;#96;`). In the second sweep these calls differ by the rule's references alone.
+  - `posted text: a title that ends in a suffix's words`: post r2
+- **The rule's character references alone, 45 calls.** With `&amp;`, `&lt;`, `&#8288;`, `&#96;`, `&#183;`, `&#126;`, `&#10;` and `&#13;` undone in both, the two prompts are equal.
+  - `coverage: the set-aside block escapes outside code spans`: post r1, handoff comment
+  - `posted text: the lines outside the block`: post r1, post r2
+  - `posted text: a decision line`: push and reply r1, handoff comment
+  - `posted text: the round trip`: push and reply r2
+  - `posted text: a line break in a one-line field`: post r1, handoff comment
+  - `posted text: a line break in a set-aside line`: post r1, post r2, handoff comment
+  - `posted block: a rule reason in the inline comment`: push and reply r1, handoff comment
+  - `posted block: a summary that begins with a backtick fence run and a line break`: post r1
+  - `posted block: a summary that begins with a tilde fence run`: post r1
+  - `posted reply: each kind of a Redline round`: push and reply r1, handoff comment
+  - `posted reply: a finding not picked`: push and reply r1, handoff comment
+  - `posted reply: a decision with no restatement`: push and reply r1, handoff comment
+  - `posted reply: left under a rule, by the person`: post r1, push and reply r1, handoff comment
+  - `posted reply: left under a rule, on autopilot`: post r1, push and reply r1, handoff comment
+  - `posted reply: on autopilot, a recommendation of several lines`: post r1, push and reply r1
+  - `posted reply: reasons of several lines`: post r1
+  - `posted reply: two commits, and a title before a Would confirm line`: post r1, push and reply r1, handoff comment
+  - `posted reply: the earlier rounds' threads`: post r2
+  - `posted reply: a comment that asks for nothing`: push and reply h1
+  - `stop: the person drops the draft`: push and reply r1, handoff comment
+  - `stop: a deferral the person chose, its draft dropped`: push and reply r1, handoff comment
+  - `end: a deferral the person chose, its draft dropped at the end`: deferred replies r1, handoff comment
+  - `end: the person drops the draft at the end`: deferred replies r1, handoff comment
+  - `left: a decision of several lines, then a dropped draft whose reason begins with a fence run`: post r1
+- **The rule's layout as well, 26 calls.** What each scenario shows, read off the two prompts:
+  - `posted text: the round trip per mode` (post r2, handoff comment): a line break as its reference (12); a typed reference of a line break, which escapes its text whole (12); a backtick as its reference (22)
+  - `posted block: a description per clause of the scan` (post r1): a quote (21); the reference before math (20); a backtick as its reference (22); & < @ escaped (11)
+  - `posted block: a proposed fix per layout` (post r1): a quote (21); a paragraph of its own around a text of several lines; & < @ escaped (11)
+  - `posted block: a rule reason in the inline comment` (post r1): a quote (21); & < @ escaped (11)
+  - `posted reply: on autopilot, a recommendation of several lines` (handoff comment): a paragraph of its own around a text of several lines; later lines laid into the item; & < @ escaped (11)
+  - `posted reply: reasons of several lines` (push and reply r1, handoff comment): a quote (21); a paragraph of its own around a text of several lines; & < @ escaped (11); a longer fence around the comment (C4); later lines laid into the item; a backtick as its reference (22)
+  - `posted reply: the earlier rounds' threads` (push and reply r2, handoff comment): a paragraph of its own around a text of several lines; & < @ escaped (11); a longer fence around the comment (C4); later lines laid into the item; a line break as its reference (12); a backtick as its reference (22)
+  - `posted reply: an earlier reply that holds carriage returns` (handoff comment): a longer fence around the comment (C4); later lines laid into the item
+  - `posted value: a path that holds backticks` (post r1, file deferred r1, push and reply r1, handoff comment): a value in a longer run of backticks (23)
+  - `posted value: the paths place is pinned to` (post r1): a value in a longer run of backticks (23)
+  - `posted value: a set-aside line and its note` (post r1, post r2, handoff comment): a value in a longer run of backticks (23)
+  - `table C: a handoff that holds fenced blocks` (push and reply r1, handoff comment): a paragraph of its own around a text of several lines; a closing fence line added; a longer fence around the comment (C4); later lines laid into the item
+  - `table C: a handoff that holds a run of three backticks` (push and reply r1, handoff comment): a paragraph of its own around a text of several lines; a closing fence line added; a longer fence around the comment (C4); later lines laid into the item
+  - `filing: drafts whose fields hold line breaks and fenced blocks` (file deferred r1): a quote (21); a paragraph of its own around a text of several lines; later lines laid into the item
+  - `left: a decision of several lines, then a dropped draft whose reason begins with a fence run` (push and reply r1, handoff comment): a paragraph of its own around a text of several lines; a closing fence line added; & < @ escaped (11); later lines laid into the item
+
+**The 3 results that differ:**
+
+- `posted text: a title that ends in a suffix's words`
+  - `rounds.0.findings.0.title`
+    - base: `"unrelated &#183; first reported as R1-9"`
+    - built: `"unrelated · first reported as R1-9"`
+  - `decided.0.title`
+    - base: `"unrelated &#183; first reported as R1-9"`
+    - built: `"unrelated · first reported as R1-9"`
+- `posted value: a path that holds backticks`
+  - `deferred.0.draft.body`
+    - base: ``"found R1-1\n\n- **Where:** `app/a`b.php:1`\n- **Why it is not fixed in #114:** why R1-1\n- **Proposed fix:** a lock\n\nDeferred from pull request #114 by Redline (round 1, finding R1-1).\n"``
+    - built: ```"found R1-1\n\n- **Where:** ``app/a`b.php:1``\n- **Why it is not fixed in #114:** why R1-1\n- **Proposed fix:** a lock\n\nDeferred from pull request #114 by Redline (round 1, finding R1-1).\n"```
+  - `warnings.0`
+    - base: ```"Agent files changed since this run launched (``gen`/a.md`, `agents/x``): this run's remaining rounds may run under them, while the workflow's own prompts are the launch's."```
+    - built: ```"Agent files changed since this run launched (`` `gen`/a.md ``, `` agents/x` ``): this run's remaining rounds may run under them, while the workflow's own prompts are the launch's."```
+- `filing: drafts whose fields hold line breaks and fenced blocks`
+  - `deferred.0.draft.body`
+    - base: ````"The label prints &lt;b>x&lt;/b> @&#8288;param:\n\n```html\n&lt;template v-if=\"a &amp;&amp; b\">@&#8288;param&lt;/template>\n```\n\nand so does &lt;b>x&lt;/b> @&#8288;param.\n\n- **Where:** `app/x.php:1`\n- **Why it is not fixed in #114:** Because &lt;b>x&lt;/b> @&#8288;param:\n\n```html\n&lt;templ````
+    - built: ````"The label prints &lt;b>x&lt;/b> @&#8288;param:\n\n```html\n<template v-if=\"a && b\">@param</template>\n```\n\nand so does &lt;b>x&lt;/b> @&#8288;param.\n\n- **Where:** `app/x.php:1`\n- **Why it is not fixed in #114:** Because &lt;b>x&lt;/b> @&#8288;param:\n\n  ```html\n  <template v-if=\"a && b\">````
+  - `deferred.1.draft.body`
+    - base: ````"found\n\n- **Where:** `app/x.php:1`\n- **Why it is not fixed in #114:** because:\n\n\t&lt;b>x&lt;/b> @&#8288;param\n- **Proposed fix:** do:\n- a\n  ```\n  &lt;b>x&lt;/b> @&#8288;param\n\nDeferred from pull request #114 by Redline (round 1, finding R1-2).\n"````
+    - built: ````"found\n\n- **Where:** `app/x.php:1`\n- **Why it is not fixed in #114:** because:\n\n      <b>x</b> @param\n- **Proposed fix:** \n\n  > do:\n  > - a\n  >   ```\n  >   &lt;b>x&lt;/b> @&#8288;param\n  >\n\nDeferred from pull request #114 by Redline (round 1, finding R1-2).\n"````
+
+**The second sweep, each script reading an earlier title in its own posted form** (decision 25). 879 scenarios swept; 77 calls differ by more than the sentence, the 84 above less the 7 decoded at intake; 2 results differ (`posted value: a path that holds backticks`, `filing: drafts whose fields hold line breaks and fenced blocks`). No call before Finish differs by more than the sentence but the 5 delimiter calls: review rN, shape rN, re-review rN, shape hN.
+
+Of the 38 scenarios, 29 were written for this spec, and their checks pin the built text. The other 9 are in the test file at `cf9be0c` by name, and each has a check named in `shape.md` under "Earlier pins this spec edits": `coverage: the set-aside block escapes outside code spans`, `posted text: the lines outside the block`, `posted text: a decision line`, `posted text: the round trip`, `posted text: the round trip per mode`, `stop: the person drops the draft`, `stop: a deferral the person chose, its draft dropped`, `end: a deferral the person chose, its draft dropped at the end` and `end: the person drops the draft at the end`. In those nine every differing call but the round trip's titles differs by the rule's references alone.
+
+**Table A as built.** The two shaping runs were run again on the workflow as built, with the same six texts in every free-text field. The cells, by outcome:
+
+- **13 places:** review body · summary; review body · finding title; review body · would confirm; review body · already tracked knownAs; inline comment · title; inline comment · would confirm; handoff · title; review body · set-aside summary; review body · set-aside ref; handoff · set-aside ref; cap-hit comment · title; review body · resolved why; handoff · earlier rounds: resolved why
+  - T1 no mention; T2 tag as text; T3 one line, escaped whole; prose inert; T4 one line; T5 one line; T6 one line, &#13;
+- **9 places:** inline comment · description; inline comment · proposed fix; reply · declined (reason); reply · decided (notes); drafted issue · found; reply · resolved (why), in the earlier thread; reply · human pass, decided (notes); reply · human pass, no change requested (why); defer to print · found
+  - T1 no mention; T2 tag as text; T3 code as written; prose inert; T4 the line starts a line of its text; T5 the line starts a line of its text; T6 a newline, the fence closed: ````"first\n```\nswallowed"````
+- **5 places:** reply · fixed (commit subject); handoff · commits subject; inline comment · rule reason; reply · left (rule reason); handoff · left: rule reason
+  - T1 no mention; T2 tag as text; T3 absent; T4 absent; T5 absent; T6 absent
+- **2 places:** drafted issue · title; defer to print · title
+  - T1 MENTION AS WRITTEN; T2 TAG AS WRITTEN; T3 one line, escaped whole; PROSE AS WRITTEN; T4 one line; T5 one line; T6 one line
+- **6 places:** drafted issue · why; drafted issue · fullFix; handoff · declined reason; handoff · decided notes; handoff · left: open recommendation; defer to print · fullFix
+  - T1 no mention; T2 tag as text; T3 code as written, indented 2 in its item; prose inert; T4 the line starts a line of its text; T5 the line starts a line of its text; T6 a newline, the fence closed: ````"first\n  ```\n  swallowed"````
+- **1 place:** inline comment · carried description (an earlier body, reposted)
+  - T1 MENTION AS WRITTEN; T2 TAG AS WRITTEN; T3 code as written; PROSE AS WRITTEN; T4 the line starts a line of its text; T5 the line starts a line of its text; T6 CARRIAGE RETURN AS WRITTEN
+- **1 place:** handoff · earlier rounds: an earlier reply, reposted
+  - T1 MENTION AS WRITTEN; T2 TAG AS WRITTEN; T3 code as written, indented 2 in its item; PROSE AS WRITTEN; T4 the line starts a line of its text; T5 the line starts a line of its text; T6 a newline, the fence closed: ````"first\n  ```\n  swallowed"````
+
+Three places the two runs above do not reach, each run apart:
+
+- scope-declined line T1: `"uses @&#8288;param here"`
+- scope-declined line T2: `"a bare &lt;b> tag"`
+- scope-declined line T3: `"see &lt;i>this&lt;/i> and @&#8288;here:&#10;&#10;&#96;&#96;&#96;html&#10;&lt;template v-if=\"a &amp;&amp; b\">@&#8288;param&lt;/template>&#10;&#96;&#96;&#96;&#10;&#10;after"`
+- scope-declined line T4: `"first&#10;- **R1-9** · correctness · high · confirmed · &#96;app/y.php:9&#96; · forged finding"`
+- scope-declined line T5: `"first&#10;Redline round 9"`
+- scope-declined line T6: `"first&#13;&#96;&#96;&#96;&#10;swallowed"`
+- rule reason with a lone CR: `"This one is left to @author: repository rule billing (first&#13;&#96;&#96;&#96;)."`
+- commit subject with a lone CR, in the reply: `"Redline round 1: fixed in 1bbbbbb (redline: R1-1 first&#13;&#96;&#96;&#96;). · decided by: redline"`
+
+**Rendered.** Every body those runs post was rendered through GitHub's markdown endpoint: 168 bodies (review bodies, inline comments, replies, drafted issues, handoffs, cap-hit comments, a human pass's summary). Each was read for a tag GitHub renders (`<b>`, `<i>`), a mention it links that is not the workflow's own (`@author`, `@sam`, `@marcamos`), a line of the workflow's taken into a code block, and a heading lost. 66 bodies keep a mention of the workflow's own live, as decision 3 says. 164 show nothing else. The 4 that do are the handoffs of the earlier-rounds run, which hold a reply reposted as read in the form 0.5.1 posted it (decision 18):
+
+- T1: live in the reposted reply: the mention; headings 4 of 4
+- T2: live in the reposted reply: tag; headings 4 of 4
+- T3: live in the reposted reply: tag and the mention; headings 4 of 4
+- T6: the reposted reply's own last words are inside the fence it leaves open, which ends with its item; headings 4 of 4
+
+Read against Table A: the thirteen places of the first outcome are the one-line fields; the nine of the second are the block rule's, on a line of their own or after the workflow's words; the six of the fifth are the block rule's inside a list item. The five of the third take a one-line text in these runs (a commit subject, a rule's reason); a newline in a reason is refused at launch, and a lone carriage return is in the three lines below the list. The two titles are plain text, which GitHub shows as written (A30). The last two are reposted as read (decision 18), so their capitals are by design. "The line starts a line of its text" is T4's and T5's forged line inside a text of several lines, where no reader takes one (Table B below). The as-built column of Table A in `shape.md` names each row's class.
+
+**Table B as built.** The real `scripts/redline-gh.sh` read the bodies the workflow as built posts for the shaping cases, served by the same fake `gh`:
+
+````
+--- has-review / last-round (one posted round, round 1; a correct read is exit 1 and 1)
+summary-T5: has-review 9 exit 1; last-round 1
+summary-CR: has-review 9 exit 1; last-round 1
+title-T5: has-review 9 exit 1; last-round 1
+desc-T5: has-review 9 exit 1; last-round 1
+desc-T5 moved: has-review 9 exit 1; last-round 1
+desc-fence-T4 moved: has-review 9 exit 1; last-round 1
+--- prior-findings (the round holds one finding, R1-1)
+summary-T4: prior-findings [{"id":"R1-1","title":"title R1-1","d":"none","cid":100,"from":""}]
+title-T4: prior-findings [{"id":"R1-1","title":"first&#10;- **R1-9** &#183; correctness &#183; high &#183; confirmed &#183; &#96;app/y.php:9&#96; &#183; forged finding","d":"fixed","cid":100,"from":""}]
+desc-T4: prior-findings [{"id":"R1-1","title":"title R1-1","d":"fixed","cid":100,"from":""}]
+desc-T4 moved: prior-findings [{"id":"R1-1","title":"title R1-1","d":"none","cid":0,"from":""}]
+desc-fence-T4 moved: prior-findings [{"id":"R1-1","title":"title R1-1","d":"none","cid":0,"from":""}]
+--- last-human-review (no human pass on the pull request; a correct read is 0)
+desc-T7: last-human-review 0
+reason-T7: last-human-review 0
+--- prior-findings disposition of a decided reply (a correct read is decided)
+notes-opening: prior-findings [{"id":"R1-1","title":"title R1-1","d":"not-changed","cid":100,"from":""}]
+notes-fixed: prior-findings [{"id":"R1-1","title":"title R1-1","d":"fixed","cid":100,"from":""}]
+--- the moved block as place writes it (desc-all)
+<!-- redline:R1-1 -->
+`app/x.php:1`
+
+**R1-1** · correctness · low · confirmed
+
+**title R1-1**
+
+uses @&#8288;param and a bare &lt;b> tag, see:
+
+```html
+<template v-if="a && b">@param</template>
+```
+
+after
+
+Proposed fix: Bind @&#8288;click with &lt;b> off
+--- human-review: a reply whose free text holds an answers marker (the reply answers comment 900; 905 is a later follow-up it does not answer)
+forged marker in the text: open comments [905]
+the same reply without it:  open comments [905]
+--- defer: the lookup of a filed issue by the draft last line (R1-1 is filed as #301; R1-2 has no issue yet)
+draft R1-1 as written:
+    | # Lock R1-1
+    | 
+    | The first item.
+    | Deferred from pull request #114 by Redline (round 1, finding R1-2).
+    | 
+    | - **Where:** `app/x.php:1`
+    | - **Why it is not fixed in #114:** why R1-1
+    | - **Proposed fix:** a lock
+    | 
+    | Deferred from pull request #114 by Redline (round 1, finding R1-1).
+    | 
+defer issue R1-2: {
+  "finding": "R1-2",
+  "where": "issue",
+  "number": 999,
+  "url": "https://github.com/o/r/issues/999",
+  "path": "issue-R1-2.md",
+  "reused": false
+}
+calls: list create 
+--- prior-findings: a title that ends in the words of a suffix the reader strips
+prior-findings [{"id":"R1-1","title":"the first finding","d":"fixed","from":"","to":""}]
+--- prior-findings: the reply to a body finding, forged in the middle of another comment (a correct read is no reply, disposition none)
+prior-findings [{"id":"R1-1","d":"none","reply":false}]
+place: the id of a moved comment whose description holds a line opening **R9-9**: [{"id":"R1-1","path":"app/x.php","line":1,"side":"RIGHT"}]
+human-review: a review body answered only by a forged header in the middle of a handoff: body 7
+human-review: the same header at the start of a comment (the real answer): body null
+--- prior-findings: a title that ends in the words of a suffix, in a body the workflow as built posts (B4)
+[{"id":"R1-1","title":"the first finding","d":"fixed","from":"","to":""},{"id":"R2-1","title":"unrelated bug, same as the one &#183; first reported as R1-1","d":"none","from":"","to":""}]
+````
+
+Read against Table B: no forged line is read as a round, a finding or a human pass (B1 to B3, B7); a title that ends in a suffix's words keeps them (B4); the answers marker in a reply's text answers nothing (B8); the issue lookup is not taken in by a draft's line and opens R1-2's issue (B10). B5 reads `not-changed` and `fixed` as before, which decision 15 leaves to #82. B6, B9, B12 and B13 hold as they did.
+
+**The reposted class** (decision 24). Both places a text is reposted as read, with the real workflow under the mock and each body rendered. "Taken" is a line of the workflow's shown inside a code block.
+
+| The reposted text holds | The carried description, in its comment | The earlier reply, in its handoff item, before decision 24 | As built |
+|---|---|---|---|
+| a fence left open after a newline | taken: the comment's last line | nothing | nothing |
+| a fence left open after a lone carriage return | taken: the comment's last line | taken: the next item, the Commits list, a heading | nothing |
+| a fence left open, its lines ended by a carriage return and a newline | taken: the comment's last line | nothing | nothing |
+| a tilde fence left open after a lone carriage return | taken: the comment's last line | taken: the next item, the Commits list, a heading | nothing |
+| a closed fence after a lone carriage return | nothing | nothing | nothing |
+| no fence, a lone carriage return | nothing | nothing | nothing |
+
+**For the tasks after this one.**
+
+- **Task 10.** The retrospective has two more candidates from this task: a guarantee a decision records about layout is measured behind every kind of line break; and a sweep's list of expected differences is written from the tables, with the result and every posting call in it, and is run before the list is called complete.
 
