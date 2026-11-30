@@ -1642,9 +1642,9 @@ The first row is decision 18's rider, and holds. The fourth is decision 20's, wh
 
 **Docs entries (gate step 10).**
 
-- `workflows/redline-loop.js`: `docs/running.md`, "How the review is posted", and `README.md`, Known limits (this task's commit).
-- `scripts/redline-gh.sh`: `docs/scripts.md` (Task 5's commit, `9882818`), and `docs/running.md`, "How the review is posted", under "What each reader takes" (this task's commit).
-- `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`: `docs/upgrading.md`, "Two Redline versions on one pull request (0.5.2, #88)" (this task's commit).
+- `workflows/redline-loop.js`: `docs/running.md`, "How the review is posted", and `README.md`, Known limits (`832feb2`; decision 24's sentences in both, `5eabe04`).
+- `scripts/redline-gh.sh`: `docs/scripts.md` (Task 5's commit, `9882818`), and `docs/running.md`, "How the review is posted", under "What each reader takes" (`832feb2`).
+- `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`: `docs/upgrading.md`, "Two Redline versions on one pull request (0.5.2, #88)" (`832feb2`).
 - No config key, subcommand, allow rule or exit code is added. No template, agent file, guard or hook file changes.
 
 **For the tasks after this one.**
@@ -1653,7 +1653,7 @@ The first row is decision 18's rider, and holds. The fourth is decision 20's, wh
 - **Task 10.** The retrospective's known edits are `workflow/agents.md` lines 18, 44 and 48 and `testing/tests.md` line 10. One more to put to the user: a rider is run before it is recorded.
 
 
-### Task 9: the sweep, and Tables A and B as built (2026-11-30)
+### Task 9: the sweep, and Tables A and B as built (2026-11-30, `5eabe04`)
 
 **The task stopped for the user three times,** as the plan says for a row that leaks and for a difference outside its list. The answers are decisions 24 to 26 in `shape.md`.
 
@@ -1664,7 +1664,7 @@ The first row is decision 18's rider, and holds. The fourth is decision 20's, wh
 **Where it differs from the plan.**
 
 - **The base script has one edit:** its version constant is set to the built one. The workflow refuses a launch under another version, and every scenario launches under the harness's. Task 8's note said each script would run under its own version; one constant set is the smaller change, and no line then differs by the version alone.
-- **One scenario is not swept:** `pin: relaunch with the edited script` runs an edited copy of the built script.
+- **The sweep was first run with both scripts inside one `go()`,** which the testing standard says never to do. It was run again the standard's way at Task 10, and the record under "The sweep" below is from that run.
 - **A second sweep** was added (decision 25).
 - **The plan's list of expected differences was short.** Beside the removed sentence and the free text it names, the sweep shows: a title decoded at intake (decision 25); a drafted issue's body, in its `file deferred` call and in the result that carries a printed draft (A29 to A31); one warning in a result (decision 26); and what decisions 19 to 23 added while building (a backtick as its reference, the quote, the reference before `math`, a value in a longer run of backticks) with the layout the plan approved (a paragraph of its own around a text of several lines, later lines laid into the item, a closing fence line added).
 - **Table A leaked in one row,** and the code changed for it (decision 24). This task's commit therefore holds the workflow file, the test, `docs/running.md` and `README.md` beside the spec's two files.
@@ -1678,32 +1678,34 @@ The first row is decision 18's rider, and holds. The fourth is decision 20's, wh
 - R02, a carriage return before a newline ends a line of its own: `2240 checks passed, 1 failed`
 - R03, only a newline ends a line of a reposted text: `2240 checks passed, 1 failed`
 
-**The sweep.** A copy of `tests/loop-test.mjs` in the temp directory ran every scenario twice in one process: first under the workflow file of `cf9be0c`, on copies of the scenario's args and scripted answers, then as the harness runs it. Each call's label, agent, prompt, options and schema, and each result, were compared. The as-built run is the harness's own, and printed `2241 checks passed, 0 failed`.
+**The sweep.** The whole harness ran once under each script, as the testing standard has it. A copy of `tests/loop-test.mjs` in the temp directory, its read of the workflow pointed at the file of `cf9be0c` and then at the built one, wrote every scenario's calls and result to a file, and the two records were compared afterwards: each call's label, agent, prompt, options and schema, and each result. Under the base script the harness printed `2099 checks passed, 142 failed`, and as built `2241 checks passed, 0 failed`. The scenarios ran in the same order in both.
 
-- Scenarios: 880; swept 879. Not swept: `pin: relaunch with the edited script`, which runs an edited copy of the script that only the built file gives.
-- Calls: 14515 as built and 14515 under the base. The labels are the same, in the same order, in 879 of 879 scenarios, and no call's options or schema differ (0 differ).
-- Results: 876 of 879 are the same.
+This record is from that run, made at Task 10. Task 9 first ran the sweep with both scripts inside one `go()`, the base first on copies of the scenario's args and scripted answers, and its commit (`5eabe04`) recorded that run: 879 scenarios, with `pin: relaunch with the edited script` left out. The standard says never to sweep that way, since a mock consumes what a scenario holds. The two ways agree, byte for byte, in every call that differs and in every result of those 879 scenarios. The whole harness also sweeps the one left out, whose two differing calls differ by the sentence alone.
+
+- Scenarios: 880, every one swept.
+- Calls: 14537 as built and 14537 under the base. The labels are the same, in the same order, in 880 of 880 scenarios, and no call's options or schema differ (0 differ).
+- Results: 877 of 880 are the same.
 
 | Call | Calls | Differ | By the sentence alone | By more |
 |---|---|---|---|---|
 | `deferred replies rN` | 8 | 2 | 0 | 2 |
 | `file deferred rN` | 128 | 2 | 0 | 2 |
-| `handoff comment` | 508 | 26 | 0 | 26 |
-| `implement rN` | 627 | 1 | 0 | 1 |
-| `plan approver rN` | 671 | 1 | 0 | 1 |
-| `post rN` | 1280 | 24 | 0 | 24 |
+| `handoff comment` | 509 | 26 | 0 | 26 |
+| `implement rN` | 628 | 1 | 0 | 1 |
+| `plan approver rN` | 672 | 1 | 0 | 1 |
+| `post rN` | 1282 | 24 | 0 | 24 |
 | `push and reply hN` | 34 | 1 | 0 | 1 |
-| `push and reply rN` | 603 | 18 | 0 | 18 |
-| `re-review rN` | 429 | 2 | 0 | 2 |
+| `push and reply rN` | 604 | 18 | 0 | 18 |
+| `re-review rN` | 430 | 2 | 0 | 2 |
 | `reshape rN #N` | 129 | 129 | 129 | 0 |
 | `resolve hN` | 16 | 16 | 16 | 0 |
-| `resolve rN` | 278 | 278 | 278 | 0 |
+| `resolve rN` | 279 | 279 | 279 | 0 |
 | `resolve rN #N` | 14 | 14 | 14 | 0 |
-| `review rN` | 777 | 3 | 0 | 3 |
+| `review rN` | 778 | 3 | 0 | 3 |
 | `shape hN` | 45 | 2 | 0 | 2 |
-| `shape rN` | 829 | 829 | 827 | 2 |
+| `shape rN` | 830 | 830 | 828 | 2 |
 
-No call differs in the other 33 kinds, 8139 calls: `gather rN` (1289), `spec status rN` (829), `standards approver rN` (671), `snapshot rN` (630), `baseline` (595), `check rN` (627), `last round` (553), `PR description` (503), `resolve threads` (449), `record files` (560), `record commit` (559), `final nit pass rN` (74), `cap-hit comment` (14), `repair rN` (24), `recheck rN` (24), `check rN verdict` (11), `baseline verdict` (2), `spec status hN` (45), `plan approver hN` (35), `standards approver hN` (35), `snapshot hN` (34), `implement hN` (34), `check hN` (34), `summary comment` (32), `spec status rN #N` (128), `plan approver rN #N` (92), `standards approver rN #N` (92), `coverage rN` (141), `reshape hN #N` (5), `spec status hN #N` (5), `plan approver hN #N` (4), `standards approver hN #N` (4), `file deferred hN` (5).
+No call differs in the other 33 kinds, 8151 calls: `gather rN` (1291), `spec status rN` (830), `standards approver rN` (672), `snapshot rN` (631), `baseline` (596), `check rN` (628), `last round` (554), `PR description` (504), `resolve threads` (450), `record files` (561), `record commit` (560), `final nit pass rN` (74), `cap-hit comment` (14), `repair rN` (24), `recheck rN` (24), `check rN verdict` (11), `baseline verdict` (2), `spec status hN` (45), `plan approver hN` (35), `standards approver hN` (35), `snapshot hN` (34), `implement hN` (34), `check hN` (34), `summary comment` (32), `spec status rN #N` (128), `plan approver rN #N` (92), `standards approver rN #N` (92), `coverage rN` (141), `reshape hN #N` (5), `spec status hN #N` (5), `plan approver hN #N` (4), `standards approver hN #N` (4), `file deferred hN` (5).
 
 **The 84 calls that differ by more than the sentence,** in 38 scenarios, sorted mechanically:
 
@@ -1782,7 +1784,7 @@ No call differs in the other 33 kinds, 8139 calls: `gather rN` (1289), `spec sta
     - base: ````"found\n\n- **Where:** `app/x.php:1`\n- **Why it is not fixed in #114:** because:\n\n\t&lt;b>x&lt;/b> @&#8288;param\n- **Proposed fix:** do:\n- a\n  ```\n  &lt;b>x&lt;/b> @&#8288;param\n\nDeferred from pull request #114 by Redline (round 1, finding R1-2).\n"````
     - built: ````"found\n\n- **Where:** `app/x.php:1`\n- **Why it is not fixed in #114:** because:\n\n      <b>x</b> @param\n- **Proposed fix:** \n\n  > do:\n  > - a\n  >   ```\n  >   &lt;b>x&lt;/b> @&#8288;param\n  >\n\nDeferred from pull request #114 by Redline (round 1, finding R1-2).\n"````
 
-**The second sweep, each script reading an earlier title in its own posted form** (decision 25). 879 scenarios swept; 77 calls differ by more than the sentence, the 84 above less the 7 decoded at intake; 2 results differ (`posted value: a path that holds backticks`, `filing: drafts whose fields hold line breaks and fenced blocks`). No call before Finish differs by more than the sentence but the 5 delimiter calls: review rN, shape rN, re-review rN, shape hN.
+**The second sweep, each script reading an earlier title in its own posted form** (decision 25). 880 scenarios swept; 77 calls differ by more than the sentence, the 84 above less the 7 decoded at intake; 2 results differ (`posted value: a path that holds backticks`, `filing: drafts whose fields hold line breaks and fenced blocks`). No call before Finish differs by more than the sentence but the 5 delimiter calls: review rN, shape rN, re-review rN, shape hN.
 
 Of the 38 scenarios, 29 were written for this spec, and their checks pin the built text. The other 9 are in the test file at `cf9be0c` by name, and each has a check named in `shape.md` under "Earlier pins this spec edits": `coverage: the set-aside block escapes outside code spans`, `posted text: the lines outside the block`, `posted text: a decision line`, `posted text: the round trip`, `posted text: the round trip per mode`, `stop: the person drops the draft`, `stop: a deferral the person chose, its draft dropped`, `end: a deferral the person chose, its draft dropped at the end` and `end: the person drops the draft at the end`. In those nine every differing call but the round trip's titles differs by the rule's references alone.
 
@@ -1914,4 +1916,33 @@ Read against Table B: no forged line is read as a round, a finding or a human pa
 **For the tasks after this one.**
 
 - **Task 10.** The retrospective has two more candidates from this task: a guarantee a decision records about layout is measured behind every kind of line break; and a sweep's list of expected differences is written from the tables, with the result and every posting call in it, and is run before the list is called complete.
+
+
+### Task 10: Verification Gate (2026-11-30)
+
+**The gate.** `.claude/redline/checks.sh --baseline` exited 0 on the tree at `5eabe04`, and again with the standards edited. Its last line on stderr was `checks.sh: done: PASS`, and it printed, with the `kept` path left out:
+
+```json
+{"mode":"baseline","ok":true,"checks":[{"name":"syntax","exit":0,"recorded":false},{"name":"validate","exit":0,"recorded":false},{"name":"guard","exit":0,"recorded":false},{"name":"loop","exit":0,"recorded":false},{"name":"prefs","exit":0,"recorded":false},{"name":"gate","exit":0,"recorded":false},{"name":"setup","exit":0,"recorded":false},{"name":"gh","exit":0,"recorded":false},{"name":"background","exit":0,"recorded":false}],"git":null}
+```
+
+Each harness's own summary line, read off a run of its own: `node tests/loop-test.mjs` printed `2241 checks passed, 0 failed`; `tests/prefs-test.sh` `246 passed, 0 failed`; `tests/gate-test.sh` `117 passed, 0 failed`; `tests/setup-test.sh` `570 passed, 0 failed`; `tests/gh-test.sh` `302 passed, 0 failed`; `tests/background-test.sh` `39 passed, 0 failed`. The guard table was not run apart: its check exited 0 inside the gate. CI's `shellcheck -S warning` over the scripts, the test harnesses and `checks.sh` printed nothing.
+
+**Docs** (gate step 10). Each entry names its commit, under As built, Task 8: `workflows/redline-loop.js` and `scripts/redline-gh.sh` by `docs/running.md`, `docs/scripts.md` and `README.md`, Known limits (`9882818`, `832feb2`, `5eabe04`); the two version files by `docs/upgrading.md` (`832feb2`). No template, agent file, skill, guard or hook file changed in this spec.
+
+**Version** (gate step 11). `0.5.2` in `.claude-plugin/plugin.json`, in `.claude-plugin/marketplace.json` and in `REDLINE_VERSION`; the setup test's last cases hold the three to each other. A patch bump: nothing a setup rerun writes changed. No tag and no changelog entry, which are the person's after the merge.
+
+**Standards retrospective** (gate step 12). Listed mechanically, classified, put to the person, and applied in full after six drafts were reworded to state no count (decision 27 in `shape.md`, and its "Standards retrospective" section). The edits are in five files under `agent-os/standards/`, for a commit of their own.
+
+**The sweep, run again.** The retrospective's reading of the testing standard showed that Task 9's sweep had run both scripts inside one `go()`. It was run again the standard's way, the whole harness once under each script, and Task 9's record above is now from that run. The first run and this one agree in every scenario the first swept.
+
+**Where it differs from the plan.**
+
+- **The plan named four standards lines as known to change at the gate.** The retrospective standard has a sentence that states what the code does change in the commit of that code, so those four were behind the code from Task 3's commit to the retrospective's. The edit M7 records it.
+- **Task 9's sweep record changed after its commit,** as the paragraph above says.
+- **The spec folder's commit for this task holds `plan.md` and `shape.md` alone;** the standards go in the commit after it.
+
+**The spec folder** (gate step 13). `plan.md` holds what was built, task by task, and every deviation from the shaped plan is under Decisions in `shape.md`: decisions 19 to 27 and the build defaults of Tasks 3 to 8.
+
+**What is the person's after this.** The two commits of this task; the pull request; the four drafted issues under "For you to open" and the comment for #82 under "For you to add" in `shape.md`; the tag and the changelog entry after the merge.
 
