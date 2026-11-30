@@ -144,8 +144,8 @@ for (const p of priorPosted) {
 // neutralised by postedText since #87 and raw before, so it is decoded here, once, before anything
 // reads it. The reviewer's prompt lists then show the title as the verifier wrote it, and every
 // line that posts it again (a carried finding, Resolved, Earlier rounds, the handoff's decisions)
-// escapes it once, never twice. The comment body and the reply text are posted raw and reposted
-// raw, so they are not decoded.
+// escapes it once, never twice. The comment body and the reply text are escaped when they are
+// posted (postedBlock, postedSentence) and reposted as read, so they are not decoded.
 const priorFindings = priorPosted.map((p) => (typeof p.title === 'string' ? { ...p, title: readBack(p.title) } : p))
 const carryList = priorFindings.filter((p) => CARRY.includes(p.disposition))
 const trackedList = priorFindings.filter((p) => !CARRY.includes(p.disposition))
