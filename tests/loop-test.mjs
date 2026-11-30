@@ -2526,12 +2526,12 @@ function samePrefix(name, first, second, n) {
 }
 
 // ---------------------------------------------------------------------------
-// 16. Posted text (#87): every finder and verifier field the review body and the handoff post,
-//     and an inline comment's title, go through the block's function, with fields that share a
-//     line read as one text; shaper, person and implementer text, and the workflow's own mentions,
-//     are posted as written; a title read back from GitHub is decoded once at intake, so posting
-//     it again escapes it once; the agent files whose text is posted ask for `@` identifiers in
-//     backticks.
+// 16. Posted text (#87, #88, #101): every free text the workflow posts goes through one rule. A
+//     one-line field goes through postedText, a text that may run over several lines through
+//     postedBlock, and a sentence of the workflow's words and free text is posted from its parts;
+//     the workflow's own mentions are posted as written, and text already on GitHub as read; a
+//     title read back from GitHub is decoded once at intake, so posting it again escapes it once;
+//     the agent files whose text is posted ask for `@` identifiers in backticks.
 // ---------------------------------------------------------------------------
 {
   const review = (calls, label) => {
@@ -5059,6 +5059,18 @@ function samePrefix(name, first, second, n) {
     check(`statements: the README's Known limits says ${name}`, limits.some((line) => line.startsWith(opening)), opening)
   }
   check('statements: the README states the title\'s unmeasured case as expected, never as fact', limits.some((line) => line.includes('Whether an `@word` in a title notifies by some path other than a link was not measured; it is expected not to.')), 'README.md, Known limits')
+  // Posted free text (#88 and #101): Known limits names what the escaping costs and what the rule
+  // does not reach, with the renders that could not be measured stated as expected; and
+  // docs/running.md gives both entries of the rule, what is posted as read and what each reader
+  // takes. The sentence that said a drafted issue's fields are asked for as one paragraph is gone
+  // with the prompt's (decision 17 of the spec).
+  const readme = read('README.md')
+  const postedDoc = read('docs', 'running.md')
+  check('statements: the README\'s Known limits names what escaped free text costs and what the rule does not reach', limits.some((line) => line.startsWith('- **Free text is posted escaped, and that has costs.**')) && ['  - **Text posted before 0.5.2**', '  - **The pull request\'s description**', '  - **The GitHub agent\'s own check for a reply it has already posted**', '  - **A finding whose inline comment someone deleted by hand**', '  - **The lookup that keeps an issue from being opened twice**'].every((opening) => readme.split('\n').some((line) => line.startsWith(opening))) && !readme.includes('#88 tracks a rule for them'), 'README.md, Known limits')
+  check('statements: the README states the renders that were not measured as expected, never as fact', readme.split('\n').some((line) => line.startsWith('  - **Not measured:**') && line.endsWith('so each is expected to stay inert.')), 'README.md, Known limits')
+  check('statements: docs/running.md gives the one-line rule, the block rule, what is posted as read and what each reader takes', ['- **A one-line field** is posted on one line', '- **A text that may run over several lines** goes through the block rule (#88, #101):', '- **What is posted as read.**', '- **What each reader takes (#88).**'].every((opening) => postedDoc.split('\n').some((line) => line.startsWith(opening))), 'docs/running.md, How the review is posted')
+  check('statements: no document says a drafted issue\'s fields are asked for as one paragraph', [readme, postedDoc].every((text) => !/as one paragraph|escaped whole, as below/.test(text)), 'README.md, docs/running.md')
+  check('statements: docs/upgrading.md says which release reads what 0.5.2 posts', read('docs', 'upgrading.md').includes('## Two Redline versions on one pull request (0.5.2, #88)\n') && read('docs', 'upgrading.md').includes('Continue a pull request that a 0.5.2 run reviewed with 0.5.2 or later.'), 'docs/upgrading.md')
   // Drafts to GitHub need the repository's Issues on (#97, R1-4): whatever gh does where they are
   // off, no issue can be opened there, so the docs that describe the setting say so.
   check('statements: the docs say drafts to GitHub need the repository\'s Issues turned on', read('docs', 'contract.md').includes('`github` needs GitHub Issues turned on in the repository') && read('docs', 'running.md').includes('`defer to github` needs GitHub Issues turned on in the repository'), 'docs/contract.md, redline.json; docs/running.md, Where a draft goes')

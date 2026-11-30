@@ -1408,7 +1408,7 @@ The shared pin was also seen red from the workflow's side: three mutations of `i
 **For the tasks after this one.** Task 9's sweep expects a finish call to differ only where its comment holds a run of three backticks, and a review or shape call only where its text holds a line of three angle brackets.
 
 
-### Task 7: remove `DRAFT_FORM` (2026-11-30)
+### Task 7: remove `DRAFT_FORM` (2026-11-30, `aff9cf2`)
 
 **Red, then green.** With the pin inverted, `node tests/loop-test.mjs` run against the workflow file as Task 6's commit left it printed `2232 checks passed, 2 failed`. As built it prints `2234 checks passed, 0 failed`.
 
@@ -1425,4 +1425,230 @@ The shared pin was also seen red from the workflow's side: three mutations of `i
 - D03, the resolve prompt asks for one paragraph again: `2232 checks passed, 2 failed`
 
 **For the tasks after this one.** Task 9's sweep expects every shape call, every reshape call of a Redline round and every resolve call to differ from `cf9be0c` by this sentence and nothing else.
+
+
+### Task 8: docs and version (2026-11-30)
+
+**Red, then green.** Five pins of what the documents say were written first. With `README.md`, `docs/running.md` and `docs/upgrading.md` as Task 7's commit left them, `node tests/loop-test.mjs` printed `2234 checks passed, 5 failed`. As built it prints `2239 checks passed, 0 failed`. `tests/setup-test.sh`, which holds the three version strings to each other, prints `570 passed, 0 failed`.
+
+**What was written.**
+
+- **`docs/running.md`, "How the review is posted".** The #87 paragraph is replaced by seven: the escape; a one-line field, with its five further replacements; a text that may run over several lines, with the block rule, the quote and the layout; what is posted as read; what the workflow writes itself; the pull request's description; what each reader takes. The sentence about one paragraph is gone (decision 17).
+- **`README.md`, Known limits.** The bullet that said a description, a proposed fix and the replies are posted as written is replaced by "Free text is posted escaped, and that has costs": the costs, then what the rule does not reach. The bullet on a drafted issue says its body's code is filed as written (#101).
+- **`docs/upgrading.md`.** A new section, "Two Redline versions on one pull request (0.5.2, #88)".
+- **The version** is `0.5.2` in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` and `REDLINE_VERSION`.
+
+**Where it differs from the plan.**
+
+- **`docs/upgrading.md` is changed,** which the plan did not list (see the build defaults in `shape.md`).
+- **Five pins and a rewritten header comment in `tests/loop-test.mjs`.** The plan gave this task no test.
+- **Known limits holds four things the plan's list did not:** the renders that were not measured, stated as expected; an older release reading what 0.5.2 posted; a login in a restatement; a path in a longer run. The last two are from Task 4's notes for this task.
+- **A rider of decision 20 was wrong as recorded,** and is corrected in `shape.md`: a title posted by a release from #87 to 0.5.1 that holds `$&#8288;` as typed reads back as typed. Only a title posted raw, before #87, loses the reference.
+- **No agent file changes,** as the plan says. The docs say where the agent files' sentence about a bare at-word still holds.
+
+**Each cost Known limits names, posted by the rule as built and rendered.** The functions were cut out of `workflows/redline-loop.js` and evaluated, nothing retyped. `[U+2060]` stands for the word joiner GitHub decodes the reference into.
+
+- **K01**, HTML an agent meant
+  - written: `"press <kbd>Ctrl</kbd> then <br> and <details>x</details>"`
+  - posted: `"press &lt;kbd>Ctrl&lt;/kbd> then &lt;br> and &lt;details>x&lt;/details>"`
+  - GitHub renders: `<p>press &lt;kbd&gt;Ctrl&lt;/kbd&gt; then &lt;br&gt; and &lt;details&gt;x&lt;/details&gt;</p>`
+- **K02**, a typed entity
+  - written: `"use &nbsp; or &lt; or &copy; here"`
+  - posted: `"use &amp;nbsp; or &amp;lt; or &amp;copy; here"`
+  - GitHub renders: `<p>use &amp;nbsp; or &amp;lt; or &amp;copy; here</p>`
+- **K03**, an autolink in angle brackets
+  - written: `"see <https://example.com/a> for it"`
+  - posted: `"see &lt;https://example.com/a> for it"`
+  - GitHub renders: `<p>see &lt;<a href="https://example.com/a%3E">https://example.com/a&gt;</a> for it</p>`
+- **K04**, an email address
+  - written: `"write to dev@example.com about it"`
+  - posted: `"write to dev@&#8288;example.com about it"`
+  - GitHub renders: `<p>write to dev@[U+2060]example.com about it</p>`
+- **K05**, a bare URL holding an at-word
+  - written: `"see https://example.com/@sam/x for it"`
+  - posted: `"see https://example.com/@&#8288;sam/x for it"`
+  - GitHub renders: `<p>see <a href="https://example.com/@&amp;#8288;sam/x">https://example.com/@&amp;#8288;sam/x</a> for it</p>`
+- **K06**, an inline link whose destination holds an at-word
+  - written: `"see [the profile](https://example.com/@sam) for it"`
+  - posted: `"see [the profile](https://example.com/@&#8288;sam) for it"`
+  - GitHub renders: `<p>see <a href="https://example.com/@%E2%81%A0sam">the profile</a> for it</p>`
+- **K07**, a code span in a text escaped whole
+  - written: ``"see [the doc](https://example.com/d) and `<b> && @sam` there"``
+  - posted: `"see [the doc](https://example.com/d) and &#96;&lt;b> &amp;&amp; @&#8288;sam&#96; there"`
+  - GitHub renders: ``<p>see <a href="https://example.com/d">the doc</a> and `&lt;b&gt; &amp;&amp; @[U+2060]sam` there</p>``
+- **K08**, a backslash before < and &
+  - written: `"a \\<b> and a \\& here"`
+  - posted: `"a \\&lt;b> and a \\&amp; here"`
+  - GitHub renders: `<p>a &amp;lt;b&gt; and a &amp;amp; here</p>`
+- **K09**, a backtick left open
+  - written: ``"the ` character, then `<b>` as code"``
+  - posted: ``"the ` character, then `&lt;b>&#96; as code"``
+  - GitHub renders: ``<p>the <code>character, then</code>&lt;b&gt;` as code</p>``
+- **K10**, a code span between dollar signs
+  - written: ``"the cost is $`x^2`$ here"``
+  - posted: ``"the cost is $&#8288;`x^2`$ here"``
+  - GitHub renders: `<p>the cost is $[U+2060]<code>x^2</code>$ here</p>`
+- **K11**, a summary of two paragraphs
+  - written: `"First paragraph.\n\nSecond paragraph."`
+  - posted: `"First paragraph.&#10;&#10;Second paragraph."`
+  - GitHub renders: `<p>First paragraph.\n\nSecond paragraph.</p>`
+- **K12**, a middle dot in a finding line title
+  - written: `"a · b"`
+  - posted: `"a &#183; b"`
+  - GitHub renders: `<p>a · b</p>`
+- **K13**, a fence under a list item
+  - written: ````"- step one\n  ```php\n  <b> && @sam\n  ```\n- step two"````
+  - posted: ````"> - step one\n>   ```php\n>   &lt;b> &amp;&amp; @&#8288;sam\n>   ```\n> - step two\n>"````
+  - GitHub renders: `<blockquote>\n<ul>\n<li>step one\n<div><pre>&amp;lt;b&gt; &amp;amp;&amp;amp; @&amp;<span>#8288;sam</span></pre></div>\n</li>\n<li>step two</li>\n</ul>\n</blockquote>`
+- **K14**, a math fence
+  - written: ````"The formula:\n\n```math\nx^2 + @sam\n```"````
+  - posted: ````"The formula:\n\n```&#8288;math\nx^2 + @sam\n```"````
+  - GitHub renders: `<p>The formula:</p>\n<pre lang="[U+2060]math"><code>x^2 + @sam\n</code></pre>`
+- **K15**, four spaces right after a closing fence line
+  - written: ````"```\ncode\n```\n    <b>more</b> && @sam"````
+  - posted: ````"```\ncode\n```\n    &lt;b>more&lt;/b> &amp;&amp; @&#8288;sam"````
+  - GitHub renders: `<pre><code>code\n</code></pre>\n<pre><code>&amp;lt;b&gt;more&amp;lt;/b&gt; &amp;amp;&amp;amp; @&amp;#8288;sam\n</code></pre>`
+- **K16**, a carriage return inside a fenced block
+  - written: ````"Lines:\n\n```\na\rb\n```"````
+  - posted: ````"Lines:\n\n```\na\nb\n```"````
+  - GitHub renders: `<p>Lines:</p>\n<pre><code>a\nb\n</code></pre>`
+- **K17**, a tab-indented code line in a list item text
+  - written: ````"because:\n\n```\n\tif (a) {\n\t\tb()\n\t}\n```"````
+  - posted: ````"- **Why:** because:\n\n  ```\n      if (a) {\n          b()\n      }\n  ```"````
+  - GitHub renders: `<ul>\n<li>\n<p><strong>Why:</strong> because:</p>\n<pre><code>    if (a) {\n        b()\n    }\n</code></pre>\n</li>\n</ul>`
+- **K18**, a paragraph where a line leaves a backtick open
+  - written: ``"first ` line\nsecond `<b>` line"``
+  - posted: `"first &#96; line\nsecond &#96;&lt;b>&#96; line"`
+  - GitHub renders: ``<p>first ` line<br>\nsecond `&lt;b&gt;` line</p>``
+- **K19**, a fence inside a blockquote
+  - written: ````"They wrote:\n\n> ```\n> <b> @sam\n> ```"````
+  - posted: `"They wrote:\n\n> &#96;&#96;&#96;\n> &lt;b> @&#8288;sam\n> &#96;&#96;&#96;"`
+  - GitHub renders: ````<p>They wrote:</p>\n<blockquote>\n<p>```<br>\n&lt;b&gt; @[U+2060]sam<br>\n```</p>\n</blockquote>````
+- **K20**, a fence indented four under no list
+  - written: ````"para\n\n     ```\n     <b> @sam\n     ```"````
+  - posted: ````"para\n\n     ```\n     <b> @sam\n     ```"````
+  - GitHub renders: ````<p>para</p>\n<pre><code> ```\n &lt;b&gt; @sam\n ```\n</code></pre>````
+- **K21**, HTML in a description
+  - written: `"Steps:\n\n<details>\n<summary>more</summary>\n\nhidden @sam\n\n</details>"`
+  - posted: `"Steps:\n\n&lt;details>\n&lt;summary>more&lt;/summary>\n\nhidden @&#8288;sam\n\n&lt;/details>"`
+  - GitHub renders: `<p>Steps:</p>\n<p>&lt;details&gt;<br>\n&lt;summary&gt;more&lt;/summary&gt;</p>\n<p>hidden @[U+2060]sam</p>\n<p>&lt;/details&gt;</p>`
+- **K22**, a description of plain paragraphs with a fenced block
+  - written: ````"Uses <i>this</i> and @here.\n\n```html\n<template v-if=\"a && b\">@param</template>\n```\n\nafter"````
+  - posted: ````"Uses &lt;i>this&lt;/i> and @&#8288;here.\n\n```html\n<template v-if=\"a && b\">@param</template>\n```\n\nafter"````
+  - GitHub renders: `<p>Uses &lt;i&gt;this&lt;/i&gt; and @[U+2060]here.</p>\n<div><pre><span>&lt;</span><span>template</span> <span>v-if</span>="<span>a &amp;&amp; b</span>"<span>&gt;</span>@param<span>&lt;/</span><span>template</span><span>&gt;</span></pre></div>\n<p>after</p>`
+- **K23**, a footnote label then a fence
+  - written: ````"See[^1].\n\n[^1]: note\n\n ```\n <b> @sam\n ```"````
+  - posted: ````"> See[^1].\n>\n> [^1]: note\n>\n>  ```\n>  &lt;b> @&#8288;sam\n>  ```\n>"````
+  - GitHub renders: `<blockquote>\n<p>See<sup><a>1</a></sup>.</p>\n<pre><code>&amp;lt;b&gt; @&amp;#8288;sam\n</code></pre>\n</blockquote>\n<section><h2 id="footnote-label">Footnotes</h2>\n<ol>\n<li>\n<p>note <a>↩</a></p>\n</li>\n</ol>\n</section>`
+
+What the rows show, against the list in Known limits:
+
+- K01, K21: HTML shows as text. K02: a typed entity shows as typed. K03: the brackets show and the link takes the `>`.
+- K04 to K06: the email address loses its link, the bare URL shows the reference and its link breaks, and the inline link's href takes the joiner.
+- K07, K18: in a text or a paragraph escaped whole, every backtick is a plain character and what was a span is not code. K09: the backtick GitHub pairs with nothing is plain.
+- K08: a backslash before `<` or `&` shows the entity text.
+- K10, K14: a span between dollar signs stays a span, and a math fence is a code block.
+- K11: the summary's two paragraphs are one. K12: the dot shows as the dot.
+- K13, K23: a fence under a list item, and one after a footnote, are quoted, and the code shows its entities.
+- K15: four spaces after a closing fence line show as code with the entities.
+- K16, K17: a carriage return in a block is a newline, and a tab that indents a line of an item is four spaces.
+- K19: a fence inside a blockquote is lines of text.
+- K20: a fence indented five under no list is an indented block, as written. Known limits names no cost for it.
+- K22: #88's first Done when, as built: the prose is inert and the block is as written.
+
+**A release before 0.5.2 on a title 0.5.2 posted** (for `docs/upgrading.md`). 0.5.1's `postedText` and `readBack` were cut out of the workflow file at `cf9be0c` and run on what the rule as built posts on a finding line.
+
+- a title with nothing the rule changes
+  - written: ``"Guard the `status` filter"``
+  - posted by 0.5.2 on its finding line: ``"Guard the `status` filter"``
+  - read back by 0.5.1: ``"Guard the `status` filter"`` (as written)
+  - posted again by 0.5.1 when it carries the finding: ``"Guard the `status` filter"``
+  - GitHub renders that: `<p>Guard the <code>status</code> filter</p>`
+  - read back by 0.5.2: ``"Guard the `status` filter"`` (as written)
+- a tag and an at-word
+  - written: `"A bare <b> tag for @param"`
+  - posted by 0.5.2 on its finding line: `"A bare &lt;b> tag for @&#8288;param"`
+  - read back by 0.5.1: `"A bare <b> tag for @param"` (as written)
+  - posted again by 0.5.1 when it carries the finding: `"A bare &lt;b> tag for @&#8288;param"`
+  - GitHub renders that: `<p>A bare &lt;b&gt; tag for @[U+2060]param</p>`
+  - read back by 0.5.2: `"A bare <b> tag for @param"` (as written)
+- a backtick left open
+  - written: ``"The ` character is not closed"``
+  - posted by 0.5.2 on its finding line: `"The &#96; character is not closed"`
+  - read back by 0.5.1: `"The &#96; character is not closed"`
+  - posted again by 0.5.1 when it carries the finding: `"The &amp;#96; character is not closed"`
+  - GitHub renders that: `<p>The &amp;<a href="https://github.com/fromtheoutfit/redline/issues/96">#96</a>; character is not closed</p>`
+  - read back by 0.5.2: ``"The ` character is not closed"`` (as written)
+- a middle dot
+  - written: `"Totals · per day"`
+  - posted by 0.5.2 on its finding line: `"Totals &#183; per day"`
+  - read back by 0.5.1: `"Totals &#183; per day"`
+  - posted again by 0.5.1 when it carries the finding: `"Totals &amp;#183; per day"`
+  - GitHub renders that: `<p>Totals &amp;#183; per day</p>`
+  - read back by 0.5.2: `"Totals · per day"` (as written)
+- a line break
+  - written: `"first\nsecond"`
+  - posted by 0.5.2 on its finding line: `"first&#10;second"`
+  - read back by 0.5.1: `"first&#10;second"`
+  - posted again by 0.5.1 when it carries the finding: `"first&amp;#10;second"`
+  - GitHub renders that: `<p>first&amp;<a href="https://github.com/fromtheoutfit/redline/issues/10">#10</a>;second</p>`
+  - read back by 0.5.2: `"first\nsecond"` (as written)
+- a link and a span, escaped whole
+  - written: ``"See [the doc](https://example.com/d) and `<b>`"``
+  - posted by 0.5.2 on its finding line: `"See [the doc](https://example.com/d) and &#96;&lt;b>&#96;"`
+  - read back by 0.5.1: `"See [the doc](https://example.com/d) and &#96;<b>&#96;"`
+  - posted again by 0.5.1 when it carries the finding: `"See [the doc](https://example.com/d) and &amp;#96;&lt;b>&amp;#96;"`
+  - GitHub renders that: `<p>See <a href="https://example.com/d">the doc</a> and &amp;<a href="https://github.com/fromtheoutfit/redline/issues/96">#96</a>;&lt;b&gt;&amp;<a href="https://github.com/fromtheoutfit/redline/issues/96">#96</a>;</p>`
+  - read back by 0.5.2: ``"See [the doc](https://example.com/d) and `<b>`"`` (as written)
+- a dollar sign before a span
+  - written: ``"Costs $`x`$ more"``
+  - posted by 0.5.2 on its finding line: ``"Costs $&#8288;`x`$ more"``
+  - read back by 0.5.1: ``"Costs $&#8288;`x`$ more"``
+  - posted again by 0.5.1 when it carries the finding: ``"Costs $&amp;#8288;`x`$ more"``
+  - GitHub renders that: `<p>Costs $&amp;#8288;<code>x</code>$ more</p>`
+  - read back by 0.5.2: ``"Costs $`x`$ more"`` (as written)
+
+So a title with none of the four references reads the same under both, and one with any of them comes back to an older release with the reference in it. Carried forward, it shows the reference as text, and GitHub links the `#96` and the `#10` to the issue of that number.
+
+**The riders of decisions 18 and 20, run.** A title as 0.5.1 posts it, read back by the rule as built.
+
+- the reference of a line break typed inside a code span
+  - written: ``"Use `&#10;` between rows"``
+  - posted by 0.5.1: ``"Use `&#10;` between rows"``
+  - read back by 0.5.2: ``"Use `\n` between rows"`` (not as written)
+  - read back by 0.5.1: ``"Use `&#10;` between rows"``
+- the reference of a backtick typed inside a code span
+  - written: ``"Use `&#96;` for it"``
+  - posted by 0.5.1: ``"Use `&#96;` for it"``
+  - read back by 0.5.2: ``"Use `&#96;` for it"`` (as written)
+  - read back by 0.5.1: ``"Use `&#96;` for it"``
+- the reference of a middle dot typed outside a span
+  - written: `"Write &#183; for the dot"`
+  - posted by 0.5.1: `"Write &amp;#183; for the dot"`
+  - read back by 0.5.2: `"Write &#183; for the dot"` (as written)
+  - read back by 0.5.1: `"Write &#183; for the dot"`
+- the joiner typed after a dollar sign before a span
+  - written: ``"Costs $&#8288;`x` more"``
+  - posted by 0.5.1: ``"Costs $&amp;#8288;`x` more"``
+  - read back by 0.5.2: ``"Costs $&#8288;`x` more"`` (as written)
+  - read back by 0.5.1: ``"Costs $&#8288;`x` more"``
+- a tag and an at-word
+  - written: `"A bare <b> tag for @param"`
+  - posted by 0.5.1: `"A bare &lt;b> tag for @&#8288;param"`
+  - read back by 0.5.2: `"A bare <b> tag for @param"` (as written)
+  - read back by 0.5.1: `"A bare <b> tag for @param"`
+
+The first row is decision 18's rider, and holds. The fourth is decision 20's, which does not hold for a title 0.5.1 posted: the typed `&` is escaped, so the reference is not the workflow's and stays.
+
+**Docs entries (gate step 10).**
+
+- `workflows/redline-loop.js`: `docs/running.md`, "How the review is posted", and `README.md`, Known limits (this task's commit).
+- `scripts/redline-gh.sh`: `docs/scripts.md` (Task 5's commit, `9882818`), and `docs/running.md`, "How the review is posted", under "What each reader takes" (this task's commit).
+- `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`: `docs/upgrading.md`, "Two Redline versions on one pull request (0.5.2, #88)" (this task's commit).
+- No config key, subcommand, allow rule or exit code is added. No template, agent file, guard or hook file changes.
+
+**For the tasks after this one.**
+
+- **Task 9.** The workflow file's one change in this task is the version constant. The sweep runs each script under its own version, so a line that names the version differs between the two and is expected.
+- **Task 10.** The retrospective's known edits are `workflow/agents.md` lines 18, 44 and 48 and `testing/tests.md` line 10. One more to put to the user: a rider is run before it is recorded.
 

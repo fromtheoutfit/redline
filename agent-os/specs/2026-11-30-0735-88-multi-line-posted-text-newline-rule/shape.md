@@ -76,6 +76,7 @@ Answered while building Task 3 (2026-11-30, one at a time, @michaelfromtheoutfit
     - Nothing of the class is left. `$$`, `$…$` and `\(…\)` are prose, and the prose escape closes them. Mermaid, geojson, topojson, stl and every other info string measured show nothing live.
     - Not measurable through the endpoint: what a diagram's own frame draws, and a `suggestion` fence in a review comment on a diff line, which the endpoint shows as code.
     - This changes #87's lines, which decision 6 puts to the user: the one-line rule writes the reference too. Rider: a title posted before 0.5.2 that holds `$&#8288;` as typed before a backtick reads back without the reference.
+    - The rider, corrected at Task 8 by running it: it holds only for a title posted raw, before #87. A release from #87 to 0.5.1 escapes the typed `&`, so its title reads back as typed (`plan.md`, As built, Task 8).
 21. **A multi-line text escaped whole is posted inside a blockquote.** Every line follows `> `, and an empty line is `>`. GitHub ends every block inside a quote where the quote ends, so a fence it pairs its own way cannot take the workflow's lines after the text. Under the planned layout 4 of 73 rows did; as built none does.
     - Multi-line texts only. A text of one line is never quoted, and #87's one-line fields never are.
     - After the workflow's words (`Proposed fix:`, a draft's list item) the quote starts a paragraph of its own.
@@ -158,6 +159,13 @@ Build defaults of Task 6 (not asked: each follows from decision 16 and Table C):
 - **The delimiter lines** around a PR description or a teammate's review body are one longer than the longest line of `<` or of `>` in the text, and three at least. A line counts with spaces around it, and between lone carriage returns. A blockquote's bare `>` or `>>` line changes nothing.
 - **One helper, `delimited`,** writes all three texts; `inCode` and the fence share `longestRun`.
 - **The harness** reads a comment out of the fence the prompt opens, and its mock gains the knob `scenario.description`.
+
+Build defaults of Task 8 (not asked: each follows from decisions 9, 16, 17 and 18, or from the docs-gate standard):
+
+- **`docs/upgrading.md` gains a section,** "Two Redline versions on one pull request (0.5.2, #88)". It is the Docs entry of the two version files, as in the specs before this one, and it holds what was measured for it: a release before 0.5.2 does not decode the references 0.5.2 writes in a title.
+- **Known limits cites this spec by its folder and decision 16** for the GitHub agent's own check, and states the renders that could not be measured as expected.
+- **The agent files are unchanged** (decision 9). Their sentence, "a bare `@word` notifies a GitHub account", still holds for the pull request's description, and the docs say that this is where it now matters.
+- **Five pins of the documents' statements** go in `tests/loop-test.mjs`, beside the earlier `statements:` cases, and the header comment of the test's section 16 is rewritten, since it still said the shaper's and the person's text is posted as written.
 
 Shaping defaults (recorded, not asked; shown in the plan and approved with it):
 
