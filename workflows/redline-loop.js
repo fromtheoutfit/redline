@@ -1511,12 +1511,16 @@ function reviewBody(round, reviewed, range, review, active, known, source) {
   if (carried.length) {
     lines.push('', `### Carried forward from earlier rounds (${counts(carried)})`, '', ...carried.map(findingLine))
   }
+  // A Resolved and an Already tracked line open with a finding's bold id before a free text, so that
+  // text is posted with its middle dots as references, as a finding line's title is (#144, R1-1):
+  // one that opened with a finding line's fields would read as a finding line, and a moved comment
+  // that quoted the id's marker in code would prove it.
   const resolved = review.resolved || []
   if (resolved.length) {
-    lines.push('', '### Resolved from earlier rounds', '', ...resolved.map((r) => `- **${r.id}** ${postedText(`${priorById[r.id] ? priorById[r.id].title : ''}: ${r.why}`)}`))
+    lines.push('', '### Resolved from earlier rounds', '', ...resolved.map((r) => `- **${r.id}** ${postedText(`${priorById[r.id] ? priorById[r.id].title : ''}: ${r.why}`, true)}`))
   }
   if (known.length) {
-    lines.push('', '### Already tracked', '', ...known.map((f) => `- **${f.id}** ${postedText(`${f.title}: ${f.knownAs}`)}${f.carriedFrom ? ` · first reported as ${f.carriedFrom}` : ''}`))
+    lines.push('', '### Already tracked', '', ...known.map((f) => `- **${f.id}** ${postedText(`${f.title}: ${f.knownAs}`, true)}${f.carriedFrom ? ` · first reported as ${f.carriedFrom}` : ''}`))
   }
   // The closing sentence speaks of the items, so it follows the last list the round has and comes
   // before the set-aside block, never under the block's heading (the #87 follow-up spec, answer
@@ -1590,9 +1594,12 @@ function setAsideBlock(entries, round) {
 // `&#10;` for a newline, so the posted text is one line. No free text can then start a line the
 // readers in redline-gh.sh take, and a fence after the break opens no code block: GitHub decodes
 // the reference after it has read the blocks, and shows a space (the #88 spec's Evidence). A line
-// break is a trigger, so it sits only in a text escaped whole, outside every span. `tail` is the
-// finding line's own (decision 14): there a middle dot is written `&#183;`, which GitHub shows as
-// the dot, so the title's words cannot be read as one of the suffixes the line ends with.
+// break is a trigger, so it sits only in a text escaped whole, outside every span. `tail` is for a
+// review-body line that opens with a finding's bold id before a free text (decision 14; #144,
+// R1-1): a finding line's title, and the text of a Resolved and an Already tracked line. There a
+// middle dot is written `&#183;`, which GitHub shows as the dot, so a title's words cannot be read
+// as one of the suffixes a finding line ends with, nor a Resolved or Already tracked text as a
+// finding line's fields.
 function postedText(text, tail) {
   return textParts(text).map((p, i, parts) => {
     if (p.span) {
