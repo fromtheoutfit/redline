@@ -2569,7 +2569,7 @@ function samePrefix(name, first, second, n) {
   // resolved; R1-4's old title holds a literal `&lt;`, which decodes to `<` (rider (a)) and posts
   // as the same bytes, beside its earlier reply, posted as written with its owner.
   const priors = [
-    prior('R1-1', 'none', { comment_id: 11, title: posted, body: '**R1-1** · correctness · low · likely\n\n**' + posted + '**\n\nOld description.' }),
+    prior('R1-1', 'none', { comment_id: 11, title: posted, body: '**R1-1** · correctness · low · likely\n\n**' + posted + '**\n\nOld description with @' + WJ + 'param and &lt;b>, and a raw <i> and @old from before the rule.\n\n```\n<c> & @code\n```' }),
     prior('R1-2', 'none', { comment_id: 12, title: 'Old <b> & title' }),
     prior('R1-3', 'none', { comment_id: 13, title: 'Gone <i> @csrf' }),
     prior('R1-4', 'dropped', { comment_id: 14, title: 'Escape &lt; by hand', reply: { id: 254, body: 'not acted on in this run. Keep <b>. · decided by: @author' } }),
@@ -2581,6 +2581,10 @@ function samePrefix(name, first, second, n) {
   const r2 = review(run.calls, 'post r2')
   check('posted text: the fallback carry posts the read-back title escaped once', r2.body.includes('\n- **R2-2** · correctness · low · unconfirmed · `app/x.php:1` · ' + posted + ' · first reported as R1-1\n  Would confirm it: '), r2.body)
   check('posted text: the fallback carry\'s inline comment title is escaped once', r2.comments.some((c) => c.body.startsWith('**R2-2** · ') && c.body.includes('\n\n**' + posted + '**\n\nFirst reported as R1-1')), r2.comments.map((c) => c.body))
+  // An earlier comment's body is reposted as read (#88, decision 18): it was escaped when it was
+  // posted, or it was posted before the rule and is shown as it was, so it never passes through
+  // the rule again.
+  check('posted text: the fallback carry reposts the earlier comment\'s body as read, byte for byte', r2.comments.some((c) => c.body.startsWith('**R2-2** · ') && c.body.includes('\n\nFirst reported as R1-1 in Redline round 1.\n\n**' + posted + '**\n\nOld description with @' + WJ + 'param and &lt;b>, and a raw <i> and @old from before the rule.\n\n```\n<c> & @code\n```\n\nCould not confirm. Would confirm it: ')), r2.comments.map((c) => c.body))
   check('posted text: a carried title posted before #87 is escaped, beside its knownAs, read as one text', r2.body.includes('\n- **R2-1** Old &lt;b> &amp; title: #41 @' + WJ + 'param · first reported as R1-2'), r2.body)
   check('posted text: a Resolved line escapes the read-back title and the verifier\'s why as one text', r2.body.includes('### Resolved from earlier rounds\n\n- **R1-3** Gone &lt;i> @' + WJ + 'csrf: The &lt;i> line @' + WJ + 'went away.'), r2.body)
   check('posted text: with Carried forward, Resolved and Already tracked the closing sentence ends the body, after Already tracked', r2.body.endsWith('### Already tracked\n\n- **R2-1** Old &lt;b> &amp; title: #41 @' + WJ + 'param · first reported as R1-2\n\n' + CLOSING), r2.body)
@@ -2612,6 +2616,14 @@ function samePrefix(name, first, second, n) {
     'a&#13;&#10;b with `&lt;c>` and a lone &#13; then ```&#10;fence',
     'a typed &amp;#10; and &amp;#13; stay as typed, `&amp;lt;` in the span of a text escaped whole',
     'a typed &amp;#183; stays as typed, and a dot · on this line stays a dot',
+    // The dollar sign before a code span (#88, decision 20): the joiner's reference after it, where
+    // a span follows, where the text is escaped whole and where the backtick has no closer, and
+    // the same characters as a verifier typed them, which read back as typed.
+    'costs $' + WJ + '`a<b` and `c`$ in two spans',
+    'see [a](/u) $' + WJ + '`@' + WJ + 'x`$ escaped whole',
+    'one $' + WJ + '` left open &lt;c>',
+    'a typed $&amp;#8288;`x` stays as typed',
+    'a typed $&amp;#8288;` stays as typed with its backtick left open',
   ]
   run = await go('posted text: the round trip per mode', { ...baseArgs, firstRound: 2, priorFindings: modes.map((title, i) => prior(`R1-${i + 1}`, 'none', { title })) }, { reviews: [[]], resolved: [modes.map((_, i) => ({ id: `R1-${i + 1}`, why: 'because' }))] })
   const back = review(run.calls, 'post r2').body
@@ -2620,6 +2632,12 @@ function samePrefix(name, first, second, n) {
   // typed reaches the reviewer as typed, never as a bare `@` (the #87 follow-up spec, Evidence).
   const modesPrompt = pick(run.calls, 'review r2').prompt
   check('posted text: a typed @&#8288; reads back as typed, so the decode order is the inverse of the escape order', modesPrompt.includes('"title": "a typed @&#8288;x stays as typed"'), modesPrompt.slice(modesPrompt.indexOf('with no disposition')))
+  check('posted text: the reference after a dollar sign is taken off at intake, before a span, in a text escaped whole and before a backtick left open, and one a verifier typed reads back as typed', ['costs $`a<b` and `c`$ in two spans', 'see [a](/u) $`@x`$ escaped whole', 'one $` left open <c>', 'a typed $&#8288;`x` stays as typed', 'a typed $&#8288;` stays as typed with its backtick left open'].every((t) => modesPrompt.includes(`"title": ${JSON.stringify(t)}`)), modesPrompt.slice(modesPrompt.indexOf('with no disposition')))
+
+  // A title from before the rule that holds the joiner's reference as typed, before a span: only
+  // the reference the workflow writes after a dollar sign is taken off there at intake.
+  run = await go('posted text: a reference typed before the rule', { ...baseArgs, firstRound: 2, priorFindings: [prior('R1-1', 'none', { title: 'typed before the rule &#8288;`x`' })] }, { reviews: [[]], resolved: [[{ id: 'R1-1', why: 'because' }]] })
+  check('posted text: a reference typed before a span, with no dollar sign before it, is left at intake', pick(run.calls, 'review r2').prompt.includes('"title": "typed before the rule &#8288;`x`"'), pick(run.calls, 'review r2').prompt.slice(pick(run.calls, 'review r2').prompt.indexOf('with no disposition')))
 
   // The newline rule (#88, decision 12): a line break in a one-line field is written as a character
   // reference, `&#10;` for a newline and `&#13;` for a carriage return, so the posted text is one
@@ -2665,6 +2683,114 @@ function samePrefix(name, first, second, n) {
     check('newline rule: a read-back title\'s dot reference reaches the reviewer as the dot', prompt.includes('"title": "unrelated · first reported as R1-9"'), prompt.slice(prompt.indexOf('with no disposition')))
     const body = review(carried.calls, 'post r2').body
     check('newline rule: a carried title that ends in a suffix\'s words is posted with its dot as a reference, before the workflow\'s own suffix', body.includes(' · `app/x.php:1` · unrelated &#183; first reported as R1-9 · first reported as R1-1\n'), body)
+  }
+
+  // The block rule (#88, decisions 1, 2, 11 and 19 to 21 of its spec): a multi-line free text goes
+  // through one function. Code stays as written (a fenced block, an indented block, a code span)
+  // and the prose around it is made inert. Where the scan cannot place a fence it errs toward
+  // escaping: the whole text is escaped and posted inside a blockquote, which ends every block in
+  // it. One case per clause of the scan, each a description of its own finding, pinned byte for
+  // byte; each clause is seen red under a mutation (the spec's plan, As built). X is a tag and a
+  // mention as an agent wrote them, E the same as prose posts them.
+  {
+    const X = '<b>x</b> @param'
+    const E = '&lt;b>x&lt;/b> @' + WJ + 'param'
+    const LS = String.fromCharCode(0x2028)
+    const WIDE = String.fromCharCode(0x3000)
+    const head = (id) => `**${id}** · correctness · low · confirmed\n\n**title ${id}**\n\n`
+    // [what the case pins, the description as the verifier wrote it, the description as posted]
+    const blocks = [
+      ['a description with @param, a tag and a fenced template posts with no mention, no tag, and the fence as written (#88\'s first Done when)',
+        'Uses @param in a <b> tag:\n\n```html\n<template v-if="a && b">@param</template>\n```\n\nafter <i>x</i> @here & more',
+        'Uses @' + WJ + 'param in a &lt;b> tag:\n\n```html\n<template v-if="a && b">@param</template>\n```\n\nafter &lt;i>x&lt;/i> @' + WJ + 'here &amp; more'],
+      ['a one-line text is posted by the one-line rule, its span kept', 'one `<c>` line & ' + X, 'one `<c>` line &amp; ' + E],
+      ['a dollar sign that ends a text, no span after it, is as written', 'costs 5$', 'costs 5$'],
+      ['a one-line text with a backtick left open keeps the span before it, as the one-line rule does', 'a `<c>` b ` open ' + X, 'a `<c>` b ` open ' + E],
+      ['a one-line text with a trigger is escaped whole, as the one-line rule does', 'see [a](/u) `<c>` ' + X, 'see [a](/u) `&lt;c>` ' + E],
+      ['a tilde fence is kept, its info string free to hold a backtick', X + '\n\n~~~ text `tick`\n' + X + '\n~~~\n\n' + X, E + '\n\n~~~ text `tick`\n' + X + '\n~~~\n\n' + E],
+      ['a fence indented three is kept, and a longer run with spaces after it closes it', 'p ' + X + '\n   ```\n' + X + '\n````  \n' + X, 'p ' + E + '\n   ```\n' + X + '\n````  \n' + E],
+      ['a shorter run does not close a fence', '````\n' + X + '\n```\n' + X + '\n````\n' + X, '````\n' + X + '\n```\n' + X + '\n````\n' + E],
+      ['a run with words after it does not close a fence', '```\n' + X + '\n``` not a close\n' + X + '\n```\n' + X, '```\n' + X + '\n``` not a close\n' + X + '\n```\n' + E],
+      ['a run of the other character does not close a fence', '```\n' + X + '\n~~~\n' + X + '\n```\n' + X, '```\n' + X + '\n~~~\n' + X + '\n```\n' + E],
+      ['a run indented four does not close a fence', '```\n' + X + '\n    ```\n' + X + '\n```\n' + X, '```\n' + X + '\n    ```\n' + X + '\n```\n' + E],
+      ['a backtick run whose info string holds a backtick opens no fence', 'p\n\n``` a`b\n' + X + '\n\nq', 'p\n\n``` a`b\n' + E + '\n\nq'],
+      ['a fence with no closing line is given one, at its own indent', 'p\n\n  ~~~\n' + X, 'p\n\n  ~~~\n' + X + '\n  ~~~'],
+      ['a fence right after a paragraph line is kept', 'p ' + X + '\n```\n' + X + '\n```\nq ' + X, 'p ' + E + '\n```\n' + X + '\n```\nq ' + E],
+      ['a fence whose info string holds a line separator is kept', 'p\n\n```a' + LS + 'b\n' + X + '\n```\n\n' + X, 'p\n\n```a' + LS + 'b\n' + X + '\n```\n\n' + E],
+      ['a one-line text that opens a fence is given its closing line', '```php', '```php\n```'],
+      ['an indented block after a blank line is kept through its last indented line', 'p\n\n    ' + X + '\n\n\t' + X + '\n\n' + X, 'p\n\n    ' + X + '\n\n\t' + X + '\n\n' + E],
+      ['a line that is not indented ends an indented block', 'p\n\n    ' + X + '\nq ' + X, 'p\n\n    ' + X + '\nq ' + E],
+      ['four spaces right after a closing fence line are prose', '```\n' + X + '\n```\n    ' + X, '```\n' + X + '\n```\n    ' + E],
+      ['four spaces right after a paragraph line are prose', 'p\n    ' + X + ' `<c>`\n\nq', 'p\n    ' + E + ' `<c>`\n\nq'],
+      ['after a list marker an indented line is prose', '- item\n\n    ' + X, '- item\n\n    ' + E],
+      ['after a footnote label an indented line is prose', '[^1]: note\n\n    ' + X, '[^1]: note\n\n    ' + E],
+      ['a line of other white space is not a blank line', 'p\n' + WIDE + '\n    ' + X, 'p\n' + WIDE + '\n    ' + E],
+      ['a fence indented four under a list item sends the text into a quote, escaped whole, an empty line as a bare mark',
+        '- item `<c>`\n\n    ```\n    ' + X + '\n    ```\n\n' + X, '> - item `&lt;c>`\n>\n>     ```\n>     ' + E + '\n>     ```\n>\n> ' + E],
+      ['a fence indented by a tab does the same, the tab written as spaces', '- item\n\t~~~\n\t' + X, '> - item\n>     ~~~\n>     ' + E],
+      ['a fence indented two after a list marker does the same', '1. item\n  ```\n  ' + X + '\n  ```', '> 1. item\n>   ```\n>   ' + E + '\n>   ```'],
+      ['a fence indented one after a list marker does the same', '- item\n ```\n' + X + '\n ```', '> - item\n>  ```\n> ' + E + '\n>  ```'],
+      ['a fence indented two after a footnote label does the same', '[^n]: note\n  ```\n  ' + X + '\n  ```', '> [^n]: note\n>   ```\n>   ' + E + '\n>   ```'],
+      ['a fence at column 0 after a list marker is kept', '- item ' + X + '\n```\n' + X + '\n```', '- item ' + E + '\n```\n' + X + '\n```'],
+      ['with no list marker a fence indented two is kept', 'p\n  ```\n  ' + X + '\n  ```', 'p\n  ```\n  ' + X + '\n  ```'],
+      ['a hyphen with no space after it is no list marker', '-item\n  ```\n  ' + X + '\n  ```', '-item\n  ```\n  ' + X + '\n  ```'],
+      ['several lines that each pair their own spans keep them', 'one `' + X + '` two\n- item `' + X + '`\n> quote `' + X + '` ' + X, 'one `' + X + '` two\n- item `' + X + '`\n> quote `' + X + '` ' + E],
+      ['several lines with a backtick left open on one are escaped whole', 'a `<c>` b\nopen ` here ' + X, 'a `&lt;c>` b\nopen ` here ' + E],
+      ['several lines with a link on one are escaped whole', 'a `<c>` b\nsee [l](/u) ' + X, 'a `&lt;c>` b\nsee [l](/u) ' + E],
+      ['the rows of a table are escaped whole', '| a | `<c>` |\n|---|---|\n| ` ' + X + ' | ` |', '| a | `&lt;c>` |\n|---|---|\n| ` ' + E + ' | ` |'],
+      ['the rows of a table in a blockquote are escaped whole', '> | a | `<c>` |\n> |---|---|\n> | `x` | `y` |', '> | a | `&lt;c>` |\n> |---|---|\n> | `x` | `y` |'],
+      ['a line of hyphens with no pipe is no table', 'title `<c>`\n---\nmore `<c>`', 'title `<c>`\n---\nmore `<c>`'],
+      ['a carriage return, alone or before a newline, is a line break', 'p ' + X + '\r\n\r\n```\r' + X + '\r\n```', 'p ' + E + '\n\n```\n' + X + '\n```'],
+      ['a code span between dollar signs is shown as code: the joiner\'s reference follows the dollar sign', 'see $`' + X + '`$ here\nand `<c>`', 'see $' + WJ + '`' + X + '`$ here\nand `<c>`'],
+      ['a math fence is shown as code: the joiner\'s reference stands before the word', 'p\n\n``` math\n' + X + '\n```\n\n~~~Math x\n' + X + '\n~~~', 'p\n\n``` ' + WJ + 'math\n' + X + '\n```\n\n~~~' + WJ + 'Math x\n' + X + '\n~~~'],
+      ['a first word that could be math once GitHub decodes a reference in it is shown as code too, after a tab as well', '```&#109;ath\n' + X + '\n```\n\n~~~\tmath&#32;x\n' + X + '\n~~~', '```' + WJ + '&#109;ath\n' + X + '\n```\n\n~~~\t' + WJ + 'math&#32;x\n' + X + '\n~~~'],
+      ['a fence whose info string only begins with math is as written', '```mathematica\n' + X + '\n```', '```mathematica\n' + X + '\n```'],
+    ]
+    const ids = blocks.map((_, i) => `R1-${i + 1}`)
+    const scan = await go('posted block: a description per clause of the scan', baseArgs, { reviews: [blocks.map(([, raw], i) => f(ids[i], 'correctness', { description: raw })), []], commitIds: [ids] })
+    const posted = review(scan.calls, 'post r1').comments
+    check('posted block: the scenario posts one comment per case', scan.res.status === 'done' && posted.length === blocks.length, [scan.res.status, scan.res.error, posted.length])
+    blocks.forEach(([what, , want], i) => check(`posted block: ${what}`, Boolean(posted[i]) && posted[i].body === head(ids[i]) + want, posted[i] && posted[i].body))
+
+    // The proposed fix follows the workflow's words on their line, so its first line is prose
+    // wherever it could be read as a block; a first line that opens a fence, and a text escaped
+    // whole, start a paragraph of their own.
+    const fixes = [
+      ['a first line of prose, then a fence', 'do this ' + X + ':\n\n```php\n' + X + '\n```', 'Proposed fix: do this ' + E + ':\n\n```php\n' + X + '\n```'],
+      ['a first line that opens a fence starts a paragraph of its own', '```php\n' + X + '\n```', 'Proposed fix: \n\n```php\n' + X + '\n```'],
+      ['a one-line fix', 'escape ' + X, 'Proposed fix: escape ' + E],
+      ['a fix escaped whole starts its quote on a line of its own', 'do:\n- a\n  ```\n  ' + X, 'Proposed fix: \n\n> do:\n> - a\n>   ```\n>   ' + E],
+      ['a first line that reads as a list marker still counts as one', '- a\n\n    ' + X, 'Proposed fix: - a\n\n    ' + E],
+    ]
+    const fixIds = fixes.map((_, i) => `R1-${i + 1}`)
+    const fixed = await go('posted block: a proposed fix per layout', baseArgs, { reviews: [fixes.map(([, raw], i) => f(fixIds[i], 'correctness', { proposedFix: raw })), []], commitIds: [fixIds] })
+    const fixBodies = review(fixed.calls, 'post r1').comments
+    fixes.forEach(([what, , want], i) => check(`posted block: the proposed fix, ${what}`, Boolean(fixBodies[i]) && fixBodies[i].body === head(fixIds[i]) + 'd\n\n' + want, fixBodies[i] && fixBodies[i].body))
+
+    // A repository rule's reason is the person's one-line text (decision 9 of #49's spec checks it
+    // at launch), so it goes through the one-line rule; the workflow's own mention beside it is live.
+    // The comment below also holds every line the workflow can write after a multi-line text, each
+    // after a text escaped whole that ends in a paragraph line: each starts after an empty line, so
+    // GitHub draws none into the quote (decision 21; rendered in the plan's As built).
+    const quote = 'Steps:\n- first\n  ```\n  ' + X + '\n  ```\n\nthe last line'
+    const quoted = '> Steps:\n> - first\n>   ```\n>   ' + E + '\n>   ```\n>\n> the last line'
+    const ruled = await go('posted block: a rule reason in the inline comment', { ...baseArgs, askRules: [{ id: 'billing', when: { prose: 'the change alters what a customer is charged' }, reason: 'Finance <b> reviews @billing & more' }], decisions: { 'R1-1': { choice: 'Make the change by hand after the run', notes: 'The author makes it by hand.', date: '2026-11-30' } } }, { reviews: [[f('R1-1', 'correctness', { askRule: 'billing', description: quote, proposedFix: quote, confidence: 'unconfirmed', wouldConfirm: 'a test', outsideDiff: true })], []], askRule: { 'R1-1': 'billing' }, commitIds: [[]] })
+    const ruledBody = (review(ruled.calls, 'post r1').comments[0] || {}).body || ''
+    check('posted block: a rule\'s reason is escaped in the inline comment, beside the workflow\'s live mention', ruledBody.endsWith('\n\nThis one is left to @author: repository rule billing (Finance &lt;b> reviews @' + WJ + 'billing &amp; more).'), ruledBody)
+    check('posted block: every line the workflow writes after a quoted text starts after an empty line', ruledBody === '**R1-1** · correctness · low · unconfirmed\n\n**title R1-1**\n\n' + quoted + '\n\nProposed fix: \n\n' + quoted + '\n\nCould not confirm. Would confirm it: a test\n\nThe cause is in code this pull request did not change.\n\nThis one is left to @author: repository rule billing (Finance &lt;b> reviews @' + WJ + 'billing &amp; more).', ruledBody)
+
+    // The summary is the one one-line field that begins a line of the review body: a fence run
+    // that begins it would open a code block over every finding line, so it is written as
+    // references. A run that opens a code span is left, since the span keeps its text as written.
+    for (const [what, raw, want] of [
+      ['a backtick fence run and a line break', '```php\necho <b>;', '&#96;&#96;&#96;php&#10;echo &lt;b>;'],
+      ['a tilde fence run', '~~~ note', '&#126;&#126;&#126; note'],
+      ['a run that opens a code span', '```<b>``` is a span', '```<b>``` is a span'],
+    ]) {
+      const summed = await go(`posted block: a summary that begins with ${what}`, baseArgs, { reviews: [[f('R1-1', 'correctness')], []], summary: [raw], commitIds: [['R1-1']] })
+      const body = review(summed.calls, 'post r1').body
+      check(`posted block: a summary that begins with ${what} opens no code block`, body.includes('\n\n' + want + '\n\n'), body)
+    }
   }
 
   // The agent files whose text is posted in a comment or a reply carry the backtick sentence,
@@ -3552,6 +3678,24 @@ function samePrefix(name, first, second, n) {
   check('filing: the body is escaped field by field and the title is filed as written', e && e.content === `# Escape <b> in @mention labels\n\nThe label prints &lt;b> raw, @${WJ}sam is linked &amp; \`Map<K, V>\` stays in its span.\n\n- **Where:** \`app/x.php:1\`\n- **Why it is not fixed in #114:** It is @${WJ}param territory: A &amp; B share \`x<y\`.\n- **Proposed fix:** Escape &lt;i> at the edge, as \`e(@value)\` does.\n\nDeferred from pull request #114 by Redline (round 1, finding R1-1).\n`, e && e.content)
   check('filing: the result gives the title as filed, for the session to print', ((escaped.res.deferred || [])[0] || {}).draft && (escaped.res.deferred || [])[0].draft.title === 'Escape <b> in @mention labels', (escaped.res.deferred || [])[0])
   check('filing: no raw word joiner is in the filing prompt', !(pick(escaped.calls, 'file deferred r1') || { prompt: '\u2060' }).prompt.includes('\u2060'))
+  // #101: a field with a line break goes through the block rule (#88, decision 1), so a fenced
+  // block in it is filed as written and the prose around it is escaped. Why and Proposed fix sit
+  // inside their list items: their later lines are indented two spaces, a first line that opens a
+  // fence starts a paragraph of its own, a block indented by a tab keeps its four columns, and a
+  // text escaped whole is quoted on lines of its own (decision 21).
+  {
+    const X = '<b>x</b> @param'
+    const E = '&lt;b>x&lt;/b> @' + WJ + 'param'
+    const code = '<template v-if="a && b">@param</template>'
+    const multi = {
+      'R1-1': { found: 'The label prints ' + X + ':\n\n```html\n' + code + '\n```\n\nand so does ' + X + '.', why: 'Because ' + X + ':\n\n```html\n' + code + '\n```\n\nstays as it is.', fullFix: '```html\n' + code + '\n```' },
+      'R1-2': { found: 'found', why: 'because:\n\n\t' + X, fullFix: 'do:\n- a\n  ```\n  ' + X },
+    }
+    const filedMulti = await go('filing: drafts whose fields hold line breaks and fenced blocks', { ...baseArgs, deferrals: goAhead('R1-1', 'R1-2') }, { reviews: [[f('R1-1', 'correctness'), f('R1-2', 'correctness')], []], defer: ['R1-1', 'R1-2'], drafts: multi, commitIds: [['R1-1', 'R1-2']] })
+    const [m1, m2] = draftsOf(filedMulti)
+    check('filing: a fenced block in found, why and fullFix is filed as written, the prose around it escaped, an item\'s later lines indented two (#101)', Boolean(m1) && m1.content === `# Lock R1-1\n\nThe label prints ${E}:\n\n\`\`\`html\n${code}\n\`\`\`\n\nand so does ${E}.\n\n- **Where:** \`app/x.php:1\`\n- **Why it is not fixed in #114:** Because ${E}:\n\n  \`\`\`html\n  ${code}\n  \`\`\`\n\n  stays as it is.\n- **Proposed fix:** \n\n  \`\`\`html\n  ${code}\n  \`\`\`\n\nDeferred from pull request #114 by Redline (round 1, finding R1-1).\n`, [filedMulti.res.status, filedMulti.res.error, m1 && m1.content])
+    check('filing: in an item a block indented by a tab keeps its four columns, and a text escaped whole is quoted on lines of its own', Boolean(m2) && m2.content === `# Lock R1-2\n\nfound\n\n- **Where:** \`app/x.php:1\`\n- **Why it is not fixed in #114:** because:\n\n      ${X}\n- **Proposed fix:** \n\n  > do:\n  > - a\n  >   \`\`\`\n  >   ${E}\n\nDeferred from pull request #114 by Redline (round 1, finding R1-2).\n`, m2 && m2.content)
+  }
   // The title is made safe as plain text: one line, no control characters, at most 256 characters.
   const lined = await go('filing: a title over two lines with a tab and a control character', filedArgs, { ...scenario, drafts: { 'R1-1': { title: '  Back off\r\nretries\tin the\x07 client\x1b[0m  ' } } })
   check('filing: a newline, a carriage return and a tab in a title become a space, and a control character goes', (draftsOf(lined)[0] || { content: '' }).content.startsWith('# Back off retries in the client[0m\n\n'), (draftsOf(lined)[0] || {}).content)

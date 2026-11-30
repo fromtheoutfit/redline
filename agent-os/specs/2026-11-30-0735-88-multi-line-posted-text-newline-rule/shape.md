@@ -62,6 +62,37 @@ Asked at shaping (2026-11-29 and 30, one at a time), answered by @michaelfromthe
     - On a handoff line a reposted reply's later lines are indented two spaces, so a fence in it cannot take the rest of the comment.
     - Riders: a title posted before 0.5.2 with a line break still reads back cut at its first line, and the rest is no longer read as a finding; an old title holding the literal text `&#10;` in a code span reads back with a line break.
 
+Answered while building Task 3 (2026-11-30, one at a time, @michaelfromtheoutfit). GitHub's renderer showed the scan as planned posting a live tag and a live mention in rows the shaping corpus did not hold, so the task stopped, as the plan says, and each choice was put to the user. The measurements are in `plan.md` under As built, Task 3.
+
+19. **List fences: the smaller rule, a scan that errs only toward escaping.** Once a list marker or a footnote label has appeared in a text, any fence indented one to three spaces sends the whole text to the doubt clause, as a fence indented four or more already did.
+    - The scan does not try to tell a well-formed fence under a list item from the three shapes that were live: a line of the block at column 0, a closing line indented four, and a list marker line that itself opens the fence.
+    - Cost: code under a list item always shows `&lt;`, `&amp;` and `@&#8288;`. The two shaped rows that posted as written under the planned rule (a fence indented two under a list item, three under an ordered one) are among them.
+    - The drafted follow-up for tracking list items stays (draft 3), with the three shapes and where the corpus is kept.
+    - "If any row is live under this rule, stop again." None is, in 83 rows.
+20. **The rendered-code class is settled by measurement (Table D), and each live member is closed the same way: the joiner's reference breaks the form, so GitHub shows the code.**
+    - A code span between dollar signs is a formula to GitHub, which links a mention inside it. `&#8288;` follows a `$` that stands directly before a backtick, outside code spans, in the one-line rule and in the block rule. `readBack` takes it off, and stays the exact inverse.
+    - A fence whose info string's first word is `math` is a formula too. `&#8288;` stands before the word, so GitHub shows a code block with the text as written. The word is read in any case. A first word that holds an `&` is treated the same: GitHub decodes a character reference in an info string, and `&#109;ath` and `math&#32;x` were both live.
+    - A trigger that escapes the text whole (the option first recommended) does not close it. GitHub pairs the form on the rendered line, from a `$` before one span to a `$` after a later one, across another field's spans. Measured live when a title and an outcome share a handoff line.
+    - Nothing of the class is left. `$$`, `$…$` and `\(…\)` are prose, and the prose escape closes them. Mermaid, geojson, topojson, stl and every other info string measured show nothing live.
+    - Not measurable through the endpoint: what a diagram's own frame draws, and a `suggestion` fence in a review comment on a diff line, which the endpoint shows as code.
+    - This changes #87's lines, which decision 6 puts to the user: the one-line rule writes the reference too. Rider: a title posted before 0.5.2 that holds `$&#8288;` as typed before a backtick reads back without the reference.
+21. **A multi-line text escaped whole is posted inside a blockquote.** Every line follows `> `, and an empty line is `>`. GitHub ends every block inside a quote where the quote ends, so a fence it pairs its own way cannot take the workflow's lines after the text. Under the planned layout 4 of 73 rows did; as built none does.
+    - Multi-line texts only. A text of one line is never quoted, and #87's one-line fields never are.
+    - After the workflow's words (`Proposed fix:`, a draft's list item) the quote starts a paragraph of its own.
+    - Every workflow line that can follow a multi-line text in an inline comment, in a comment `place` moved into the review body and in a drafted issue was rendered after a quoted text that ends in a paragraph line. Each is outside the quote, in 13 bodies. Each follows an empty line, but a draft's `- **Proposed fix:**` item after the Why item: that is the start of a list item, which GitHub does not draw in.
+    - Task 4 measures the lines of a reply and of the handoff the same way.
+
+Build defaults of Task 3 (not asked: each is a measured correction with one outcome, reported at the task's boundary):
+
+- **The summary's leading fence run is written as references** (`&#96;` or `&#126;` for each character). The summary is the one one-line field that begins a line of the review body. One that begins with a fence run turned every finding line after it into code, at 0.5.1 and after Task 2: `&#10;` in an info string does not stop a fence. A run that opens a code span is left as written.
+- **An empty line is one of spaces and tabs alone.** A line of an ideographic space, a form feed or a line separator is text to GitHub, and the four-space line after it was live when the scan called such a line empty.
+- **A fence's info string may hold any character.** A line separator in one made the scan miss the fence and read the closing line as an opening one: live.
+- **A table's delimiter row is read wide:** inside a blockquote, with a form feed in it, and under a header with no pipe. All three were live under the planned check.
+- **A one-line text goes through the scan,** so one that opens a fence is given its closing line.
+- **In a list item the tabs of a line's indent are written as spaces.** Two spaces before a tab take two of its four columns, so an indented block would stop being code.
+- **The first line of a text is never an indented block:** every caller trims. The plan's "or at the start" is dropped, with the clause that could not be reached.
+- **A fallback carry is recorded beside the findings** (`reposted`), never on one, so no findings file and no prompt changes.
+
 Shaping defaults (recorded, not asked; shown in the plan and approved with it):
 
 - **Layout of a multi-line text.**
@@ -161,6 +192,112 @@ Each run with a text holding a fenced block, and a PR description holding a `>>>
 | C10 | the session's print of a draft | `draft.body` | a fence one longer than the longest run (the skill's rule, #97, R2-3) | a model follows it; not runnable | unchanged |
 
 A prompt whose text holds no fence (C4) or no delimiter line (C7 to C9) stays byte-identical, which the sweep proves.
+
+## Table D: every place GitHub renders code or a formula instead of showing it
+
+Measured while building Task 3 (2026-11-30), for decision 20. Each construct holds `<b>x</b> @param`. It was rendered as written, and as the rule as built posts it when it is an inline comment's description. "Live" is a tag GitHub renders or a mention it links.
+
+| # | Construct | As written, GitHub renders | Live as written | As posted, GitHub renders | Live as posted | Posted |
+|---|---|---|---|---|---|---|
+| D1 | a fence, info string math | a formula | mention | code | nothing | changed |
+| D2 | a tilde fence, info string math | a formula | mention | code | nothing | changed |
+| D3 | a fence, info string " math extra" (math is the first word) | a formula | mention | code | nothing | changed |
+| D4 | a math fence under a list item | a formula | mention | a formula | nothing | changed |
+| D5 | a math fence in a blockquote | a formula | mention | a formula | nothing | changed |
+| D6 | a fence, info string MATH | code | nothing | code | nothing | changed |
+| D7 | a fence, info string Math | code | nothing | code | nothing | changed |
+| D8 | a fence, info string math,x | code | nothing | code | nothing | as written |
+| D9 | a fence, info string {math} | code | nothing | code | nothing | as written |
+| D10 | a fence, info string "latex math" (math is the second word) | code | nothing | code | nothing | as written |
+| D10a | a fence, info string &#109;ath (the m written as a character reference) | a formula | mention | code | nothing | changed |
+| D10b | a fence, info string math&#32;x (a space written as a character reference) | a formula | mention | code | nothing | changed |
+| D10c | a fence, info string a tab, math, a tab, x | a formula | mention | code | nothing | changed |
+| D10d | a fence, info string math, a form feed, x | code | nothing | code | nothing | as written |
+| D11 | a fence, info string mermaid | a mermaid frame | nothing | a mermaid frame | nothing | as written |
+| D12 | a fence, info string geojson | a geojson frame | nothing | a geojson frame | nothing | as written |
+| D13 | a fence, info string topojson | a topojson frame | nothing | a topojson frame | nothing | as written |
+| D14 | a fence, info string stl | a stl frame | nothing | a stl frame | nothing | as written |
+| D15 | a fence, info string suggestion | code | nothing | code | nothing | as written |
+| D16 | a fence, info string tex | code | nothing | code | nothing | as written |
+| D17 | a fence, info string latex | code | nothing | code | nothing | as written |
+| D18 | a fence, info string katex | code | nothing | code | nothing | as written |
+| D19 | a fence, info string html | code | nothing | code | nothing | as written |
+| D20 | a fence, info string markdown | code | nothing | code | nothing | as written |
+| D21 | a fence, info string svg | code | nothing | code | nothing | as written |
+| D22 | a fence, info string csv | code | nothing | code | nothing | as written |
+| D23 | a fence, info string diff | code | nothing | code | nothing | as written |
+| D24 | a fence, info string plantuml | code | nothing | code | nothing | as written |
+| D25 | a fence, no info string | code | nothing | code | nothing | as written |
+| D26 | a $$ block over three lines | text | `<b>` and mention | a formula | nothing | changed |
+| D27 | a $$ block on one line | text | `<b>` and mention | a formula | nothing | changed |
+| D28 | inline dollars | text | `<b>` and mention | a formula | nothing | changed |
+| D29 | a code span between dollar signs | a formula | mention | code | nothing | changed |
+| D30 | a two-backtick span between dollar signs | a formula | mention | code | nothing | changed |
+| D31 | a code span after a dollar sign, no closing dollar | code | nothing | code | nothing | changed |
+| D32 | a code span with spaces inside the dollar signs | code | nothing | code | nothing | as written |
+| D33 | inline dollars around prose and a code span | code | nothing | code | nothing | as written |
+| D34 | a $$ block holding a code span line | code | nothing | code | nothing | as written |
+| D35 | a code span holding dollar signs | code | nothing | code | nothing | as written |
+| D36 | a code span holding a colour | code | nothing | code | nothing | as written |
+| D37 | an indented block holding a math fence | code | nothing | code | nothing | as written |
+| D38 | a fence holding a math fence | code | nothing | code | nothing | as written |
+| D39 | backslash parentheses and brackets | text | `<b>` and mention | text | nothing | changed |
+
+The rows the rule changes, as written and as posted:
+
+- **D1**
+  - in: ````"```math\n<b>x</b> @param\n```"````
+  - posted: ````"```&#8288;math\n<b>x</b> @param\n```"````
+- **D2**
+  - in: `"~~~math\n<b>x</b> @param\n~~~"`
+  - posted: `"~~~&#8288;math\n<b>x</b> @param\n~~~"`
+- **D3**
+  - in: ````"``` math extra\n<b>x</b> @param\n```"````
+  - posted: ````"``` &#8288;math extra\n<b>x</b> @param\n```"````
+- **D4**
+  - in: ````"- item\n  ```math\n  <b>x</b> @param\n  ```"````
+  - posted: ````"> - item\n>   ```math\n>   &lt;b>x&lt;/b> @&#8288;param\n>   ```"````
+- **D5**
+  - in: ````"> ```math\n> <b>x</b> @param\n> ```"````
+  - posted: ````"> ```math\n> &lt;b>x&lt;/b> @&#8288;param\n> ```"````
+- **D6**
+  - in: ````"```MATH\n<b>x</b> @param\n```"````
+  - posted: ````"```&#8288;MATH\n<b>x</b> @param\n```"````
+- **D7**
+  - in: ````"```Math\n<b>x</b> @param\n```"````
+  - posted: ````"```&#8288;Math\n<b>x</b> @param\n```"````
+- **D10a**
+  - in: ````"```&#109;ath\n<b>x</b> @param\n```"````
+  - posted: ````"```&#8288;&#109;ath\n<b>x</b> @param\n```"````
+- **D10b**
+  - in: ````"```math&#32;x\n<b>x</b> @param\n```"````
+  - posted: ````"```&#8288;math&#32;x\n<b>x</b> @param\n```"````
+- **D10c**
+  - in: ````"```\tmath\tx\n<b>x</b> @param\n```"````
+  - posted: ````"```\t&#8288;math\tx\n<b>x</b> @param\n```"````
+- **D26**
+  - in: `"$$\n<b>x</b> @param\n$$"`
+  - posted: `"$$\n&lt;b>x&lt;/b> @&#8288;param\n$$"`
+- **D27**
+  - in: `"$$<b>x</b> @param$$"`
+  - posted: `"$$&lt;b>x&lt;/b> @&#8288;param$$"`
+- **D28**
+  - in: `"see $<b>x</b> @param$ here"`
+  - posted: `"see $&lt;b>x&lt;/b> @&#8288;param$ here"`
+- **D29**
+  - in: ``"see $`<b>x</b> @param`$ here"``
+  - posted: ``"see $&#8288;`<b>x</b> @param`$ here"``
+- **D30**
+  - in: ```"see $``<b>x</b> @param``$ here"```
+  - posted: ```"see $&#8288;``<b>x</b> @param``$ here"```
+- **D31**
+  - in: ``"see $`<b>x</b> @param` here"``
+  - posted: ``"see $&#8288;`<b>x</b> @param` here"``
+- **D39**
+  - in: `"see \\(<b>x</b> @param\\) and \\[<b>x</b> @param\\]"`
+  - posted: `"see \\(&lt;b>x&lt;/b> @&#8288;param\\) and \\[&lt;b>x&lt;/b> @&#8288;param\\]"`
+
+How GitHub pairs the dollar form was measured apart (the plan's As built, Task 3, "The dollar form"). It needs a `$` directly before a code span's opening and a `$` directly after the closing of that span or of a later one on the same rendered line. It reaches across bold, and never across a line break, a list item or a paragraph. The joiner's reference between the `$` and the backtick ends it; a `$` written as `&#36;` does not.
 
 ## Evidence
 
@@ -620,15 +757,21 @@ Drafted in the #88 spec (`agent-os/specs/2026-11-30-0735-88-multi-line-posted-te
 
 ### 3. Track list items in the block scan, so a fence indented under one keeps its code as written
 
-**What was found.** `postedBlock` leaves a fenced block as written only when its opening line is indented up to three spaces. GitHub also reads a fence indented four or more spaces, or by a tab, under a list item, and one behind `>` in a blockquote. The scan does not track either, so a text holding such a fence is escaped whole, as every multi-line text was before #88, and its code shows `&lt;`, `&amp;` and `@&#8288;x`. The same holds for an indented block after a list item or a footnote definition. Nothing leaks: the scan escapes when it is unsure. The renders are in the #88 spec's Evidence.
+**What was found.** `postedBlock` leaves a fenced block as written only where it can place it: at column 0, or indented up to three spaces when no list marker and no footnote label has appeared in the text. GitHub reads a fence under a list item against the item's own column, and ends the block where the item ends. The scan does not track that. So once a list marker has appeared, a text holding an indented fence is escaped whole and posted inside a blockquote: its code shows `&lt;`, `&amp;` and `@&#8288;x`, and the text reads as a quote. A fence indented four or more does the same, and an indented block after a list item or a footnote label is escaped as prose. Nothing leaks: the scan errs only toward escaping (decision 19 of the #88 spec).
 
-Numbered steps with a fenced block indented four spaces under each are a common way to write a proposed fix, so this is the shape most likely to be met.
+Numbered steps with a fenced block under each are a common way to write a proposed fix, so this is the shape most likely to be met.
+
+Three shapes were live on GitHub when the scan tried to keep a fence under a list item, and a scan that tracks items has to get each right:
+
+- **A line of the block at column 0.** GitHub ends the item and the block there, and what follows is prose.
+- **A closing line indented four.** GitHub reads it against the item's column and closes the block there; a scan that reads it against column 0 reads on.
+- **A list marker line that itself opens the fence** (a hyphen, a space and three backticks). The next fence line closes it, where a scan that missed the opening reads it as an opening.
 
 - **Where:** `postedBlock` in `workflows/redline-loop.js`.
 
-**Why it is not fixed in #88.** Tracking a list item means knowing where its content starts, which lines continue it, and when a blank line and a less-indented line close it. Each of those rules has to be measured against GitHub's renderer before it is used, and a fence the scan places wrongly is a leak, where an escape is only a cost. #88 chose the escape.
+**Why it is not fixed in #88.** Tracking a list item means knowing where its content starts, which lines continue it, and when a less-indented line closes it. Each of those rules has to be measured against GitHub's renderer before it is used, and a fence the scan places wrongly is a leak, where an escape is only a cost. #88 chose the escape, and the smaller rule.
 
-**Proposed fix.** Track the content offset of the open list item. Accept an opening and a closing fence indented up to three spaces past it. Close the item, and any fence in it, at a non-blank line indented less than the offset after a blank line. Add a corpus row for each rule, rendered, and a loop case per clause seen red under a mutation of that clause.
+**Proposed fix.** Track the content column of the open list item. Accept an opening and a closing fence indented up to three spaces past it. Close the item, and any fence in it, at a non-blank line indented less than the column. Start from the corpus #88 measured: its rows, each with the text as written and as posted, are in the #88 spec's `plan.md` under As built, Task 3 ("The corpus on the rule as built"), and the scan's clauses are pinned one case each in `tests/loop-test.mjs`, section 16, under the names that begin `posted block:`. Render every row again with `gh api markdown -f mode=gfm -f context=<owner>/<repo>`, add a row for each new rule, and add a loop case per clause, seen red under a mutation of that clause.
 
 Drafted in the #88 spec (`agent-os/specs/2026-11-30-0735-88-multi-line-posted-text-newline-rule/shape.md`, "For you to open").
 

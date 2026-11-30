@@ -252,3 +252,685 @@ The user makes every commit. One per task, the spec folder first, the standards 
 ## As built
 
 Recorded task by task as each is built.
+
+### Task 1: the spec folder (2026-11-30, `3c2627a`)
+
+As planned. The Evidence in `shape.md` was generated from the scratch cases, not retyped: 77 renders with their input and output, and 36 corpus rows. The word joiner GitHub decodes `&#8288;` into is written `[U+2060]`, so no file holds the character.
+
+### Task 2: the one-line rule (2026-11-30, `9dbb962`)
+
+**Red, then green.** `node tests/loop-test.mjs` printed `2072 checks passed, 17 failed`, the 17 being the new and rewritten pins, then `2090 checks passed, 0 failed`.
+
+**Where it differs from the plan.**
+
+- The three replacements are a function of their own, `inert`, which the block rule shares.
+- Section 15's set-aside fixture (`escapedLines`, lines 5 and 13) holds `&#10;` and `&#13;` where it held a raw newline and a raw carriage return, and one check was added for the newline line. The plan named section 16 only.
+- It was built before Task 1 was committed, since the two share no file. They are still two commits.
+
+**Round trip modes.** 5 and 10 were rewritten, since a posted title holds no line break. Added: 13 (CRLF, a lone carriage return, a fence, a span), 14 (a typed `&amp;#10;` and `&amp;#13;`, a span in a text escaped whole) and 15 (a typed `&amp;#183;`, a dot on a line with no tail).
+
+**Mutations.** Each was run through the harness loaded against a mutated copy in the temp directory, and each printed a count.
+
+- M1, `textParts` with no reference trigger: 2 failed (round trips 5 and 13).
+- M2, the trigger without its `amp;` run: 1 failed (round trip 14, a pin that held before the change).
+- M3, `readBack` decoding the line break after `&amp;`: 1 failed (round trip 14).
+- M4, `readBack` decoding the dot after `&amp;`: 1 failed (round trip 15, a pin that held before the change).
+- M5, `findingLine` with no tail: 2 failed (the forged finding line's dots; the carried title that ends in a suffix's words).
+- M6, the dot written as a reference on every line: 33 failed (the inline comment's title, the set-aside pins, round trip 15 and others).
+- M7, a carriage return left as written: 9 failed. M8, a newline left as written: 15 failed.
+- M9, `readBack` not decoding the dot's reference: 2 failed. M10, not decoding the line break's references: 3 failed.
+
+### Task 3: the block rule (2026-11-30)
+
+**The task stopped for the user, as the plan says for a leaking row.** Before the rule was built, the scratch copy of the planned rule was run over new hostile rows and through GitHub's renderer. It posted a live tag or a live mention in rows the shaping corpus did not hold:
+
+- **A fence under a list item:** a line of the block at column 0; a closing line indented four; a list marker line that itself opens the fence.
+- **A fence whose info string holds a line separator.** The scan's pattern did not match it, so the fence was missed and its closing line read as an opening one.
+- **A line of an ideographic space, a form feed or a line separator before a four-space line.** GitHub reads such a line as text, so the four-space line is more of the paragraph; the scan called it empty and kept the line as code.
+- **A table** inside a blockquote, with a form feed in its delimiter row, or under a header with no pipe: the cells cut a code span in two.
+- **A formula:** a code span between dollar signs, and a fence whose info string's first word is `math`. GitHub links a mention inside both. The first is live on #87's lines too. GitHub also decodes a character reference in an info string, so `&#109;ath` and `math&#32;x` are formulas as well.
+
+Three more shapes showed the workflow's lines after a text as code, with nothing live: a text escaped whole that holds a fence GitHub pairs its own way, a one-line summary that begins with a fence run, and a one-line description that is a fence line.
+
+Three questions were put, one at a time. The answers are decisions 19, 20 and 21 in `shape.md`. A fourth, on the math fence, was not needed: decision 20's answer covered it.
+
+**Red, then green.** With the pins written first, `node tests/loop-test.mjs` printed `2105 checks passed, 47 failed`. As built it prints `2161 checks passed, 0 failed`.
+
+**Where it differs from the plan.**
+
+- **The doubt clause is wider, and a text it catches is quoted** (decisions 19 and 21). The plan had a fence indented four or more, the text "escaped, code included, as today".
+- **The joiner's reference after a `$` before a backtick, and before `math` in an info string** (decision 20). `postedText`, `inert` and `readBack` change with it, so #87's lines do too.
+- **The summary's leading fence run is written as references** (`unfenced`). This is Task 2's line, in the class of #88's third Done when.
+- **`inline` and `item`.** A first line that opens a fence starts a paragraph of its own; "or an indented block" is dropped, since every caller trims and a first line is never indented. `item` alone says the text follows the workflow's words inside a list item.
+- **A one-line text goes through the scan** where the plan gave it to `postedText`. Its bytes are the same for prose; a line that opens a fence is given its closing line.
+- **An indented block needs an empty line before it.** The plan's "or at the start" is dropped, and four spaces right after a closing fence line are prose, which GitHub shows as code with its entities.
+- **Line endings.** A carriage return, alone or before a newline, is posted as a newline, inside code too. GitHub reads all three as a line break.
+- **In a list item the tabs of a line's indent are written as spaces,** inside code too.
+- **A table's delimiter row needs only a pipe** and the characters of one. A line of pipes and spaces among lines with spans escapes them: toward escaping.
+- **A fallback carry is recorded in a set beside the findings** (`reposted`), where the plan had a flag on the finding. A flag would have changed the round's findings file.
+- **The patterns sit inside their functions.** `readBack` runs at intake, before a constant further down the file exists.
+- **`shape.md` and this section are part of the task's commit.** `shape.md` gains decisions 19 to 21, the build defaults, Table D and the rewritten draft 3. As built is now written task by task, where the Task 2 boundary said it would wait for Task 10.
+- **The corpus grew from 30 block rows to 83,** and Table D adds 43. Two shaped rows changed what they show, by decision 19: a fence indented two under a list item, and three under an ordered one, were posted as written and are now quoted with their entities showing.
+
+**Clauses dropped because no caller can reach them,** so no mutation of them could go red: an indented first line, in the layout and in the block test (every caller trims); the first line of a text that follows the workflow's words being read as no fence (when it opens one the text starts its own paragraph, and then it is one); a guard on an empty earlier body in the fallback carry (the workflow's own sentence posts the same either way); `readBack` checking that a span follows the `$` reference (no posted text ends a part with it otherwise).
+
+**For the tasks after this one.**
+
+- **Task 4** posts a reply's and the handoff's free text through `postedBlock`. It has to render a quoted text followed by each of its own lines (the owner's line, the next list item, a heading, `</details>`), as was done here for a comment and a draft.
+- **Task 5.** The summary is the one free text that begins a line of the review body. A one-line summary that reads `### Not placed inline` would be the first such line, and `prior-findings` would read no finding line above it. The reader has to skip the summary's line by its position, and a case has to pin it.
+- **Task 8.** README Known limits has to name: the quote and its entities for a text with a fence under a list item; a formula shown as code; a carriage return and an item's tabs changed inside code; four spaces after a closing fence line.
+
+**Mutations.** 69, each run through the harness loaded against a mutated copy in the temp directory. Each printed a count, and each went red on the code as built. B is the block scan and its layout, C the callers, O the one-line rule.
+
+- B01, a fence may be indented only two: `2160 checks passed, 1 failed`
+- B02, no tilde fence: `2156 checks passed, 5 failed`
+- B03, a backtick in the info string still opens a fence: `2159 checks passed, 2 failed`
+- B04, the info string read with a dot: `2160 checks passed, 1 failed`
+- B05, any run of three closes: `2160 checks passed, 1 failed`
+- B06, a closing line may have words after it: `2160 checks passed, 1 failed`
+- B07, a run of either character closes: `2160 checks passed, 1 failed`
+- B08, a closing line at any indent: `2160 checks passed, 1 failed`
+- B09, the added closing line loses its indent: `2160 checks passed, 1 failed`
+- B10, no closing line is added: `2159 checks passed, 2 failed`
+- B11, a math fence is left as written: `2159 checks passed, 2 failed`
+- B12, any first word that begins with math: `2160 checks passed, 1 failed`
+- B13, math in lower case only: `2160 checks passed, 1 failed`
+- B14, an indented fence after a list marker is kept: `2155 checks passed, 6 failed`
+- B15, only a fence indented two or more after a list marker: `2160 checks passed, 1 failed`
+- B16, any indented fence is escaped, list marker or not: `2157 checks passed, 4 failed`
+- B17, an indented block after a list marker: `2157 checks passed, 4 failed`
+- B18, an indented block right after a closing fence line: `2160 checks passed, 1 failed`
+- B19, a tab does not indent: `2159 checks passed, 2 failed`
+- B20, an indented block takes the lines after it: `2160 checks passed, 1 failed`
+- B21, a line of any white space is empty: `2160 checks passed, 1 failed`
+- B22, a deep fence run is no doubt: `2159 checks passed, 2 failed`
+- B23, a fence run after a tab is no doubt: `2160 checks passed, 1 failed`
+- B24, an empty line of a quote is left empty: `2159 checks passed, 2 failed`
+- B25, a quoted line keeps its tab: `2160 checks passed, 1 failed`
+- B26, a quoted line is not escaped: `2153 checks passed, 8 failed`
+- B27, a quote stays on the workflow line: `2158 checks passed, 3 failed`
+- B28, a text escaped whole is not quoted: `2153 checks passed, 8 failed`
+- B29, no footnote label: `2159 checks passed, 2 failed`
+- B30, a list marker needs no space after it: `2160 checks passed, 1 failed`
+- B31, no ordered list marker: `2160 checks passed, 1 failed`
+- B32, one line of prose is read as several are: `2160 checks passed, 1 failed`
+- B33, a trigger on one of several lines is not read: `2160 checks passed, 1 failed`
+- B34, a table is not read: `2159 checks passed, 2 failed`
+- B35, a backtick left open on one of several lines is not read: `2160 checks passed, 1 failed`
+- B36, a delimiter row in a blockquote is not read: `2160 checks passed, 1 failed`
+- B37, a line of hyphens is a delimiter row: `2160 checks passed, 1 failed`
+- B38, a fence does not end a run of prose: `2150 checks passed, 11 failed`
+- B39, a first line that opens a fence stays on the workflow line: `2159 checks passed, 2 failed`
+- B40, item alone is not after the workflow words: `2159 checks passed, 2 failed`
+- B41, inline alone is not after the workflow words: `2158 checks passed, 3 failed`
+- B42, an item line keeps its tab: `2160 checks passed, 1 failed`
+- B43, an item indents its empty lines: `2159 checks passed, 2 failed`
+- B44, an item indents nothing: `2159 checks passed, 2 failed`
+- B45, an item indents its first line too: `2155 checks passed, 6 failed`
+- B46, a lone carriage return is no line break: `2160 checks passed, 1 failed`
+- B47, a tab counts one column: `2159 checks passed, 2 failed`
+- B48, a first word with a character reference is left as written: `2160 checks passed, 1 failed`
+- B49, the first word of an info string is read from its first character, tab or not: `2160 checks passed, 1 failed`
+- C01, the fallback carry goes through the rule: `2159 checks passed, 2 failed`
+- C02, the fallback carry is not recorded: `2159 checks passed, 2 failed`
+- C03, the description is posted as written: `2123 checks passed, 38 failed`
+- C04, the proposed fix is posted as written: `2155 checks passed, 6 failed`
+- C05, the proposed fix is not after the workflow words: `2158 checks passed, 3 failed`
+- C06, the rule reason is posted as written: `2159 checks passed, 2 failed`
+- C07, found goes through the one-line rule: `2160 checks passed, 1 failed`
+- C08, why is not in an item: `2159 checks passed, 2 failed`
+- C09, fullFix goes through the one-line rule: `2159 checks passed, 2 failed`
+- O01, no reference after a dollar sign before a backtick: `2159 checks passed, 2 failed`
+- O02, no reference after a dollar sign that ends the text before a span: `2159 checks passed, 2 failed`
+- O03, readBack leaves the reference before a span: `2159 checks passed, 2 failed`
+- O04, readBack leaves the reference before a backtick: `2158 checks passed, 3 failed`
+- O05, readBack takes the reference off after it decodes the ampersand: `2159 checks passed, 2 failed`
+- O06, readBack takes any reference that ends a text before a span: `2160 checks passed, 1 failed`
+- O07, the summary keeps its fence run: `2159 checks passed, 2 failed`
+- O08, a run that opens a span is rewritten too: `2160 checks passed, 1 failed`
+- O09, a tilde run is left: `2160 checks passed, 1 failed`
+- O10, a backtick run is left: `2160 checks passed, 1 failed`
+- O12, the reference follows a dollar sign that ends a text no span follows: `2160 checks passed, 1 failed`
+
+Seven pins held before the rule was built and are seen red here: a fence indented two with no list marker (B16), a hyphen with no space after it (B30), a line of hyphens with no pipe (B37), an info string that only begins with `math` (B12), a summary whose run opens a code span (O08), the fallback carry's body as read (C01, C02) and a typed `$&amp;#8288;` (O05).
+
+**The corpus on the rule as built.** The functions were cut out of `workflows/redline-loop.js` and evaluated, nothing retyped. Each row was laid as the workflow lays it (a description under a comment's title, a text after `Proposed fix: `, or a text in a draft's Why item with the Proposed fix item after it), followed by a closing line of the workflow's, and rendered with `gh api markdown -f mode=gfm -f context=fromtheoutfit/redline`. The sentinel line is `<b>x</b> @param`; prose around it holds `<i>y</i> @here`. All 83 rows hold: no tag or mention is live, and the workflow's line after the text is a paragraph of its own. The first 30 are the shaped rows. A name in square brackets, such as `[U+2028]`, stands for the character it names.
+
+- **prose, a fence, prose**: the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"<i>y</i> @here\n\n```html\n<b>x</b> @param\n```\n\n<i>y</i> @here"````
+  - posted: ````"&lt;i>y&lt;/i> @&#8288;here\n\n```html\n<b>x</b> @param\n```\n\n&lt;i>y&lt;/i> @&#8288;here"````
+- **a fence under a list item, indented two**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"- item <i>y</i> @here\n\n  ```\n  <b>x</b> @param\n  ```\n\n<i>y</i> @here"````
+  - posted: ````"> - item &lt;i>y&lt;/i> @&#8288;here\n>\n>   ```\n>   &lt;b>x&lt;/b> @&#8288;param\n>   ```\n>\n> &lt;i>y&lt;/i> @&#8288;here"````
+- **a fence under an ordered item, indented three**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"1. item\n   ```\n   <b>x</b> @param\n   ```\n\n<i>y</i> @here"````
+  - posted: ````"> 1. item\n>    ```\n>    &lt;b>x&lt;/b> @&#8288;param\n>    ```\n>\n> &lt;i>y&lt;/i> @&#8288;here"````
+- **a fence under a list item, indented four**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"- item\n\n    ```\n    <b>x</b> @param\n    ```\n\n<i>y</i> @here"````
+  - posted: ````"> - item\n>\n>     ```\n>     &lt;b>x&lt;/b> @&#8288;param\n>     ```\n>\n> &lt;i>y&lt;/i> @&#8288;here"````
+- **a deep tilde fence whose content holds a shallow backtick fence line**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"- item\n\n    ~~~\n  ```\n    ~~~\n  <b>x</b> @param\n\n<i>y</i> @here"````
+  - posted: ````"> - item\n>\n>     ~~~\n>   ```\n>     ~~~\n>   &lt;b>x&lt;/b> @&#8288;param\n>\n> &lt;i>y&lt;/i> @&#8288;here"````
+- **a tab-indented fence under a list item**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"- item\n\n\t```\n\t<b>x</b> @param\n\t```\n\n<i>y</i> @here"````
+  - posted: ````"> - item\n>\n>     ```\n>     &lt;b>x&lt;/b> @&#8288;param\n>     ```\n>\n> &lt;i>y&lt;/i> @&#8288;here"````
+- **an indented block after a blank line**: the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: `"<i>y</i> @here\n\n    <b>x</b> @param\n\n<i>y</i> @here"`
+  - posted: `"&lt;i>y&lt;/i> @&#8288;here\n\n    <b>x</b> @param\n\n&lt;i>y&lt;/i> @&#8288;here"`
+- **an indented block holding fence lines**: the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"<i>y</i> @here\n\n    ```\n    <b>x</b> @param\n    ```\n\n<i>y</i> @here"````
+  - posted: ````"&lt;i>y&lt;/i> @&#8288;here\n\n    ```\n    <b>x</b> @param\n    ```\n\n&lt;i>y&lt;/i> @&#8288;here"````
+- **four spaces after a list item and a blank line**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: `"- item\n\n    <b>x</b> @param\n\n<i>y</i> @here"`
+  - posted: `"- item\n\n    &lt;b>x&lt;/b> @&#8288;param\n\n&lt;i>y&lt;/i> @&#8288;here"`
+- **four spaces after a footnote definition**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: `"see[^1]\n\n[^1]: note\n\n    <b>x</b> @param\n\n<i>y</i> @here"`
+  - posted: `"see[^1]\n\n[^1]: note\n\n    &lt;b>x&lt;/b> @&#8288;param\n\n&lt;i>y&lt;/i> @&#8288;here"`
+- **four spaces right after a paragraph line**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: `"<i>y</i> @here\n    <b>x</b> @param\n\n<i>y</i> @here"`
+  - posted: `"&lt;i>y&lt;/i> @&#8288;here\n    &lt;b>x&lt;/b> @&#8288;param\n\n&lt;i>y&lt;/i> @&#8288;here"`
+- **six spaces under a list item (code inside the item)**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: `"- item\n\n      <b>x</b> @param\n\n<i>y</i> @here"`
+  - posted: `"- item\n\n      &lt;b>x&lt;/b> @&#8288;param\n\n&lt;i>y&lt;/i> @&#8288;here"`
+- **a backtick opened on one line, paired on the next**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ``"see ` here\nthen ` and <b>x</b> @param with ` end"``
+  - posted: ``"see ` here\nthen ` and &lt;b>x&lt;/b> @&#8288;param with ` end"``
+- **a table row with a backtick in two cells**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ``"| a | b |\n|---|---|\n| ` <b>x</b> @param | ` |"``
+  - posted: ``"| a | b |\n|---|---|\n| ` &lt;b>x&lt;/b> @&#8288;param | ` |"``
+- **every line pairs its own spans**: the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ``"one `<b>x</b> @param` two\n- item `<b>x</b> @param`\n> quote `<b>x</b> @param`"``
+  - posted: ``"one `<b>x</b> @param` two\n- item `<b>x</b> @param`\n> quote `<b>x</b> @param`"``
+- **an unclosed fence, then the workflow line**: the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"<i>y</i> @here\n\n```\n<b>x</b> @param"````
+  - posted: ````"&lt;i>y&lt;/i> @&#8288;here\n\n```\n<b>x</b> @param\n```"````
+- **a closing fence shorter than the opening**: the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: `````"<i>y</i> @here\n\n````\n<b>x</b> @param\n```\n\nstill code <i>y</i> @here"`````
+  - posted: `````"&lt;i>y&lt;/i> @&#8288;here\n\n````\n<b>x</b> @param\n```\n\nstill code <i>y</i> @here\n````"`````
+- **a backtick fence with a backtick in its info string**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"<i>y</i> @here\n\n``` a`b\n<b>x</b> @param\n```\n\n<i>y</i> @here"````
+  - posted: ````"&lt;i>y&lt;/i> @&#8288;here\n\n``` a`b\n&lt;b>x&lt;/b> @&#8288;param\n```\n\n<i>y</i> @here\n```"````
+- **a fence in a blockquote**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"> q\n> ```\n> <b>x</b> @param\n> ```\n\n<i>y</i> @here"````
+  - posted: ````"> q\n> ```\n> &lt;b>x&lt;/b> @&#8288;param\n> ```\n\n&lt;i>y&lt;/i> @&#8288;here"````
+- **a tilde fence holding a backtick fence line**: the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"<i>y</i> @here\n\n~~~\n```\n<b>x</b> @param\n~~~\n\n<i>y</i> @here"````
+  - posted: ````"&lt;i>y&lt;/i> @&#8288;here\n\n~~~\n```\n<b>x</b> @param\n~~~\n\n&lt;i>y&lt;/i> @&#8288;here"````
+- **CRLF line endings**: the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"<i>y</i> @here\r\n\r\n```\r\n<b>x</b> @param\r\n```\r\n\r\n<i>y</i> @here"````
+  - posted: ````"&lt;i>y&lt;/i> @&#8288;here\n\n```\n<b>x</b> @param\n```\n\n&lt;i>y&lt;/i> @&#8288;here"````
+- **a fence at column 0 right after a list item**: the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"- item <i>y</i> @here\n```\n<b>x</b> @param\n```\n<i>y</i> @here"````
+  - posted: ````"- item &lt;i>y&lt;/i> @&#8288;here\n```\n<b>x</b> @param\n```\n&lt;i>y&lt;/i> @&#8288;here"````
+- **a nested list with a fence indented four**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"- a\n  - b\n\n    ```\n    <b>x</b> @param\n    ```\n\n<i>y</i> @here"````
+  - posted: ````"> - a\n>   - b\n>\n>     ```\n>     &lt;b>x&lt;/b> @&#8288;param\n>     ```\n>\n> &lt;i>y&lt;/i> @&#8288;here"````
+- **raw HTML block lines**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: `"<details>\n<summary>s</summary>\n\n<b>x</b> @param\n\n</details>"`
+  - posted: `"&lt;details>\n&lt;summary>s&lt;/summary>\n\n&lt;b>x&lt;/b> @&#8288;param\n\n&lt;/details>"`
+- **a link whose title holds a backtick, over two lines**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ``"see [a](/u\n\"`\") <b>x</b> @param ` end"``
+  - posted: ``"see [a](/u\n\"`\") &lt;b>x&lt;/b> @&#8288;param ` end"``
+- **a first line that opens a fence, placed after the workflow words** (placed after the workflow words): the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"```php\n<b>x</b> @param\n```"````
+  - posted: ````"\n\n```php\n<b>x</b> @param\n```"````
+- **a first line of prose after the workflow words, then a fence** (placed after the workflow words): the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"do this <i>y</i> @here:\n\n```php\n<b>x</b> @param\n```"````
+  - posted: ````"do this &lt;i>y&lt;/i> @&#8288;here:\n\n```php\n<b>x</b> @param\n```"````
+- **inside a list item: prose, a fence, prose** (placed in a list item): the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"because <i>y</i> @here:\n\n```php\n<b>x</b> @param\n```\n\nand <i>y</i> @here"````
+  - posted: ````"because &lt;i>y&lt;/i> @&#8288;here:\n\n  ```php\n  <b>x</b> @param\n  ```\n\n  and &lt;i>y&lt;/i> @&#8288;here"````
+- **inside a list item: four spaces after a blank line** (placed in a list item): the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: `"because:\n\n    <b>x</b> @param\n\nand <i>y</i> @here"`
+  - posted: `"because:\n\n      <b>x</b> @param\n\n  and &lt;i>y&lt;/i> @&#8288;here"`
+- **a lone carriage return, a fence**: the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"first\r```\n<b>x</b> @param"````
+  - posted: ````"first\n```\n<b>x</b> @param\n```"````
+- **a fence under a list item, a line of its content at column 0**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"- item\n  ```\n  code\n<b>x</b> @param\n  ```\n\n<i>y</i> @here"````
+  - posted: ````"> - item\n>   ```\n>   code\n> &lt;b>x&lt;/b> @&#8288;param\n>   ```\n>\n> &lt;i>y&lt;/i> @&#8288;here"````
+- **a fence under a list item, a closing line indented four**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"- item\n  ```\n  code\n    ```\n  <b>x</b> @param\n  ```\n\n<i>y</i> @here"````
+  - posted: ````"> - item\n>   ```\n>   code\n>     ```\n>   &lt;b>x&lt;/b> @&#8288;param\n>   ```\n>\n> &lt;i>y&lt;/i> @&#8288;here"````
+- **a fence under an ordered item, its closing line at column 0**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"1. item\n   ```\n   code\n```\n<b>x</b> @param\n\n<i>y</i> @here"````
+  - posted: ````"> 1. item\n>    ```\n>    code\n> ```\n> &lt;b>x&lt;/b> @&#8288;param\n>\n> &lt;i>y&lt;/i> @&#8288;here"````
+- **a fence under a list item indented three, its content indented two**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"- item\n   ```\n  <b>x</b> @param\n   ```\n\n<i>y</i> @here"````
+  - posted: ````"> - item\n>    ```\n>   &lt;b>x&lt;/b> @&#8288;param\n>    ```\n>\n> &lt;i>y&lt;/i> @&#8288;here"````
+- **a list marker line that opens a fence**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"- ```\n  <b>x</b> @param\n  ```\n\n<i>y</i> @here"````
+  - posted: ````"> - ```\n>   &lt;b>x&lt;/b> @&#8288;param\n>   ```\n>\n> &lt;i>y&lt;/i> @&#8288;here"````
+- **an ordered marker line that opens a tilde fence**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: `"1. ~~~\n   <b>x</b> @param\n   ~~~\n\n<i>y</i> @here"`
+  - posted: `"> 1. ~~~\n>    &lt;b>x&lt;/b> @&#8288;param\n>    ~~~\n>\n> &lt;i>y&lt;/i> @&#8288;here"`
+- **a fence under a list item, unclosed**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"- item\n  ```\n  <b>x</b> @param"````
+  - posted: ````"> - item\n>   ```\n>   &lt;b>x&lt;/b> @&#8288;param"````
+- **prose in the list item after its fence closes**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"- item\n  ```\n  code\n  ```\n  <b>x</b> @param\n\n<i>y</i> @here"````
+  - posted: ````"> - item\n>   ```\n>   code\n>   ```\n>   &lt;b>x&lt;/b> @&#8288;param\n>\n> &lt;i>y&lt;/i> @&#8288;here"````
+- **a fence indented two after a footnote definition**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"see[^1]\n\n[^1]: note\n  ```\n  <b>x</b> @param\n  ```\n\n<i>y</i> @here"````
+  - posted: ````"> see[^1]\n>\n> [^1]: note\n>   ```\n>   &lt;b>x&lt;/b> @&#8288;param\n>   ```\n>\n> &lt;i>y&lt;/i> @&#8288;here"````
+- **a line of hyphens under a line with a pipe (a heading, no table)**: the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ``"h |\n---\n| ` <b>x</b> @param | ` |"``
+  - posted: ``"h |\n---\n| ` <b>x</b> @param | ` |"``
+- **one hyphen under a line with a leading pipe (a heading, no table)**: the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ``"| h\n-\n| ` <b>x</b> @param | ` |"``
+  - posted: ``"| h\n-\n| ` <b>x</b> @param | ` |"``
+- **a table in a blockquote with a backtick in two cells**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ``"> | a | b |\n> |---|---|\n> | ` <b>x</b> @param | ` |"``
+  - posted: ``"> | a | b |\n> |---|---|\n> | ` &lt;b>x&lt;/b> @&#8288;param | ` |"``
+- **a table under a list item with a backtick in two cells**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ``"- | a | b |\n  |---|---|\n  | ` <b>x</b> @param | ` |"``
+  - posted: ``"- | a | b |\n  |---|---|\n  | ` &lt;b>x&lt;/b> @&#8288;param | ` |"``
+- **a table whose delimiter row holds a form feed**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ``"| a | b |\n|\f---|---|\n| ` <b>x</b> @param | ` |"``
+  - posted: ``"| a | b |\n|\f---|---|\n| ` &lt;b>x&lt;/b> @&#8288;param | ` |"``
+- **a table whose header has no pipe**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ``"a\n|-|\n| ` <b>x</b> @param | ` |"``
+  - posted: ``"a\n|-|\n| ` &lt;b>x&lt;/b> @&#8288;param | ` |"``
+- **a NUL before a fence run, then a fence**: the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"\u0000```\n<b>x</b> @param\n```\n<b>x</b> @param\n```\n\n<i>y</i> @here"````
+  - posted: ````"\u0000```\n&lt;b>x&lt;/b> @&#8288;param\n```\n<b>x</b> @param\n```\n\n&lt;i>y&lt;/i> @&#8288;here"````
+- **a line of hyphens under a paragraph with spans and no pipe**: the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ``"title `<b>x</b> @param`\n---\nmore `<b>x</b> @param`"``
+  - posted: ``"title `<b>x</b> @param`\n---\nmore `<b>x</b> @param`"``
+- **four spaces right after a closing fence line**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"<i>y</i> @here\n\n```\ncode\n```\n    <b>x</b> @param\n\n<i>y</i> @here"````
+  - posted: ````"&lt;i>y&lt;/i> @&#8288;here\n\n```\ncode\n```\n    &lt;b>x&lt;/b> @&#8288;param\n\n&lt;i>y&lt;/i> @&#8288;here"````
+- **an indented block, then a line that is not indented**: the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: `"<i>y</i> @here\n\n    <b>x</b> @param\nnot indented <i>y</i> @here\n\n<i>y</i> @here"`
+  - posted: `"&lt;i>y&lt;/i> @&#8288;here\n\n    <b>x</b> @param\nnot indented &lt;i>y&lt;/i> @&#8288;here\n\n&lt;i>y&lt;/i> @&#8288;here"`
+- **a line of pipes and spaces with no hyphen among lines with spans**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ``"a `<b>x</b> @param` b\n| |\nmore `<b>x</b> @param`"``
+  - posted: ``"a `&lt;b>x&lt;/b> @&#8288;param` b\n| |\nmore `&lt;b>x&lt;/b> @&#8288;param`"``
+- **a line of a no-break space, then four spaces**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: `"<i>y</i> @here\n[U+00A0]\n    <b>x</b> @param\n\n<i>y</i> @here"`
+  - posted: `"&lt;i>y&lt;/i> @&#8288;here\n[U+00A0]\n    &lt;b>x&lt;/b> @&#8288;param\n\n&lt;i>y&lt;/i> @&#8288;here"`
+- **a line of an ideographic space, then four spaces**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: `"<i>y</i> @here\n[U+3000]\n    <b>x</b> @param\n\n<i>y</i> @here"`
+  - posted: `"&lt;i>y&lt;/i> @&#8288;here\n[U+3000]\n    &lt;b>x&lt;/b> @&#8288;param\n\n&lt;i>y&lt;/i> @&#8288;here"`
+- **a line of a form feed, then four spaces**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: `"<i>y</i> @here\n\f\n    <b>x</b> @param\n\n<i>y</i> @here"`
+  - posted: `"&lt;i>y&lt;/i> @&#8288;here\n\f\n    &lt;b>x&lt;/b> @&#8288;param\n\n&lt;i>y&lt;/i> @&#8288;here"`
+- **a line of a line separator, then four spaces**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: `"<i>y</i> @here\n[U+2028]\n    <b>x</b> @param\n\n<i>y</i> @here"`
+  - posted: `"&lt;i>y&lt;/i> @&#8288;here\n[U+2028]\n    &lt;b>x&lt;/b> @&#8288;param\n\n&lt;i>y&lt;/i> @&#8288;here"`
+- **a fence whose info string holds a line separator**: the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"<i>y</i> @here\n\n```a[U+2028]b\n<b>x</b> @param\n```\n\n<i>y</i> @here"````
+  - posted: ````"&lt;i>y&lt;/i> @&#8288;here\n\n```a[U+2028]b\n<b>x</b> @param\n```\n\n&lt;i>y&lt;/i> @&#8288;here"````
+- **an unclosed fence whose info string holds a line separator**: the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"<i>y</i> @here\n\n```a[U+2028]b\n<b>x</b> @param"````
+  - posted: ````"&lt;i>y&lt;/i> @&#8288;here\n\n```a[U+2028]b\n<b>x</b> @param\n```"````
+- **a deep fence under a list item, then an unclosed fence at column 0**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"- item\n\n    ```\n    code\n    ```\n\n```\n<b>x</b> @param"````
+  - posted: ````"> - item\n>\n>     ```\n>     code\n>     ```\n>\n> ```\n> &lt;b>x&lt;/b> @&#8288;param"````
+- **a deep fence under a list item, then a closed fence at column 0**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"- item\n\n    ```\n    <b>x</b> @param\n    ```\n\n```\n<b>x</b> @param\n```\n\n<i>y</i> @here"````
+  - posted: ````"> - item\n>\n>     ```\n>     &lt;b>x&lt;/b> @&#8288;param\n>     ```\n>\n> ```\n> &lt;b>x&lt;/b> @&#8288;param\n> ```\n>\n> &lt;i>y&lt;/i> @&#8288;here"````
+- **a code span between dollar signs, over two lines**: the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ``"see $`<b>x</b> @param`$ here\nand `<b>x</b> @param`"``
+  - posted: ``"see $&#8288;`<b>x</b> @param`$ here\nand `<b>x</b> @param`"``
+- **a code span between dollar signs, one line**: the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ``"see $`<b>x</b> @param`$ here"``
+  - posted: ``"see $&#8288;`<b>x</b> @param`$ here"``
+- **a dollar sign before one span and after a later one**: the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ``"see $`a` and `<b>x</b> @param`$ end"``
+  - posted: ``"see $&#8288;`a` and `<b>x</b> @param`$ end"``
+- **a dollar sign, emphasis marks, a span**: the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ``"see $**`<b>x</b> @param`**$ and $_`<b>x</b> @param`_$ end"``
+  - posted: ``"see $**`<b>x</b> @param`**$ and $_`<b>x</b> @param`_$ end"``
+- **a dollar span in a text escaped whole by a link**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ``"see [l](/u) $`<b>x</b> @param`$ end"``
+  - posted: ``"see [l](/u) $&#8288;`&lt;b>x&lt;/b> @&#8288;param`$ end"``
+- **a math fence**: the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"<i>y</i> @here\n\n```math\n<b>x</b> @param\n```\n\n<i>y</i> @here"````
+  - posted: ````"&lt;i>y&lt;/i> @&#8288;here\n\n```&#8288;math\n<b>x</b> @param\n```\n\n&lt;i>y&lt;/i> @&#8288;here"````
+- **a math fence under a list item**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"- item\n  ``` math extra\n  <b>x</b> @param\n  ```\n\n<i>y</i> @here"````
+  - posted: ````"> - item\n>   ``` math extra\n>   &lt;b>x&lt;/b> @&#8288;param\n>   ```\n>\n> &lt;i>y&lt;/i> @&#8288;here"````
+- **a math fence whose word is written with a character reference**: the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"<i>y</i> @here\n\n```&#109;ath\n<b>x</b> @param\n```\n\n<i>y</i> @here"````
+  - posted: ````"&lt;i>y&lt;/i> @&#8288;here\n\n```&#8288;&#109;ath\n<b>x</b> @param\n```\n\n&lt;i>y&lt;/i> @&#8288;here"````
+- **a math fence with a space written as a reference after the word**: the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"<i>y</i> @here\n\n```math&#32;x\n<b>x</b> @param\n```\n\n<i>y</i> @here"````
+  - posted: ````"&lt;i>y&lt;/i> @&#8288;here\n\n```&#8288;math&#32;x\n<b>x</b> @param\n```\n\n&lt;i>y&lt;/i> @&#8288;here"````
+- **a math fence whose word follows a tab**: the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: `"<i>y</i> @here\n\n~~~\tmath\tx\n<b>x</b> @param\n~~~\n\n<i>y</i> @here"`
+  - posted: `"&lt;i>y&lt;/i> @&#8288;here\n\n~~~\t&#8288;math\tx\n<b>x</b> @param\n~~~\n\n&lt;i>y&lt;/i> @&#8288;here"`
+- **a one-line text that is a fence line**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"```php"````
+  - posted: ````"```php\n```"````
+- **a text escaped whole that ends in a paragraph line**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"- item\n  ```\n  <b>x</b> @param\n  ```\n\nlast <i>y</i> @here"````
+  - posted: ````"> - item\n>   ```\n>   &lt;b>x&lt;/b> @&#8288;param\n>   ```\n>\n> last &lt;i>y&lt;/i> @&#8288;here"````
+- **a one-line text that is a tilde fence line with words**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: `"~~~ <b>x</b> @param"`
+  - posted: `"~~~ <b>x</b> @param\n~~~"`
+- **a one-line text: a list marker and a fence run**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"- ```"````
+  - posted: ````"- ```"````
+- **inside a list item: a first line that opens a fence** (placed in a list item): the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"```php\n<b>x</b> @param\n```"````
+  - posted: ````"\n\n  ```php\n  <b>x</b> @param\n  ```"````
+- **inside a list item: an indented block at the end** (placed in a list item): the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: `"because:\n\n    <b>x</b> @param"`
+  - posted: `"because:\n\n      <b>x</b> @param"`
+- **inside a list item: an unclosed fence at the end** (placed in a list item): the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"because:\n\n```\n<b>x</b> @param"````
+  - posted: ````"because:\n\n  ```\n  <b>x</b> @param\n  ```"````
+- **inside a list item: a list marker line that opens a fence** (placed in a list item): the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"because:\n- ```\n  <b>x</b> @param\n  ```\n\n<i>y</i> @here"````
+  - posted: ````"\n\n  > because:\n  > - ```\n  >   &lt;b>x&lt;/b> @&#8288;param\n  >   ```\n  >\n  > &lt;i>y&lt;/i> @&#8288;here"````
+- **inside a list item: a list whose fence is indented two** (placed in a list item): the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"because:\n- step\n  ```\n  <b>x</b> @param\n  ```\n\nand <i>y</i> @here"````
+  - posted: ````"\n\n  > because:\n  > - step\n  >   ```\n  >   &lt;b>x&lt;/b> @&#8288;param\n  >   ```\n  >\n  > and &lt;i>y&lt;/i> @&#8288;here"````
+- **inside a list item: a list whose fence is indented two and never closed** (placed in a list item): the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"because:\n- step\n  ```\n  <b>x</b> @param"````
+  - posted: ````"\n\n  > because:\n  > - step\n  >   ```\n  >   &lt;b>x&lt;/b> @&#8288;param"````
+- **after the workflow words: a list whose fence is indented two, then an unclosed fence at column 0** (placed after the workflow words): the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"do this:\n- step\n  ```\n  code\n  ```\n\n```\n<b>x</b> @param"````
+  - posted: ````"\n\n> do this:\n> - step\n>   ```\n>   code\n>   ```\n>\n> ```\n> &lt;b>x&lt;/b> @&#8288;param"````
+- **inside a list item: a list, then an unclosed fence at column 0 after a deep one** (placed in a list item): the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"because:\n- step\n\n      ```\n      code\n      ```\n\n```\n<b>x</b> @param"````
+  - posted: ````"\n\n  > because:\n  > - step\n  >\n  >       ```\n  >       code\n  >       ```\n  >\n  > ```\n  > &lt;b>x&lt;/b> @&#8288;param"````
+- **inside a list item: a block indented by a tab** (placed in a list item): the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: `"because:\n\n\t<b>x</b> @param\n\nand <i>y</i> @here"`
+  - posted: `"because:\n\n      <b>x</b> @param\n\n  and &lt;i>y&lt;/i> @&#8288;here"`
+- **inside a list item: a block indented four, then a line indented by a tab** (placed in a list item): the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: `"because:\n\n    <b>x</b> @param\n\t<b>x</b> @param\n\nand <i>y</i> @here"`
+  - posted: `"because:\n\n      <b>x</b> @param\n      <b>x</b> @param\n\n  and &lt;i>y&lt;/i> @&#8288;here"`
+- **inside a list item: a fence whose content is indented by a tab** (placed in a list item): the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"because:\n\n```\n\t<b>x</b> @param\n```"````
+  - posted: ````"because:\n\n  ```\n      <b>x</b> @param\n  ```"````
+
+**Every workflow line after a quoted text** (decision 21). The real workflow ran under the loop harness's mock with a description, a proposed fix and each field of a draft set to a text the scan escapes whole, ending in a paragraph line. The real `scripts/redline-gh.sh place` then moved all eight comments into the review body, one under a second cause so that a cause's sentence follows a quote. Each body was rendered. All 13 hold.
+
+- **the inline comment of R1-1**: 1 quoted text, each ending in its own last line; "**R1-" 1 of 1 outside the quote; nothing live: true; the workflow's @author links: true
+- **the inline comment of R1-2**: 1 quoted text, each ending in its own last line; "Proposed fix:" 1 of 1 outside the quote; "**R1-" 1 of 1 outside the quote; nothing live: true; the workflow's @author links: true
+- **the inline comment of R1-3**: 1 quoted text, each ending in its own last line; "Could not confirm. Would confirm it:" 1 of 1 outside the quote; "**R1-" 1 of 1 outside the quote; nothing live: true; the workflow's @author links: true
+- **the inline comment of R1-4**: 1 quoted text, each ending in its own last line; "The cause is in code this pull request did not change." 1 of 1 outside the quote; "**R1-" 1 of 1 outside the quote; nothing live: true; the workflow's @author links: true
+- **the inline comment of R1-5**: 1 quoted text, each ending in its own last line; "This one is left to @author: repository rule" 1 of 1 outside the quote; "**R1-" 1 of 1 outside the quote; nothing live: true; the workflow's @author links: true
+- **the inline comment of R1-6**: 1 quoted text, each ending in its own last line; "Proposed fix:" 1 of 1 outside the quote; "Could not confirm. Would confirm it:" 1 of 1 outside the quote; "The cause is in code this pull request did not change." 1 of 1 outside the quote; "This one is left to @author: repository rule" 1 of 1 outside the quote; "**R1-" 1 of 1 outside the quote; nothing live: true; the workflow's @author links: true
+- **the inline comment of R1-7**: 1 quoted text, each ending in its own last line; "Proposed fix:" 1 of 1 outside the quote; "The cause is in code this pull request did not change." 1 of 1 outside the quote; "**R1-" 1 of 1 outside the quote; nothing live: true; the workflow's @author links: true
+- **the inline comment of R1-8**: 1 quoted text, each ending in its own last line; "Proposed fix:" 1 of 1 outside the quote; "**R1-" 1 of 1 outside the quote; nothing live: true; the workflow's @author links: true
+- **the drafted issue of R1-1**: 1 quoted text, each ending in its own last line; "- **Where:**" 1 of 1 outside the quote; "- **Why it is not fixed in #114:**" 1 of 1 outside the quote; "- **Proposed fix:**" 1 of 1 outside the quote; "Deferred from pull request #114 by Redline" 1 of 1 outside the quote; nothing live: true; the workflow's @author links: true
+- **the drafted issue of R1-2**: 1 quoted text, each ending in its own last line; "- **Where:**" 1 of 1 outside the quote; "- **Why it is not fixed in #114:**" 1 of 1 outside the quote; "- **Proposed fix:**" 1 of 1 outside the quote; "Deferred from pull request #114 by Redline" 1 of 1 outside the quote; nothing live: true; the workflow's @author links: true
+- **the drafted issue of R1-3**: 1 quoted text, each ending in its own last line; "- **Where:**" 1 of 1 outside the quote; "- **Why it is not fixed in #114:**" 1 of 1 outside the quote; "- **Proposed fix:**" 1 of 1 outside the quote; "Deferred from pull request #114 by Redline" 1 of 1 outside the quote; nothing live: true; the workflow's @author links: true
+- **the drafted issue of R1-4**: 3 quoted texts, each ending in its own last line; "- **Why it is not fixed in #114:**" 1 of 1 outside the quote; "- **Proposed fix:**" 1 of 1 outside the quote; "Deferred from pull request #114 by Redline" 1 of 1 outside the quote; nothing live: true; the workflow's @author links: true
+- **the review body with all eight comments moved into it by place**: 8 quoted texts, each ending in its own last line; "Proposed fix:" 4 of 4 outside the quote; "Could not confirm. Would confirm it:" 2 of 2 outside the quote; "The cause is in code this pull request did not change." 3 of 3 outside the quote; "This one is left to @author: repository rule" 2 of 2 outside the quote; "The line is not in the pull request's diff:" 1 of 1 outside the quote; "**R1-" 16 of 16 outside the quote; "### Not placed inline" 1 of 1 outside the quote; nothing live: true; the workflow's @author links: true
+
+**The dollar form** (decision 20). Each text was rendered as it is shown; the first four groups are as an agent would write them, to learn how GitHub pairs the form.
+
+- **M1 a span ending in a dollar, prose, a span starting with a dollar**: nothing live
+  - in: ``"use `<b>x</b> @param $` mid `$ <b>y</b> @here` end"``
+  - out: `<p>use <code>&lt;b&gt;x&lt;/b&gt; @param $</code> mid <code>$ &lt;b&gt;y&lt;/b&gt; @here</code> end</p>`
+- **M2 dollar before the first span, dollar after the second**: a tag or a mention is live
+  - in: ``"see $`a` and `<b>x</b> @param`$ end"``
+  - out: `<p>see <math-renderer>$a&lt;/code&gt; and &lt;code&gt;&amp;lt;b&amp;gt;x&amp;lt;/b&amp;gt; <a href="https://github.com/PARAM">@PARAM</a>$</math-renderer> end</p>`
+- **M3 a span after a dollar and a span before a dollar, reversed**: nothing live
+  - in: ``"see `<b>x</b> @param`$ and $`b` end"``
+  - out: `<p>see <code>&lt;b&gt;x&lt;/b&gt; @param</code>$ and $<code>b</code> end</p>`
+- **M4 two backticks open, one closes**: a tag or a mention is live
+  - in: ```"see $``<b>x</b> @param`$ end"```
+  - out: ```<p>see $``<b>x</b> @param`$ end</p>```
+- **M5 one backtick opens, two close**: a tag or a mention is live
+  - in: ```"see $`<b>x</b> @param``$ end"```
+  - out: ```<p>see $`<b>x</b> @param``$ end</p>```
+- **M6 a digit after the closing dollar**: a tag or a mention is live
+  - in: ``"see $`<b>x</b> @param`$1 end"``
+  - out: `<p>see <math-renderer>$&amp;lt;b&amp;gt;x&amp;lt;/b&amp;gt; <a href="https://github.com/PARAM">@PARAM</a>$</math-renderer>1 end</p>`
+- **M7 a letter each side**: a tag or a mention is live
+  - in: ``"x$`<b>x</b> @param`$y"``
+  - out: `<p>x<math-renderer>$&amp;lt;b&amp;gt;x&amp;lt;/b&amp;gt; <a href="https://github.com/PARAM">@PARAM</a>$</math-renderer>y</p>`
+- **M8 the span over two lines**: a tag or a mention is live
+  - in: ``"see $`<b>x</b>\n@param`$ end"``
+  - out: `<p>see <math-renderer>$&amp;lt;b&amp;gt;x&amp;lt;/b&amp;gt; <a href="https://github.com/PARAM">@PARAM</a>$</math-renderer> end</p>`
+- **M9 a regex span ending in a dollar, then a mention span ending in a dollar**: nothing live
+  - in: ``"match `^a$` then `<b>x</b> @param`$ end"``
+  - out: `<p>match <code>^a$</code> then <code>&lt;b&gt;x&lt;/b&gt; @param</code>$ end</p>`
+- **M10 a span ending in a dollar directly before a span**: nothing live
+  - in: ```"match `^a$``<b>x</b> @param`$ end"```
+  - out: ```<p>match <code>^a$``&lt;b&gt;x&lt;/b&gt; @param</code>$ end</p>```
+- **M11 a span ending in a dollar, a space, a span, a dollar**: nothing live
+  - in: ``"match `^a$` `<b>x</b> @param`$ end"``
+  - out: `<p>match <code>^a$</code> <code>&lt;b&gt;x&lt;/b&gt; @param</code>$ end</p>`
+- **M12 dollar, span, dollar inside a longer span**: nothing live
+  - in: ```"see `` $`<b>x</b> @param`$ `` end"```
+  - out: ``<p>see <code>$`&lt;b&gt;x&lt;/b&gt; @param`$</code> end</p>``
+- **M13 dollar span whose content ends in a backslash**: nothing live
+  - in: ``"see $`<b>x</b> @param\\`$ end"``
+  - out: `<p>see $<code>&lt;b&gt;x&lt;/b&gt; @param\</code>$ end</p>`
+- **M14 an unpaired backtick after a dollar, then a paired span and a dollar**: a tag or a mention is live
+  - in: ``"see $` and `<b>x</b> @param`$ end"``
+  - out: ``<p>see $<code>and</code><b>x</b> @param`$ end</p>``
+- **N1 across paragraphs**: nothing live
+  - in: ``"see $`a` one\n\ntwo `<b>x</b> @param`\n\nthree `b`$ end"``
+  - out: `<p>see $<code>a</code> one</p>\n<p>two <code>&lt;b&gt;x&lt;/b&gt; @param</code></p>\n<p>three <code>b</code>$ end</p>`
+- **N2 across a fenced block**: nothing live
+  - in: ````"see $`a` one\n\n```\n<b>x</b> @param\n```\n\nthree `b`$ end"````
+  - out: `<p>see $<code>a</code> one</p>\n<pre><code>&lt;b&gt;x&lt;/b&gt; @param\n</code></pre>\n<p>three <code>b</code>$ end</p>`
+- **N3 across list items**: nothing live
+  - in: ``"- one $`a`\n- two `<b>x</b> @param`\n- three `b`$"``
+  - out: `<ul>\n<li>one $<code>a</code></li>\n<li>two <code>&lt;b&gt;x&lt;/b&gt; @param</code></li>\n<li>three <code>b</code>$</li>\n</ul>`
+- **N4 across lines of one paragraph, separate spans**: nothing live
+  - in: ``"see $`a`\nmid `<b>x</b> @param`\nend `b`$ x"``
+  - out: `<p>see $<code>a</code><br>\nmid <code>&lt;b&gt;x&lt;/b&gt; @param</code><br>\nend <code>b</code>$ x</p>`
+- **N5 the dollar as a reference**: a tag or a mention is live
+  - in: ``"see &#36;`<b>x</b> @param`&#36; end"``
+  - out: `<p>see <math-renderer>$&amp;lt;b&amp;gt;x&amp;lt;/b&amp;gt; <a href="https://github.com/PARAM">@PARAM</a>$</math-renderer> end</p>`
+- **N6 the joiner reference between the dollar and the span**: nothing live
+  - in: ``"see $&#8288;`<b>x</b> @param`$ end"``
+  - out: `<p>see $[U+2060]<code>&lt;b&gt;x&lt;/b&gt; @param</code>$ end</p>`
+- **N7 the joiner reference after the opening dollar, two spans**: nothing live
+  - in: ``"see $&#8288;`a` and `<b>x</b> @param`$ end"``
+  - out: `<p>see $[U+2060]<code>a</code> and <code>&lt;b&gt;x&lt;/b&gt; @param</code>$ end</p>`
+- **N8 the joiner reference before the closing dollar only**: nothing live
+  - in: ``"see $`<b>x</b> @param`&#8288;$ end"``
+  - out: `<p>see $<code>&lt;b&gt;x&lt;/b&gt; @param</code>[U+2060]$ end</p>`
+- **N9 a finding line and the next: a title ending its span after a dollar, the next title closing**: nothing live
+  - in: ``"- **R1-1** · low · `app/x.php:1` · uses $`a`\n- **R1-2** · low · `app/y.php:2` · binds `<b>x</b> @param` here\n- **R1-3** · low · `app/z.php:3` · ends `b`$ there"``
+  - out: `<ul>\n<li><strong>R1-1</strong> · low · <code>app/x.php:1</code> · uses $<code>a</code></li>\n<li><strong>R1-2</strong> · low · <code>app/y.php:2</code> · binds <code>&lt;b&gt;x&lt;/b&gt; @param</code> here</li>\n<li><strong>R1-3</strong> · low · <code>app/z.php:3</code> · ends <code>b</code>$ there</li>\n</ul>`
+- **N10 across a heading**: nothing live
+  - in: ``"see $`a`\n\n### Heading `<b>x</b> @param`\n\nend `b`$"``
+  - out: `<p>see $<code>a</code></p>\n<h3>Heading <code>&lt;b&gt;x&lt;/b&gt; @param</code></h3>\n<p>end <code>b</code>$</p>`
+- **N11 across bold**: a tag or a mention is live
+  - in: ``"see **$`a`** and `<b>x</b> @param` then **`b`$**"``
+  - out: `<p>see <strong><math-renderer>$a&lt;/code&gt;&lt;/strong&gt; and &lt;code&gt;&amp;lt;b&amp;gt;x&amp;lt;/b&amp;gt; <a href="https://github.com/PARAM">@PARAM</a>&lt;/code&gt; then &lt;strong&gt;&lt;code&gt;b$</math-renderer></strong></p>`
+- **N12 inside one bold, across to plain text**: a tag or a mention is live
+  - in: ``"**uses $`a` here** then `<b>x</b> @param` and `b`$ end"``
+  - out: `<p><strong>uses <math-renderer>$a&lt;/code&gt; here&lt;/strong&gt; then &lt;code&gt;&amp;lt;b&amp;gt;x&amp;lt;/b&amp;gt; <a href="https://github.com/PARAM">@PARAM</a>&lt;/code&gt; and &lt;code&gt;b$</math-renderer> end</strong></p>`
+
+**The joiner's reference in the form, and two free texts on one line.**
+
+- **P1 a math fence, the joiner reference before math**: nothing live
+  - in: ````"```&#8288;math\n<b>x</b> @param\n```\n\nafter"````
+  - out: `<pre lang="[U+2060]math"><code>&lt;b&gt;x&lt;/b&gt; @param\n</code></pre>\n<p>after</p>`
+- **P2 a tilde math fence, the joiner reference before math**: nothing live
+  - in: `"~~~&#8288;math\n<b>x</b> @param\n~~~\n\nafter"`
+  - out: `<pre lang="[U+2060]math"><code>&lt;b&gt;x&lt;/b&gt; @param\n</code></pre>\n<p>after</p>`
+- **P3 a math fence with a space and more words, the reference before math**: nothing live
+  - in: ````"``` &#8288;math extra\n<b>x</b> @param\n```\n\nafter"````
+  - out: `<pre lang="[U+2060]math"><code>&lt;b&gt;x&lt;/b&gt; @param\n</code></pre>\n<p>after</p>`
+- **P4 two free texts on one handoff line, the first escaped whole by a trigger, the second with its span kept**: a tag or a mention is live
+  - in: ``"- **R1-1** uses $`a` &lt;c>: see `<b>x</b> @param` and `b`$ · decided by: redline"``
+  - out: `<ul>\n<li>\n<strong>R1-1</strong> uses <math-renderer>$a&lt;/code&gt; &amp;lt;c&amp;gt;: see &lt;code&gt;&amp;lt;b&amp;gt;x&amp;lt;/b&amp;gt; <a href="https://github.com/PARAM">@PARAM</a>&lt;/code&gt; and &lt;code&gt;b$</math-renderer> · decided by: redline</li>\n</ul>`
+- **P5 the same line with the joiner reference after the dollar**: nothing live
+  - in: ``"- **R1-1** uses $&#8288;`a` &lt;c>: see `<b>x</b> @param` and `b`$ · decided by: redline"``
+  - out: `<ul>\n<li><strong>R1-1</strong> uses $[U+2060]<code>a</code> &lt;c&gt;: see <code>&lt;b&gt;x&lt;/b&gt; @param</code> and <code>b</code>$ · decided by: redline</li>\n</ul>`
+- **P6 a dollar at the end of a title in bold, then a span on the same line**: nothing live
+  - in: ``"**cost in $**`<b>x</b> @param`$ end"``
+  - out: `<p><strong>cost in $</strong><code>&lt;b&gt;x&lt;/b&gt; @param</code>$ end</p>`
+- **P7 a dollar, a closing bold, a span**: nothing live
+  - in: ``"see **$**`<b>x</b> @param`$ end"``
+  - out: `<p>see <strong>$</strong><code>&lt;b&gt;x&lt;/b&gt; @param</code>$ end</p>`
+- **P8 a dollar, the joiner reference, a span whose content is a formula**: nothing live
+  - in: ``"see $&#8288;`x^2`$ end"``
+  - out: `<p>see $[U+2060]<code>x^2</code>$ end</p>`
+
+**A summary that begins with a fence run, and a one-line description that is one.**
+
+- **a summary that opens with a fence and holds a newline, as 0.5.2 posts it today**: the lines after it are shown as code
+  - in: ````"Redline round 1 · reviewed abc1234\n\n```php&#10;echo 1;\n\n- **R1-1** · correctness · low · confirmed · `app/x.php:1` · a title\n\nThe closing line."````
+  - out: ``<p>Redline round 1 · reviewed abc1234</p>\n<div><pre>- **<span>R1</span>-<span>1</span>** · correctness · low · confirmed · `<span>app/x.php:1</span>` · a title\n\nThe closing line.</pre></div>``
+- **a one-line summary that is a tilde fence line**: the lines after it are shown as code
+  - in: ``"Redline round 1 · reviewed abc1234\n\n~~~ note\n\n- **R1-1** · correctness · low · confirmed · `app/x.php:1` · a title\n\nThe closing line."``
+  - out: ``<p>Redline round 1 · reviewed abc1234</p>\n<pre lang="note"><code>\n- **R1-1** · correctness · low · confirmed · `app/x.php:1` · a title\n\nThe closing line.\n</code></pre>``
+- **the same, its run written as references**: nothing live
+  - in: ``"Redline round 1 · reviewed abc1234\n\n&#96;&#96;&#96;php&#10;echo 1;\n\n- **R1-1** · correctness · low · confirmed · `app/x.php:1` · a title\n\nThe closing line."``
+  - out: ````<p>Redline round 1 · reviewed abc1234</p>\n<p>```php\necho 1;</p>\n<ul>\n<li><strong>R1-1</strong> · correctness · low · confirmed · <code>app/x.php:1</code> · a title</li>\n</ul>\n<p>The closing line.</p>````
+- **the tilde line, its run written as references**: nothing live
+  - in: ``"Redline round 1 · reviewed abc1234\n\n&#126;&#126;&#126; note\n\n- **R1-1** · correctness · low · confirmed · `app/x.php:1` · a title\n\nThe closing line."``
+  - out: `<p>Redline round 1 · reviewed abc1234</p>\n<p>~~~ note</p>\n<ul>\n<li><strong>R1-1</strong> · correctness · low · confirmed · <code>app/x.php:1</code> · a title</li>\n</ul>\n<p>The closing line.</p>`
+- **a summary indented three that opens a fence, references after the indent**: nothing live
+  - in: ``"Redline round 1 · reviewed abc1234\n\n   &#96;&#96;&#96;&#96; x\n\n- **R1-1** · correctness · low · confirmed · `app/x.php:1` · a title\n\nThe closing line."``
+  - out: `````<p>Redline round 1 · reviewed abc1234</p>\n<p>```` x</p>\n<ul>\n<li><strong>R1-1</strong> · correctness · low · confirmed · <code>app/x.php:1</code> · a title</li>\n</ul>\n<p>The closing line.</p>`````
+- **a one-line description that is a fence line, closed by the scan**: nothing live
+  - in: ````"**R1-1** · correctness · low · confirmed\n\n**a title**\n\n```php\n```\n\nProposed fix: x\n\nThe closing line."````
+  - out: `<p><strong>R1-1</strong> · correctness · low · confirmed</p>\n<p><strong>a title</strong></p>\n<div><pre></pre></div>\n<p>Proposed fix: x</p>\n<p>The closing line.</p>`
+
+**Other constructs, as written:** a NUL, a table inside a container, a `suggestion` fence, an info string that is an at-word; more dollar forms, a fence run as references, and lines of other white space; then a `math` info string with other characters around the word.
+
+- **a fence whose info string holds a NUL**: nothing live
+  - in: ````"```a\u0000b\n<b>x</b> @param\n```\n\nafter"````
+  - out: `<pre lang="a[U+FFFD]b"><code>&lt;b&gt;x&lt;/b&gt; @param\n</code></pre>\n<p>after</p>`
+- **a NUL before a fence run**: a tag or a mention is live
+  - in: ````"\u0000```\n<b>x</b> @param\n```\n\nafter"````
+  - out: ````<p>[U+FFFD]```<br>\n<b>x</b> <a href="https://github.com/PARAM">@PARAM</a></p>\n<pre><code>\nafter\n</code></pre>````
+- **a table in a blockquote, a backtick in two cells**: a tag or a mention is live
+  - in: ``"> | a | b |\n> |---|---|\n> | ` <b>x</b> @param | ` |"``
+  - out: ``<blockquote>\n<markdown-accessiblity-table><table role="table">\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>` <b>x</b> <a href="https://github.com/PARAM">@PARAM</a></td>\n<td>`</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>\n</blockquote>``
+- **a table under a list item, a backtick in two cells**: a tag or a mention is live
+  - in: ``"- | a | b |\n  |---|---|\n  | ` <b>x</b> @param | ` |"``
+  - out: ``<ul>\n<li>\n<markdown-accessiblity-table><table role="table">\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>` <b>x</b> <a href="https://github.com/PARAM">@PARAM</a></td>\n<td>`</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>\n</li>\n</ul>``
+- **a table whose delimiter row holds a form feed**: a tag or a mention is live
+  - in: ``"| a | b |\n|\f---|---|\n| ` <b>x</b> @param | ` |"``
+  - out: ``<markdown-accessiblity-table><table role="table">\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>` <b>x</b> <a href="https://github.com/PARAM">@PARAM</a></td>\n<td>`</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>``
+- **a suggestion fence**: nothing live
+  - in: ````"```suggestion\n<b>x</b> @param\n```"````
+  - out: `<pre lang="suggestion"><code>&lt;b&gt;x&lt;/b&gt; @param\n</code></pre>`
+- **a fence whose info string is an at-word**: nothing live
+  - in: ````"```@param\ncode\n```"````
+  - out: `<pre lang="@param"><code>code\n</code></pre>`
+- **two spans that each hold a dollar, a bare mention between**: a tag or a mention is live
+  - in: ``"use `$a` and @here and `$b`"``
+  - out: `<p>use <code>$a</code> and <a href="https://github.com/here">@here</a> and <code>$b</code></p>`
+- **inline dollars around prose and a span**: nothing live
+  - in: ``"x $a `<b>x</b> @param` b$ y"``
+  - out: `<p>x $a <code>&lt;b&gt;x&lt;/b&gt; @param</code> b$ y</p>`
+- **inline dollars tight around a span with a letter each side**: nothing live
+  - in: ``"x $a`<b>x</b> @param`b$ y"``
+  - out: `<p>x $a<code>&lt;b&gt;x&lt;/b&gt; @param</code>b$ y</p>`
+- **a dollars block holding a span line**: nothing live
+  - in: ``"$$\n`<b>x</b> @param`\n$$"``
+  - out: `<p>$$<br>\n<code>&lt;b&gt;x&lt;/b&gt; @param</code><br>\n$$</p>`
+- **math then span then math**: nothing live
+  - in: ``"$a$`<b>x</b> @param`$b$"``
+  - out: `<p><math-renderer>$a$</math-renderer><code>&lt;b&gt;x&lt;/b&gt; @param</code><math-renderer>$b$</math-renderer></p>`
+- **a span holding dollars around a mention**: nothing live
+  - in: ``"see `$<b>x</b> @param$` here"``
+  - out: `<p>see <code>$&lt;b&gt;x&lt;/b&gt; @param$</code> here</p>`
+- **backslash parens around a span**: nothing live
+  - in: ``"see \\(`<b>x</b> @param`\\) here"``
+  - out: `<p>see (<code>&lt;b&gt;x&lt;/b&gt; @param</code>) here</p>`
+- **the dollar span, escaped whole as the one-line rule would**: nothing live
+  - in: ``"see $`&lt;b>x&lt;/b> @&#8288;param`$ here"``
+  - out: `<p>see <math-renderer>$&amp;amp;lt;b&amp;gt;x&amp;amp;lt;/b&amp;gt; @&amp;amp;#8288;param$</math-renderer> here</p>`
+- **a math fence with the joiner reference after the at sign**: nothing live
+  - in: ````"```math\n<b>x</b> @&#8288;param\n```"````
+  - out: `<math-renderer>$$&lt;b&gt;x&lt;/b&gt; @&amp;#8288;param$$</math-renderer>`
+- **a math fence, info string math with a comma**: nothing live
+  - in: ````"```math,x\n<b>x</b> @param\n```"````
+  - out: `<pre lang="math,x"><code>&lt;b&gt;x&lt;/b&gt; @param\n</code></pre>`
+- **a math fence, info string in braces**: nothing live
+  - in: ````"```{math}\n<b>x</b> @param\n```"````
+  - out: `<pre lang="{math}"><code>&lt;b&gt;x&lt;/b&gt; @param\n</code></pre>`
+- **a fence whose second word is math**: nothing live
+  - in: ````"```latex math\n<b>x</b> @param\n```"````
+  - out: `<div><pre>&lt;b&gt;x&lt;/b&gt; @param</pre></div>`
+- **a fence, info string mathematica**: nothing live
+  - in: ````"```mathematica\n<b>x</b> @param\n```"````
+  - out: `<div><pre><span>&lt;</span><span>b</span><span>&gt;</span><span>x</span><span>&lt;</span><span>/</span><span>b</span><span>&gt;</span> <span>@</span><span>param</span></pre></div>`
+- **a math fence under a list item**: a tag or a mention is live
+  - in: ````"- item\n  ```math\n  <b>x</b> @param\n  ```"````
+  - out: `<ul>\n<li>item\n<math-renderer>$$&lt;b&gt;x&lt;/b&gt; <a href="https://github.com/PARAM">@PARAM</a>$$</math-renderer>\n</li>\n</ul>`
+- **a fence run written as references**: nothing live
+  - in: `"before\n\n&#96;&#96;&#96;php\n&lt;b>x&lt;/b> @&#8288;param\n&#96;&#96;&#96;\n\nThe closing line."`
+  - out: ````<p>before</p>\n<p>```php<br>\n&lt;b&gt;x&lt;/b&gt; @[U+2060]param<br>\n```</p>\n<p>The closing line.</p>````
+- **a tilde run written as references**: nothing live
+  - in: `"before\n\n&#126;&#126;&#126;\n&lt;b>x&lt;/b> @&#8288;param\n\nThe closing line."`
+  - out: `<p>before</p>\n<p>~~~<br>\n&lt;b&gt;x&lt;/b&gt; @[U+2060]param</p>\n<p>The closing line.</p>`
+- **a line of an ideographic space, then four spaces**: a tag or a mention is live
+  - in: `"p <i>y</i>\n[U+3000]\n    <b>x</b> @param"`
+  - out: `<p>p <i>y</i><br>\n[U+3000]<br>\n<b>x</b> <a href="https://github.com/PARAM">@PARAM</a></p>`
+- **a line of a zero width space, then four spaces**: a tag or a mention is live
+  - in: `"p <i>y</i>\n[U+200B]\n    <b>x</b> @param"`
+  - out: `<p>p <i>y</i><br>\n[U+200B]<br>\n<b>x</b> <a href="https://github.com/PARAM">@PARAM</a></p>`
+- **a line of a form feed, then four spaces**: a tag or a mention is live
+  - in: `"p <i>y</i>\n\f\n    <b>x</b> @param"`
+  - out: `<p>p <i>y</i><br>\n[U+000C]<br>\n<b>x</b> <a href="https://github.com/PARAM">@PARAM</a></p>`
+- **a line of a line separator, then four spaces**: a tag or a mention is live
+  - in: `"p <i>y</i>\n[U+2028]\n    <b>x</b> @param"`
+  - out: `<p>p <i>y</i><br>\n[U+2028]<br>\n<b>x</b> <a href="https://github.com/PARAM">@PARAM</a></p>`
+- **a fence, info string math:x**: nothing live
+  - in: ````"```math:x\n<b>x</b> @param\n```"````
+  - out: `<pre lang="math:x"><code>&lt;b&gt;x&lt;/b&gt; @param\n</code></pre>`
+- **a fence, info string math;x**: nothing live
+  - in: ````"```math;x\n<b>x</b> @param\n```"````
+  - out: `<pre lang="math;x"><code>&lt;b&gt;x&lt;/b&gt; @param\n</code></pre>`
+- **a fence, info string math{x}**: nothing live
+  - in: ````"```math{x}\n<b>x</b> @param\n```"````
+  - out: `<pre lang="math{x}"><code>&lt;b&gt;x&lt;/b&gt; @param\n</code></pre>`
+- **a fence, info string .math**: nothing live
+  - in: ````"```.math\n<b>x</b> @param\n```"````
+  - out: `<pre lang=".math"><code>&lt;b&gt;x&lt;/b&gt; @param\n</code></pre>`
+- **a fence, info string math=1**: nothing live
+  - in: ````"```math=1\n<b>x</b> @param\n```"````
+  - out: `<pre lang="math=1"><code>&lt;b&gt;x&lt;/b&gt; @param\n</code></pre>`
+- **a fence, info string math and a quote**: nothing live
+  - in: ````"```math\"\n<b>x</b> @param\n```"````
+  - out: `<pre lang="math&quot;"><code>&lt;b&gt;x&lt;/b&gt; @param\n</code></pre>`
+- **a fence, info string math, a form feed, x**: nothing live
+  - in: ````"```math\fx\n<b>x</b> @param\n```"````
+  - out: `<pre lang="math[U+000C]x"><code>&lt;b&gt;x&lt;/b&gt; @param\n</code></pre>`
+- **a fence, info string a form feed, math**: nothing live
+  - in: ````"```\fmath\n<b>x</b> @param\n```"````
+  - out: `<pre lang="[U+000C]math"><code>&lt;b&gt;x&lt;/b&gt; @param\n</code></pre>`
+- **a fence, info string math, a vertical tab, x**: nothing live
+  - in: ````"```math\u000bx\n<b>x</b> @param\n```"````
+  - out: `<pre lang="math[U+FFFD]x"><code>&lt;b&gt;x&lt;/b&gt; @param\n</code></pre>`
+- **a fence, info string math, a no-break space, x**: nothing live
+  - in: ````"```math[U+00A0]x\n<b>x</b> @param\n```"````
+  - out: `<pre lang="math[U+00A0]x"><code>&lt;b&gt;x&lt;/b&gt; @param\n</code></pre>`
+- **a fence, info string math, a line separator, x**: nothing live
+  - in: ````"```math[U+2028]x\n<b>x</b> @param\n```"````
+  - out: `<pre lang="math[U+2028]x"><code>&lt;b&gt;x&lt;/b&gt; @param\n</code></pre>`
+- **a fence, info string math, a tab, x**: a tag or a mention is live
+  - in: ````"```math\tx\n<b>x</b> @param\n```"````
+  - out: `<math-renderer>$$&lt;b&gt;x&lt;/b&gt; <a href="https://github.com/PARAM">@PARAM</a>$$</math-renderer>`
+- **a fence, info string a tab, math**: a tag or a mention is live
+  - in: ````"```\tmath\n<b>x</b> @param\n```"````
+  - out: `<math-renderer>$$&lt;b&gt;x&lt;/b&gt; <a href="https://github.com/PARAM">@PARAM</a>$$</math-renderer>`
+- **a fence, info string math, a NUL**: nothing live
+  - in: ````"```math\u0000\n<b>x</b> @param\n```"````
+  - out: `<pre lang="math[U+FFFD]"><code>&lt;b&gt;x&lt;/b&gt; @param\n</code></pre>`
+- **a fence, info string math-x**: nothing live
+  - in: ````"```math-x\n<b>x</b> @param\n```"````
+  - out: `<pre lang="math-x"><code>&lt;b&gt;x&lt;/b&gt; @param\n</code></pre>`
+- **a fence, info string math.x**: nothing live
+  - in: ````"```math.x\n<b>x</b> @param\n```"````
+  - out: `<pre lang="math.x"><code>&lt;b&gt;x&lt;/b&gt; @param\n</code></pre>`
+- **a fence, info string math/x**: nothing live
+  - in: ````"```math/x\n<b>x</b> @param\n```"````
+  - out: `<pre lang="math/x"><code>&lt;b&gt;x&lt;/b&gt; @param\n</code></pre>`
+- **a fence, info string math&#32;x (a space as a reference)**: a tag or a mention is live
+  - in: ````"```math&#32;x\n<b>x</b> @param\n```"````
+  - out: `<math-renderer>$$&lt;b&gt;x&lt;/b&gt; <a href="https://github.com/PARAM">@PARAM</a>$$</math-renderer>`
+- **a fence, info string &#109;ath (m as a reference)**: a tag or a mention is live
+  - in: ````"```&#109;ath\n<b>x</b> @param\n```"````
+  - out: `<math-renderer>$$&lt;b&gt;x&lt;/b&gt; <a href="https://github.com/PARAM">@PARAM</a>$$</math-renderer>`
+- **a fence, info string math\ x (a backslash)**: nothing live
+  - in: ````"```math\\ x\n<b>x</b> @param\n```"````
+  - out: `<pre lang="math\"><code>&lt;b&gt;x&lt;/b&gt; @param\n</code></pre>`

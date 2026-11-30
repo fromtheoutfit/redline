@@ -1492,7 +1492,9 @@ function reviewBody(round, reviewed, range, review, active, known, source) {
   if (coverage) {
     lines.push('', coverageSentence(coverage))
   }
-  lines.push('', postedText(review.summary.trim()))
+  // The summary is the one one-line field that begins a line of the body, so a fence run that
+  // begins it is written as references (unfenced): it would open a code block there.
+  lines.push('', unfenced(postedText(review.summary.trim())))
   if (active.length === 0 && scoped.length === 0) {
     lines.push('', 'No findings.')
   }
@@ -1599,13 +1601,34 @@ function setAsideBlock(entries, round) {
 // finding line's own (decision 14): there a middle dot is written `&#183;`, which GitHub shows as
 // the dot, so the title's words cannot be read as one of the suffixes the line ends with.
 function postedText(text, tail) {
-  return textParts(text).map((p) => (p.span ? p.text : (tail ? inert(p.text).replace(/·/g, '&#183;') : inert(p.text)).replace(/\r/g, '&#13;').replace(/\n/g, '&#10;'))).join('')
+  return textParts(text).map((p, i, parts) => {
+    if (p.span) {
+      return p.text
+    }
+    const made = inert(p.text, i + 1 < parts.length)
+    return (tail ? made.replace(/·/g, '&#183;') : made).replace(/\r/g, '&#13;').replace(/\n/g, '&#10;')
+  }).join('')
 }
 
-// The three replacements that make prose inert (#87): `&` first, so an entity the writer typed is
-// shown as typed and every reference after it is the workflow's own.
-function inert(text) {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/@(?=[A-Za-z0-9])/g, '@&#8288;')
+// The replacements that make prose inert (#87): `&` first, so an entity the writer typed is shown
+// as typed and every reference after it is the workflow's own; then `<`; then the joiner's
+// reference after an `@` before a letter or a digit. The last is #88's (decision 20): GitHub
+// renders a code span that has a `$` directly before it and a `$` directly after it, or after a
+// later span on the same line, as a formula, and links a mention inside it, across everything
+// between the two, another field's spans included. So the joiner's reference follows a `$` that
+// stands directly before a backtick, the form is broken wherever it could open, and GitHub shows
+// the span as code (the spec's Table D). `beforeSpan` says a code span follows the text, so a `$`
+// that ends it stands before that span's backtick.
+function inert(text, beforeSpan) {
+  const made = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/@(?=[A-Za-z0-9])/g, '@&#8288;').replace(/\$(?=`)/g, () => '$&#8288;')
+  return beforeSpan && made.endsWith('$') ? `${made}&#8288;` : made
+}
+
+// A fence run that begins a line, written as character references, so the line opens no code
+// block: GitHub shows the same characters (the spec's Evidence). Only a line that would open a
+// fence is rewritten; a run that opens a code span is left, since the span keeps its text as written.
+function unfenced(line) {
+  return fenceOpening(line) ? line.replace(/^( {0,3})(`{3,}|~{3,})/, (all, indent, run) => indent + run.replace(/`/g, '&#96;').replace(/~/g, '&#126;')) : line
 }
 
 // A title read back from GitHub (redline-gh.sh prior-findings) as the finder or the verifier
@@ -1618,9 +1641,17 @@ function inert(text) {
 // then reads `<`, which GitHub already showed. The references #88 writes go the same way, before
 // `&amp;` is decoded: `&#13;` and `&#10;` back to the line break and `&#183;` back to the dot, so
 // one the finder typed (posted `&amp;#10;`) reads back as typed. A posted text that holds a line
-// break's reference is split whole, as the text it was written from was (textParts).
+// break's reference is split whole, as the text it was written from was (textParts). The reference
+// after a `$` goes the same way: where the `$` ends the text before a span, and where it stands
+// before a backtick; one the finder typed there (posted `$&amp;#8288;`) reads back as typed.
 function readBack(text) {
-  return textParts(text).map((p) => (p.span ? p.text : p.text.replace(/&#13;/g, '\r').replace(/&#10;/g, '\n').replace(/&#183;/g, '·').replace(/@&#8288;/g, '@').replace(/&lt;/g, '<').replace(/&amp;/g, '&'))).join('')
+  return textParts(text).map((p) => {
+    if (p.span) {
+      return p.text
+    }
+    const own = p.text.endsWith('$&#8288;') ? p.text.slice(0, -'&#8288;'.length) : p.text
+    return own.replace(/&#13;/g, '\r').replace(/&#10;/g, '\n').replace(/&#183;/g, '·').replace(/@&#8288;/g, '@').replace(/\$&#8288;(?=`)/g, () => '$').replace(/&lt;/g, '<').replace(/&amp;/g, '&')
+  }).join('')
 }
 
 // A text cut into its code spans, left as written since GitHub shows a span literally, and the
@@ -1643,23 +1674,160 @@ function readBack(text) {
 // (`&amp;#10;`) holds the trigger too. Escaping adds one `amp;` and reading back takes one away, so
 // the form matches on both sides and the two always agree on how the text is split.
 function textParts(text) {
-  if (/\]\(|\]\[|:\/\/|www\.|[\r\n]|\\`|&(?:amp;)*#1[03];/i.test(text)) {
+  if (triggered(text)) {
     return [{ span: false, text }]
   }
-  const runs = [...text.matchAll(/`+/g)].map((m) => ({ at: m.index, end: m.index + m[0].length, n: m[0].length }))
   const parts = []
   let from = 0
-  for (let i = 0; i < runs.length; i++) {
-    const close = runs.findIndex((r, j) => j > i && r.n === runs[i].n)
-    if (close === -1) {
-      continue
-    }
-    parts.push({ span: false, text: text.slice(from, runs[i].at) }, { span: true, text: text.slice(runs[i].at, runs[close].end) })
-    from = runs[close].end
-    i = close
+  for (const span of spansOf(text).spans) {
+    parts.push({ span: false, text: text.slice(from, span.at) }, { span: true, text: text.slice(span.at, span.end) })
+    from = span.end
   }
   parts.push({ span: false, text: text.slice(from) })
   return parts
+}
+
+// Whether a text holds one of textParts' triggers.
+function triggered(text) {
+  return /\]\(|\]\[|:\/\/|www\.|[\r\n]|\\`|&(?:amp;)*#1[03];/i.test(text)
+}
+
+// Where a line's code spans are, as GitHub pairs them, and whether a run of backticks is left
+// with no closer (`open`).
+function spansOf(text) {
+  const runs = [...text.matchAll(/`+/g)].map((m) => ({ at: m.index, end: m.index + m[0].length, n: m[0].length }))
+  const spans = []
+  let open = false
+  for (let i = 0; i < runs.length; i++) {
+    const close = runs.findIndex((r, j) => j > i && r.n === runs[i].n)
+    if (close === -1) {
+      open = true
+      continue
+    }
+    spans.push({ at: runs[i].at, end: runs[close].end })
+    i = close
+  }
+  return { spans, open }
+}
+
+// A multi-line free text an agent or the person wrote, as GitHub should show it (#88 and #101;
+// decisions 1, 2, 11 and 19 to 21 of the spec): an inline comment's description and proposed fix,
+// and a drafted issue's found, why and fullFix. One rule for all of them. Code stays as written (a
+// fenced block, an indented block, a code span) and the prose around it is made inert as on #87's
+// lines. The text is read line by line, a carriage return alone or before a newline being a line
+// break, as GitHub reads one:
+// - A fenced block: a line of up to three spaces and three or more backticks or tildes (a
+//   backtick fence's info string holding no backtick), through the first line of the same
+//   character, at that length or longer, indented up to three, with only spaces or tabs after.
+//   With no such line one is added, so the block cannot take what follows the text. A fence whose
+//   info string's first word is `math` is a formula to GitHub, which links a mention inside it;
+//   the joiner's reference before the word makes it a code block (decision 20). A first word that
+//   holds an `&` gets it too, since GitHub decodes a character reference there (`&#109;ath`).
+// - An indented block: the lines of four spaces or a tab that follow an empty line, when no list
+//   marker and no footnote label came before them. After one of those GitHub reads such a line as
+//   the item's text, and right after a line of prose as more of that prose.
+// - Prose: every other run of lines up to an empty line or a fence. One line goes through the
+//   one-line rule. Several keep each line's code spans only when every line pairs all its own
+//   backticks and none holds a trigger or is a table's delimiter row: a backtick left open on one
+//   line pairs with one on the next, and a table row is cut into cells before its spans are read.
+//   Otherwise each line is escaped whole.
+// The scan errs only toward escaping (decision 19). An empty line is one of spaces and tabs alone,
+// as GitHub has it. And where it cannot place a fence, it does not guess: a fence run indented
+// four or more or by a tab outside an indented block, or any indented fence once a list marker or
+// a footnote label has appeared, since GitHub reads those against the item's own column and ends
+// the block where the item ends. Then the whole text is escaped, code included, and posted inside
+// a blockquote (decision 21): GitHub ends every block inside a quote where the quote ends, so no
+// fence it pairs its own way can take the workflow's lines after the text. A text of one line is
+// never quoted: every caller trims, so its one line opens a fence or is prose.
+// `inline` says the text follows the workflow's words on their line (`Proposed fix: `), so its
+// first line is prose; a first line that opens a fence, and a quote, start a paragraph of their
+// own. `item` says that line is a list item's: the later lines are indented two spaces to stay
+// inside the item, their leading tabs written as spaces first, since two spaces before a tab
+// would take two of its four columns. The first line of a text is never indented, since every
+// caller trims, so it is never an indented block. Every construct was checked against GitHub's
+// renderer (the spec's Evidence and the plan's As built).
+function postedBlock(text, { inline = false, item = false } = {}) {
+  const DEEP_FENCE = /^(?= {4}|[ \t]*\t)[ \t]*(?:`{3,}|~{3,})/
+  const LIST_OR_NOTE = /^ {0,3}(?:(?:[-+*]|\d{1,9}[.)])(?:[ \t]|$)|\[\^[^\]]+\]:)/
+  const INDENTED = /^(?: {4}|\t)/
+  const lines = text.replace(/\r\n?/g, '\n').split('\n')
+  const after = inline || item
+  const own = after && Boolean(fenceOpening(lines[0]))
+  const laid = (rows, apart) => (apart ? '\n\n' : '') + (item ? rows.map((row, i) => (emptyLine(row) ? '' : i === 0 && !apart ? row : `  ${untabbed(row)}`)).join('\n') : rows.join('\n'))
+  const quoted = () => laid(lines.map((line) => (emptyLine(line) ? '>' : `> ${inert(untabbed(line))}`)), after)
+  const out = []
+  let container = false
+  let i = 0
+  while (i < lines.length) {
+    const line = lines[i]
+    if (emptyLine(line)) {
+      out.push('')
+      i++
+      continue
+    }
+    const fence = fenceOpening(line)
+    if (fence) {
+      if (container && fence[1] !== '') {
+        return quoted()
+      }
+      const closing = new RegExp(`^ {0,3}${fence[2][0]}{${fence[2].length},}[ \\t]*$`)
+      let end = i + 1
+      while (end < lines.length && !closing.test(lines[end])) {
+        end++
+      }
+      const info = /^( {0,3}(?:`{3,}|~{3,})[ \t]*)([^ \t]*)/.exec(line)
+      const formula = info[2].toLowerCase() === 'math' || info[2].includes('&')
+      out.push(formula ? `${info[1]}&#8288;${line.slice(info[1].length)}` : line, ...lines.slice(i + 1, end), end < lines.length ? lines[end] : fence[1] + fence[2])
+      i = end + 1
+      continue
+    }
+    if (INDENTED.test(line) && !container && emptyLine(lines[i - 1])) {
+      while (i < lines.length && INDENTED.test(lines[i])) {
+        out.push(lines[i++])
+      }
+      continue
+    }
+    const prose = []
+    while (i < lines.length && !emptyLine(lines[i]) && !(prose.length && fenceOpening(lines[i]))) {
+      prose.push(lines[i++])
+    }
+    if (prose.some((row) => DEEP_FENCE.test(row))) {
+      return quoted()
+    }
+    container = container || prose.some((row) => LIST_OR_NOTE.test(row))
+    const whole = prose.length > 1 && prose.some((row) => triggered(row) || delimiterRow(row) || spansOf(row).open)
+    out.push(...prose.map((row) => (whole ? inert(row) : postedText(row))))
+  }
+  return laid(out, own)
+}
+
+// A line that opens a fenced block, as its indent, its run and its info string. A backtick fence
+// whose info string holds a backtick opens none.
+function fenceOpening(line) {
+  const m = /^( {0,3})(`{3,}|~{3,})([\s\S]*)$/.exec(line)
+  return m && !(m[2][0] === '`' && m[3].includes('`')) ? m : null
+}
+
+// A line of spaces and tabs alone: a line of any other white space is text to GitHub.
+function emptyLine(line) {
+  return /^[ \t]*$/.test(line)
+}
+
+// A table's delimiter row, read wide: a pipe, and nothing but pipes, hyphens, colons, white space
+// and a blockquote's marks. GitHub takes one inside a quote and with a form feed in it.
+function delimiterRow(line) {
+  return line.includes('|') && /^[\s>|:-]+$/.test(line)
+}
+
+// A line with the tabs of its indent written as spaces, to the next multiple of four as GitHub
+// counts them.
+function untabbed(line) {
+  const lead = /^[ \t]*/.exec(line)[0]
+  let column = 0
+  for (const ch of lead) {
+    column = ch === '\t' ? column + 4 - (column % 4) : column + 1
+  }
+  return ' '.repeat(column) + line.slice(lead.length)
 }
 
 // Why nineteen candidates became four findings: the coverage record's counts, by outcome.
@@ -1677,9 +1845,12 @@ function commentBody(f) {
   if (f.carriedFrom) {
     lines.push('', `First reported as ${f.carriedFrom} in Redline round ${priorById[f.carriedFrom] ? priorById[f.carriedFrom].round : f.carriedFrom.slice(1).split('-')[0]}.`)
   }
-  lines.push('', f.description.trim())
+  // The description and the proposed fix are multi-line free text, so each goes through the block
+  // rule (#88). A fallback carry's description is the earlier comment's body as GitHub returned it,
+  // escaped when it was posted or posted before the rule, so it is reposted as read (decision 18).
+  lines.push('', reposted.has(f.id) ? f.description.trim() : postedBlock(f.description.trim()))
   if (f.proposedFix && f.proposedFix.trim() !== '') {
-    lines.push('', `Proposed fix: ${f.proposedFix.trim()}`)
+    lines.push('', `Proposed fix: ${postedBlock(f.proposedFix.trim(), { inline: true })}`)
   }
   // The facts the verifier states beside its description (#93): what would confirm a claim it
   // could not confirm, and a cause in code the pull request did not change. The Would confirm text
@@ -1693,7 +1864,7 @@ function commentBody(f) {
   }
   const rule = ruleOf(f)
   if (rule) {
-    lines.push('', `This one is left to ${personLabel}: repository rule ${rule.id} (${rule.reason}).`)
+    lines.push('', `This one is left to ${personLabel}: repository rule ${rule.id} (${postedText(rule.reason)}).`)
   }
   return lines.join('\n')
 }
@@ -1711,11 +1882,11 @@ function draftTitle(text) {
 
 // A deferred finding's drafted issue as the GitHub agent writes it and redline-gh.sh defer files
 // it (#95): the first line is the title, the second is empty, the rest is the body. The shaper's
-// (or the resolve agent's) fields each go through postedText as one text, since the body is
-// posted text GitHub renders: no tag in it can break the body and no @word notifies, while a
-// code span stays as written in a field with no line break; a field with one is escaped whole,
-// its spans included (#87), so the prompts ask for each field as one paragraph (DRAFT_FORM; #97,
-// R3-3). The place and the last line are the workflow's own. The last line
+// (or the resolve agent's) fields each go through postedBlock, since the body is posted text
+// GitHub renders: no tag in it can break the body and no @word notifies, while a code span, a
+// fenced block and an indented block stay as written, in a field with a line break too (#101;
+// #88, decision 1). Why and Proposed fix sit inside their list items, so their later lines are
+// indented two spaces. The place and the last line are the workflow's own. The last line
 // names the pull request, the pass and the finding, text only this issue carries: the script
 // looks an issue up by it before it opens one. Each title is cleaned before one is chosen, so a
 // title of the person's that cleans to nothing gives way to the shaper's (#97, R1-8). The Where
@@ -1725,11 +1896,11 @@ function issueDraft(pass, f, item, title) {
   return [
     `# ${draftTitle(title) || draftTitle(item.title)}`,
     '',
-    postedText(item.found.trim()),
+    postedBlock(item.found.trim()),
     '',
     ...(f && f.file && f.file !== NO_FILE ? [`- **Where:** \`${f.file}${Number.isInteger(f.line) && f.line > 0 ? `:${f.line}` : ''}\``] : []),
-    `- **Why it is not fixed in #${pr}:** ${postedText(item.why.trim())}`,
-    `- **Proposed fix:** ${postedText(item.fullFix.trim())}`,
+    `- **Why it is not fixed in #${pr}:** ${postedBlock(item.why.trim(), { item: true })}`,
+    `- **Proposed fix:** ${postedBlock(item.fullFix.trim(), { item: true })}`,
     '',
     `Deferred from pull request #${pr} by Redline (${pass.name}, finding ${item.id}).`,
     '',
@@ -3440,7 +3611,12 @@ async function review(round, reviewed, range, facts, source) {
 // A fallback id is numbered after the highest id in use, since the reviewer's ids may skip a
 // number (#46, R1-3). A carried finding is never known by a Redline id, so a knownAs naming one is
 // cleared; one naming an issue or a teammate's comment stays, and the finding's earlier thread is
-// answered as already tracked (#46, R1-2).
+// answered as already tracked (#46, R1-2). `reposted` holds the ids of the findings carried as
+// reported: the description of one is an earlier comment's body, or the workflow's own sentence
+// where GitHub returned none, and commentBody posts it as read (#88, decision 18). It is kept
+// beside the findings, never on one, so the round's findings file and every prompt that lists a
+// finding are as they were.
+const reposted = new Set()
 function reconcilePrior(round, out) {
   const carryIds = new Set(carryList.map((p) => p.id))
   const carried = {}
@@ -3478,6 +3654,7 @@ function reconcilePrior(round, out) {
     const id = `R${round}-${++next}`
     warnings.push(`round ${round}: the reviewer did not account for ${p.id} (carried forward from round ${p.round}); carried as reported`)
     const body = (p.body || '').split('\n').slice(1).join('\n').trim()
+    reposted.add(id)
     out.findings.push({
       id, file: p.file, line: p.line, side: 'RIGHT', category: p.category, severity: p.severity, confidence: 'unconfirmed', title: p.title,
       // Carried as reported, so nobody verified it at this head: the shaper's second look does.
