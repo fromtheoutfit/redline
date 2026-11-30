@@ -1440,12 +1440,14 @@ function findingLine(f) {
   // The suffixes redline-gh.sh prior-findings reads back, in this order: carried_from (#35), then
   // the repository ask rule the finding is the person's under (#49), which stays last. An
   // unconfirmed finding carries what would confirm it on a second, indented line, which is no
-  // finding line to that reader.
+  // finding line to that reader. The title is posted with its middle dots as references (#88,
+  // decision 14), so the line can end only with the suffixes written here: a title whose own words
+  // ended " · first reported as R1-1" was read back as that suffix.
   const carried = f.carriedFrom ? ` · first reported as ${f.carriedFrom}` : ''
   const rule = ruleOf(f)
   const yours = rule ? ` · left to ${personLabel} under rule ${rule.id}` : ''
   const would = f.confidence === 'unconfirmed' ? `\n  Would confirm it: ${postedText(f.wouldConfirm || 'not stated')}` : ''
-  return `- **${f.id}** · ${f.category} · ${f.severity} · ${f.confidence} · \`${f.file}:${f.line}\` · ${postedText(f.title)}${carried}${yours}${would}`
+  return `- **${f.id}** · ${f.category} · ${f.severity} · ${f.confidence} · \`${f.file}:${f.line}\` · ${postedText(f.title, true)}${carried}${yours}${would}`
 }
 
 // A line the correctness-only scope declined (#93): its id is not bold, so redline-gh.sh
@@ -1588,8 +1590,22 @@ function setAsideBlock(entries, round) {
 // URL, whose link it breaks. The mentions the workflow writes itself (`@<reviewer>, over to you`, `decided by: @<login>`)
 // never pass through here, so they stay live. Fields that share a line are passed as one text,
 // since a backtick left open in one pairs with one in the next.
-function postedText(text) {
-  return textParts(text).map((p) => (p.span ? p.text : p.text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/@(?=[A-Za-z0-9])/g, '@&#8288;'))).join('')
+// The newline rule (#88, decision 12): every field that goes through here is a one-line field, and
+// a line break in one is written as a character reference, `&#13;` for a carriage return and
+// `&#10;` for a newline, so the posted text is one line. No free text can then start a line the
+// readers in redline-gh.sh take, and a fence after the break opens no code block: GitHub decodes
+// the reference after it has read the blocks, and shows a space (the #88 spec's Evidence). A line
+// break is a trigger, so it sits only in a text escaped whole, outside every span. `tail` is the
+// finding line's own (decision 14): there a middle dot is written `&#183;`, which GitHub shows as
+// the dot, so the title's words cannot be read as one of the suffixes the line ends with.
+function postedText(text, tail) {
+  return textParts(text).map((p) => (p.span ? p.text : (tail ? inert(p.text).replace(/·/g, '&#183;') : inert(p.text)).replace(/\r/g, '&#13;').replace(/\n/g, '&#10;'))).join('')
+}
+
+// The three replacements that make prose inert (#87): `&` first, so an entity the writer typed is
+// shown as typed and every reference after it is the workflow's own.
+function inert(text) {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/@(?=[A-Za-z0-9])/g, '@&#8288;')
 }
 
 // A title read back from GitHub (redline-gh.sh prior-findings) as the finder or the verifier
@@ -1599,9 +1615,12 @@ function postedText(text) {
 // adds the reference, so every `@&#8288;` in a posted text is the workflow's, and a `@&#8288;` the
 // finder typed (posted `@&amp;#8288;`) reads back as typed: the inverse is exact for every text. A
 // title posted before #87 comes back raw and is decoded all the same; one holding a literal `&lt;`
-// then reads `<`, which GitHub already showed.
+// then reads `<`, which GitHub already showed. The references #88 writes go the same way, before
+// `&amp;` is decoded: `&#13;` and `&#10;` back to the line break and `&#183;` back to the dot, so
+// one the finder typed (posted `&amp;#10;`) reads back as typed. A posted text that holds a line
+// break's reference is split whole, as the text it was written from was (textParts).
 function readBack(text) {
-  return textParts(text).map((p) => (p.span ? p.text : p.text.replace(/@&#8288;/g, '@').replace(/&lt;/g, '<').replace(/&amp;/g, '&'))).join('')
+  return textParts(text).map((p) => (p.span ? p.text : p.text.replace(/&#13;/g, '\r').replace(/&#10;/g, '\n').replace(/&#183;/g, '·').replace(/@&#8288;/g, '@').replace(/&lt;/g, '<').replace(/&amp;/g, '&'))).join('')
 }
 
 // A text cut into its code spans, left as written since GitHub shows a span literally, and the
@@ -1617,8 +1636,14 @@ function readBack(text) {
 // else changes no pairing, so a namespaced text (`App\Models\User`) keeps its spans (#89, R3-3).
 // Each trigger, and each construct that needs none, was checked against GitHub's renderer (the
 // spec's Evidence; for the narrowed backslash, the #89 round 3 spec's Decision 3).
+// The last trigger is the line break as postedText writes it (#88): `&#10;` or `&#13;`, with any
+// number of `amp;` before the `#`. A text with a line break is posted with the reference in the
+// break's place, and readBack has to split that posted text whole, as the raw one was; and a raw
+// text that already holds the reference's characters is escaped whole, so that its posted form
+// (`&amp;#10;`) holds the trigger too. Escaping adds one `amp;` and reading back takes one away, so
+// the form matches on both sides and the two always agree on how the text is split.
 function textParts(text) {
-  if (/\]\(|\]\[|:\/\/|www\.|[\r\n]|\\`/i.test(text)) {
+  if (/\]\(|\]\[|:\/\/|www\.|[\r\n]|\\`|&(?:amp;)*#1[03];/i.test(text)) {
     return [{ span: false, text }]
   }
   const runs = [...text.matchAll(/`+/g)].map((m) => ({ at: m.index, end: m.index + m[0].length, n: m[0].length }))
