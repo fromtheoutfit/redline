@@ -93,6 +93,55 @@ Build defaults of Task 3 (not asked: each is a measured correction with one outc
 - **The first line of a text is never an indented block:** every caller trims. The plan's "or at the start" is dropped, with the clause that could not be reached.
 - **A fallback carry is recorded beside the findings** (`reposted`), never on one, so no findings file and no prompt changes.
 
+Answered while building Task 4 (2026-11-30, one at a time, @michaelfromtheoutfit). Before the task was built, GitHub's renderer showed a live tag and a live mention where two free texts share a paragraph, one of the cases on #87's lines at 0.5.1, so the task stopped and the choice was put to the user. The measurements are in `plan.md` under As built, Task 4.
+
+22. **Shared line: the guarantee is the function's own.** "No text it returns leaves a backtick that can pair with anything after it, at any call site." Outside code spans every backtick is written `&#96;`: a run GitHub pairs with nothing in the text, and every backtick of a text escaped whole. `readBack` turns it back, and stays the exact inverse.
+    - Why: when two free texts sit in one paragraph and each goes through the rule alone, a backtick left open in the first pairs with the opening backtick of a code span in the second, and that span's text stops being code. Measured live in three places: at 0.5.1, a finding line whose title leaves a backtick open, with a span on its Would confirm line; and, as the plan would have posted them, a handoff line (a title, then a decline's reason) and a reply that names two commit subjects.
+    - "Apply it to the last paragraph of a multi-line text as well as a one-line text." A run of prose lines the block rule escapes whole has its backticks written as references, wherever it sits in the text.
+    - A text escaped whole and quoted keeps its backticks, since its fences are among them. It ends with a bare `>` line instead. That closes the quote's last paragraph, so nothing written after it, on its line or on the next, is drawn into the quote or pairs with a backtick in it. Measured both ways: without the mark the words on the next line join the quote and a span in them is live.
+    - The dollar rule shrinks with it. A `$` before a backtick outside a span now stands before a reference, so only a `$` that ends a text before a span gets the joiner's reference.
+    - The summary's leading run of backticks either opens a code span or is written as references already, so `unfenced` is left with a run of tildes.
+    - Costs: a text that leaves a backtick open shows that backtick as a plain character, and a text escaped whole shows every backtick so and no code span. A fence inside a blockquote, which the scan reads as prose, is shown as lines of text.
+    - Earlier pins change for it, "an exception to keeping earlier cases unedited"; each is named under "Earlier pins this spec edits" below.
+23. **A value posted in backticks goes through one helper,** `inCode`: a run of backticks one longer than the longest run in the value, with a space each side when the value begins or ends with a backtick. A value with no backtick is posted as before, byte for byte.
+    - Why: measured live. A path holding one backtick ends its code span at that backtick, and the one left over pairs with the opening backtick of a span in the title after it. With two backticks in the path, the text between them is prose, and an at-word in a file name notifies.
+    - Twelve sites in `workflows/redline-loop.js` go through it, each run with a value holding one backtick and two (Table E).
+    - The thirteenth site is `place` in `scripts/redline-gh.sh`, which writes a moved comment's path line in jq and cannot call the workflow's function. It is not live there, since the line is a paragraph of its own. Task 5 gives it the same rule as a jq function, beside the reader that learns the longer run on a finding line.
+    - "Pin the two against each other: the same paths, with no backtick, one, two, and one at each end, give the same span from the workflow's helper and from place's jq function." Task 5 builds that pin.
+
+Build defaults of Task 4 (not asked: each follows from a decision above or from decision 1):
+
+- **A decision's restatement and a drop's reason are free text** (decision 1). The session writes them, so a login it wrote in one is no longer a mention; the owner after it, `decided by: @login`, is the workflow's and still is.
+- **A sentence the workflow composes and then carries as a decision's notes** is posted from the parts it was composed of, kept beside the decision and never on it: the autopilot's sentence about a repository rule, and the sentence for a draft dropped with no reason. Its own mention stays live, and a rule's reason inside it is escaped.
+- **A free text that begins a paragraph is read as a block from its first line.** This happens to a drop's reason after a restatement of several lines.
+- **An earlier reply reposted in a handoff item** has the tabs of its indent written as spaces, as every line laid in an item has. Nothing else of it changes.
+- **The outcome of a finding declined under the scope** is the workflow's own words, and is posted as written.
+- **The harness's mock gains two knobs,** `scenario.recommendation` and `scenario.prBody`, used by this task's cases alone.
+
+Earlier pins this spec edits (cases from before this spec, in `tests/loop-test.mjs`, whose expected text changes; each by its check's name):
+
+- By decision 22, a backtick outside a code span written `&#96;`:
+  - `coverage: the set-aside block escapes & and < and neutralises @ outside code spans, leaves a span as written, and stays one collapsed block, in the review body and the handoff` (lines 3, 4, 5, 6, 9, 10, 11, 12 and 15 of its `escapedLines`; lines 5 and 13 had changed in Task 2 for the line break).
+  - ``posted text: `](` escapes the whole text, so a backtick in a link title cannot leave a tag raw``
+  - ``posted text: `][` escapes the whole text, so a full reference link cannot take a label's backtick``
+  - ``posted text: `://` escapes the whole text, so a bare autolink cannot take a backtick``
+  - ``posted text: `www.` escapes the whole text in any case``
+  - `posted text: a backslash before a backtick escapes the whole text`
+  - `posted text: in a text escaped whole, an @ inside a span gets the joiner's reference too`
+  - `posted text: an Already tracked line reads its title and knownAs as one text`
+  - `posted text: the closing sentence follows the last finding list, Already tracked, and ends the body`
+  - `posted text: round trip 2`, `6`, `7`, `8` and `9` (the posted titles they read back).
+  - Two more that Task 2 had already rewritten for the line break: `posted text: a newline escapes the whole text, its span included, and is written as its reference`, and `posted text: a summary with a newline is escaped whole, its span included, and its line break is written as a reference`; and `posted text: round trip 5`.
+- By decision 1, a restatement and a drop's reason escaped:
+  - `posted text: a decision's line escapes the title and keeps the restatement and the owner as written`, renamed `posted text: a decision's line escapes the title and the restatement and keeps the owner as written`.
+  - `stop: a dropped draft is not filed, its mitigation still ships and buys the round, and the reply gives the person's reason`
+  - `stop: a dropped draft is listed as overruled by the person, never under Deferred, and the result holds no deferred item`
+  - `stop: a dropped draft of a deferral the person chose is not filed, and its reply gives the decision, its commit, then the drop's reason`
+  - `stop: a dropped draft of a deferral the person chose is listed and counted as overruled, not as put to them`
+  - `end: a dropped draft of a deferral the person chose gives the drop's reason in its late reply and is listed as overruled`
+  - `end: a draft dropped at the end is not filed, and its late reply gives the person's reason`
+  - `end: a draft dropped at the end is counted and listed as overruled by the person, never as deferred`
+
 Shaping defaults (recorded, not asked; shown in the plan and approved with it):
 
 - **Layout of a multi-line text.**
@@ -203,7 +252,7 @@ Measured while building Task 3 (2026-11-30), for decision 20. Each construct hol
 | D2 | a tilde fence, info string math | a formula | mention | code | nothing | changed |
 | D3 | a fence, info string " math extra" (math is the first word) | a formula | mention | code | nothing | changed |
 | D4 | a math fence under a list item | a formula | mention | a formula | nothing | changed |
-| D5 | a math fence in a blockquote | a formula | mention | a formula | nothing | changed |
+| D5 | a math fence in a blockquote | a formula | mention | text | nothing | changed |
 | D6 | a fence, info string MATH | code | nothing | code | nothing | changed |
 | D7 | a fence, info string Math | code | nothing | code | nothing | changed |
 | D8 | a fence, info string math,x | code | nothing | code | nothing | as written |
@@ -256,10 +305,10 @@ The rows the rule changes, as written and as posted:
   - posted: ````"``` &#8288;math extra\n<b>x</b> @param\n```"````
 - **D4**
   - in: ````"- item\n  ```math\n  <b>x</b> @param\n  ```"````
-  - posted: ````"> - item\n>   ```math\n>   &lt;b>x&lt;/b> @&#8288;param\n>   ```"````
+  - posted: ````"> - item\n>   ```math\n>   &lt;b>x&lt;/b> @&#8288;param\n>   ```\n>"````
 - **D5**
   - in: ````"> ```math\n> <b>x</b> @param\n> ```"````
-  - posted: ````"> ```math\n> &lt;b>x&lt;/b> @&#8288;param\n> ```"````
+  - posted: `"> &#96;&#96;&#96;math\n> &lt;b>x&lt;/b> @&#8288;param\n> &#96;&#96;&#96;"`
 - **D6**
   - in: ````"```MATH\n<b>x</b> @param\n```"````
   - posted: ````"```&#8288;MATH\n<b>x</b> @param\n```"````
@@ -298,6 +347,28 @@ The rows the rule changes, as written and as posted:
   - posted: `"see \\(&lt;b>x&lt;/b> @&#8288;param\\) and \\[&lt;b>x&lt;/b> @&#8288;param\\]"`
 
 How GitHub pairs the dollar form was measured apart (the plan's As built, Task 3, "The dollar form"). It needs a `$` directly before a code span's opening and a `$` directly after the closing of that span or of a later one on the same rendered line. It reaches across bold, and never across a line break, a list item or a paragraph. The joiner's reference between the `$` and the backtick ends it; a `$` written as `&#36;` does not.
+
+## Table E: every site where the workflow posts a value in backticks
+
+Measured while building Task 4 (2026-11-30), for decision 23. Each site was run through the workflow under the loop harness's mock, with a value holding one backtick (`app/a` then a backtick then `b.php`) and one holding two backticks around an at-word and a tag, and the posted text was rendered. "One code span" says GitHub shows the whole value as code, as written, and that a code span after it on the line is still code.
+
+| # | Site | The value | With one backtick | With two |
+|---|---|---|---|---|
+| E1 | the finding line (`findingLine`) | a finding's file and line | one code span, nothing live | one code span, nothing live |
+| E2 | a line declined under the scope (`scopedLine`) | a finding's file and line | one code span, nothing live | one code span, nothing live |
+| E3 | a set-aside line (`personLine`) | a candidate's file and line | one code span, nothing live | one code span, nothing live |
+| E4 | the note of a set-aside line collapsed into another (`setAsideBlock`) | a candidate's file and line | one code span, nothing live | one code span, nothing live |
+| E5 | the header of a reply posted as an issue comment (`bodyHeader`) | a finding's file and line | one code span, nothing live | one code span, nothing live |
+| E6 | a drafted issue's Where line (`issueDraft`) | a finding's file and line | one code span, nothing live | one code span, nothing live |
+| E7 | where a deferred item went, in a reply, a handoff line and the human summary (`deferredTo`) | the draft's path | the workflow's own value, which no input reaches: posted as before, one code span | the same |
+| E8 | where a deferred item went, closing a decision (`deferredSentence`) | the draft's path | the workflow's own value, which no input reaches: posted as before, one code span | the same |
+| E9 | the handoff's changed agent files (`agentList`) | an agent file's path | one code span, nothing live | one code span, nothing live |
+| E10 | the handoff's redraft of the PR description (`handoffComment`) | the redraft's path | one code span, nothing live | one code span, nothing live |
+| E11 | the handoff's Rounds line (`handoffComment`) | a round's spec folder | the workflow's own value, which no input reaches: posted as before, one code span | the same |
+| E12 | the handoff's Declined by Redline sentence (`handoffComment`) | the command, and the login example | one code span, nothing live | a login holds no backtick on GitHub: run with one only |
+| E13 | a moved comment's path line (`place` in `scripts/redline-gh.sh`) | a comment's path and line | written in jq, outside the helper: Task 5 gives it the same rule (decision 23) | the same |
+
+At 0.5.1 the same values were live on a finding line and on a set-aside line, and not live where the value has a paragraph or a list item to itself (the plan's As built, Task 4, "A value that holds a backtick").
 
 ## Evidence
 

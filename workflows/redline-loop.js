@@ -405,7 +405,7 @@ if (A.drift !== undefined && A.drift !== null) {
 }
 // The changed agent files as both sentences below name them, built once so the two never name
 // different files (#94, R5-1).
-const agentList = drift.agents.map((p) => `\`${p}\``).join(', ')
+const agentList = drift.agents.map((p) => inCode(p)).join(', ')
 const AGENTS_CHANGED = drift.agents.length
   ? `Agent files changed since this run launched (${agentList}): this run's remaining rounds may run under them, while the workflow's own prompts are the launch's.`
   : ''
@@ -568,7 +568,7 @@ function passOf(record) {
   return {
     human: false, round: n, tag: `r${n}`, planKey: n, name: `round ${n}`, title: `Redline round ${n}`, idPrefix: `R${n}`, reviewer: '',
     replyFile: (id) => `${record.specFolder}/redline/round-${n}-reply-${id}.md`,
-    bodyHeader: (f) => `**${f.id}** · \`${f.file}:${f.line}\` · from the Redline round ${n} review body`,
+    bodyHeader: (f) => `**${f.id}** · ${inCode(`${f.file}:${f.line}`)} · from the Redline round ${n} review body`,
     bodyHeaderHint: `\`**<id>** · ... · from the Redline round ${n} review body\``,
     // A deferred finding's drafted issue as filed, and the round's record of what was filed (#95).
     issueFile: (id) => `${record.specFolder}/redline/issue-${id}.md`,
@@ -1447,14 +1447,14 @@ function findingLine(f) {
   const rule = ruleOf(f)
   const yours = rule ? ` · left to ${personLabel} under rule ${rule.id}` : ''
   const would = f.confidence === 'unconfirmed' ? `\n  Would confirm it: ${postedText(f.wouldConfirm || 'not stated')}` : ''
-  return `- **${f.id}** · ${f.category} · ${f.severity} · ${f.confidence} · \`${f.file}:${f.line}\` · ${postedText(f.title, true)}${carried}${yours}${would}`
+  return `- **${f.id}** · ${f.category} · ${f.severity} · ${f.confidence} · ${inCode(`${f.file}:${f.line}`)} · ${postedText(f.title, true)}${carried}${yours}${would}`
 }
 
 // A line the correctness-only scope declined (#93): its id is not bold, so redline-gh.sh
 // prior-findings never reads it back as a finding, and a later run without the scope sees the
 // item fresh. The title is the verifier's and goes through postedText (#87; #94, R1-16).
 function scopedLine(f) {
-  return `- ${f.id} · \`${f.file}:${f.line}\` · ${postedText(f.title)}`
+  return `- ${f.id} · ${inCode(`${f.file}:${f.line}`)} · ${postedText(f.title)}`
 }
 
 // What a final nit pass at `round` read (#95): the nit fixes, unless the round before it fixed a
@@ -1492,7 +1492,7 @@ function reviewBody(round, reviewed, range, review, active, known, source) {
   if (coverage) {
     lines.push('', coverageSentence(coverage))
   }
-  // The summary is the one one-line field that begins a line of the body, so a fence run that
+  // The summary is the one one-line field that begins a line of the body, so a run of tildes that
   // begins it is written as references (unfenced): it would open a code block there.
   lines.push('', unfenced(postedText(review.summary.trim())))
   if (active.length === 0 && scoped.length === 0) {
@@ -1544,7 +1544,7 @@ function reviewBody(round, reviewed, range, review, active, known, source) {
 // The place is the workflow's and is left as written; the text is the finder's or the verifier's
 // and goes through postedText (#87).
 function personLine(entry) {
-  return `- \`${entry.file}:${entry.line}\` · ${postedText(entry.text)}`
+  return `- ${inCode(`${entry.file}:${entry.line}`)} · ${postedText(entry.text)}`
 }
 
 // The set-aside block (#85; the #85 follow-up spec; #93): every candidate that is not a finding of
@@ -1563,7 +1563,7 @@ function personLine(entry) {
 // round's block.
 function setAsideBlock(entries, round) {
   const where = round ? ` in round ${round}` : ''
-  const into = (e) => (e.into ? ` (candidate ${e.into.index}, \`${e.into.file}:${e.into.line}\`: ${e.into.outcome}${e.into.id ? ` ${e.into.id}` : ''})` : '')
+  const into = (e) => (e.into ? ` (candidate ${e.into.index}, ${inCode(`${e.into.file}:${e.into.line}`)}: ${e.into.outcome}${e.into.id ? ` ${e.into.id}` : ''})` : '')
   return [
     `### Candidates set aside${where} (${entries.length})`,
     '',
@@ -1610,25 +1610,52 @@ function postedText(text, tail) {
   }).join('')
 }
 
-// The replacements that make prose inert (#87): `&` first, so an entity the writer typed is shown
-// as typed and every reference after it is the workflow's own; then `<`; then the joiner's
-// reference after an `@` before a letter or a digit. The last is #88's (decision 20): GitHub
-// renders a code span that has a `$` directly before it and a `$` directly after it, or after a
-// later span on the same line, as a formula, and links a mention inside it, across everything
-// between the two, another field's spans included. So the joiner's reference follows a `$` that
-// stands directly before a backtick, the form is broken wherever it could open, and GitHub shows
-// the span as code (the spec's Table D). `beforeSpan` says a code span follows the text, so a `$`
-// that ends it stands before that span's backtick.
+// The three replacements that make a text inert wherever it sits (#87): `&` first, so an entity
+// the writer typed is shown as typed and every reference after it is the workflow's own; then `<`;
+// then the joiner's reference after an `@` before a letter or a digit.
+function escaped(text) {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/@(?=[A-Za-z0-9])/g, '@&#8288;')
+}
+
+// Prose outside code spans, made inert: escaped, and then every backtick written `&#96;` (#88,
+// decision 22). A backtick there is one GitHub pairs with nothing in this text, or one in a text
+// escaped whole, where its pairing cannot be told. Left as written it pairs with the opening
+// backtick of a code span in whatever follows it in the paragraph, another field's included, and
+// that span's text stops being code (measured live; the spec's plan, As built). Written as a
+// reference it shows as the same character and pairs with nothing, so no text this rule returns
+// leaves a backtick that can pair with anything after it, at any call site.
+// `beforeSpan` says a code span follows the text. GitHub renders a code span that has a `$`
+// directly before it and a `$` directly after it, or after a later span on the same line, as a
+// formula, and links a mention inside it, across everything between the two (decision 20; the
+// spec's Table D). So the joiner's reference follows a `$` that ends the text before a span: the
+// form cannot open, and GitHub shows the span as code.
 function inert(text, beforeSpan) {
-  const made = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/@(?=[A-Za-z0-9])/g, '@&#8288;').replace(/\$(?=`)/g, () => '$&#8288;')
+  const made = escaped(text).replace(/`/g, '&#96;')
   return beforeSpan && made.endsWith('$') ? `${made}&#8288;` : made
 }
 
-// A fence run that begins a line, written as character references, so the line opens no code
-// block: GitHub shows the same characters (the spec's Evidence). Only a line that would open a
-// fence is rewritten; a run that opens a code span is left, since the span keeps its text as written.
+// A run of tildes that begins a line, written as character references, so the line opens no code
+// block: GitHub shows the same characters (the spec's Evidence). For the one one-line field that
+// begins a line, the summary. A run of backticks there needs nothing more: it either opens a code
+// span, which keeps its text as written, or is already written as references.
 function unfenced(line) {
-  return fenceOpening(line) ? line.replace(/^( {0,3})(`{3,}|~{3,})/, (all, indent, run) => indent + run.replace(/`/g, '&#96;').replace(/~/g, '&#126;')) : line
+  return line.replace(/^( {0,3})(~{3,})/, (all, indent, run) => indent + run.replace(/~/g, '&#126;'))
+}
+
+// A value the workflow posts as code (#88, decision 23): a path, a command, a folder. The one
+// helper every such value goes through. A value that holds a backtick ends a span written with one
+// backtick each side: the backtick left over pairs with the next one on the line, a code span in a
+// title say, whose text then stops being code, and with two backticks in the value the text
+// between them is prose (both measured live; the spec's Table E). So the span is written
+// Markdown's own way: a run of backticks one longer than the longest run in the value, with a
+// space each side when the value begins or ends with a backtick. A value with no backtick is
+// posted with one backtick each side, as it always was. redline-gh.sh place writes a moved
+// comment's path line by the same rule, and prior-findings reads the longer run back.
+function inCode(value) {
+  const text = String(value)
+  const run = '`'.repeat(Math.max(0, ...[...text.matchAll(/`+/g)].map((m) => m[0].length)) + 1)
+  const pad = /^`|`$/.test(text) ? ' ' : ''
+  return `${run}${pad}${text}${pad}${run}`
 }
 
 // A title read back from GitHub (redline-gh.sh prior-findings) as the finder or the verifier
@@ -1642,15 +1669,17 @@ function unfenced(line) {
 // `&amp;` is decoded: `&#13;` and `&#10;` back to the line break and `&#183;` back to the dot, so
 // one the finder typed (posted `&amp;#10;`) reads back as typed. A posted text that holds a line
 // break's reference is split whole, as the text it was written from was (textParts). The reference
-// after a `$` goes the same way: where the `$` ends the text before a span, and where it stands
-// before a backtick; one the finder typed there (posted `$&amp;#8288;`) reads back as typed.
+// after a `$` that ends a text before a span goes the same way; one the finder typed there (posted
+// `$&amp;#8288;`) reads back as typed. So does `&#96;`, back to the backtick (decision 22): the
+// posted text keeps the backticks of its code spans alone, so it splits into the spans the raw
+// text had, and a text escaped whole, which holds none, is read whole.
 function readBack(text) {
   return textParts(text).map((p) => {
     if (p.span) {
       return p.text
     }
     const own = p.text.endsWith('$&#8288;') ? p.text.slice(0, -'&#8288;'.length) : p.text
-    return own.replace(/&#13;/g, '\r').replace(/&#10;/g, '\n').replace(/&#183;/g, '·').replace(/@&#8288;/g, '@').replace(/\$&#8288;(?=`)/g, () => '$').replace(/&lt;/g, '<').replace(/&amp;/g, '&')
+    return own.replace(/&#13;/g, '\r').replace(/&#10;/g, '\n').replace(/&#183;/g, '·').replace(/@&#8288;/g, '@').replace(/&#96;/g, '`').replace(/&lt;/g, '<').replace(/&amp;/g, '&')
   }).join('')
 }
 
@@ -1730,15 +1759,19 @@ function spansOf(text) {
 //   one-line rule. Several keep each line's code spans only when every line pairs all its own
 //   backticks and none holds a trigger or is a table's delimiter row: a backtick left open on one
 //   line pairs with one on the next, and a table row is cut into cells before its spans are read.
-//   Otherwise each line is escaped whole.
+//   Otherwise each line is escaped whole, its backticks written as references (inert), so the
+//   last paragraph of a text leaves none that can pair with what follows it.
 // The scan errs only toward escaping (decision 19). An empty line is one of spaces and tabs alone,
 // as GitHub has it. And where it cannot place a fence, it does not guess: a fence run indented
 // four or more or by a tab outside an indented block, or any indented fence once a list marker or
 // a footnote label has appeared, since GitHub reads those against the item's own column and ends
 // the block where the item ends. Then the whole text is escaped, code included, and posted inside
 // a blockquote (decision 21): GitHub ends every block inside a quote where the quote ends, so no
-// fence it pairs its own way can take the workflow's lines after the text. A text of one line is
-// never quoted: every caller trims, so its one line opens a fence or is prose.
+// fence it pairs its own way can take the workflow's lines after the text. The quote keeps its
+// backticks, since its fences are among them, and ends with a bare `>` line: that closes its last
+// paragraph, so nothing written after it, on its line or the next, is drawn into the quote or
+// pairs with a backtick in it (decision 22). A text of one line is never quoted: every caller
+// trims, so its one line opens a fence or is prose.
 // `inline` says the text follows the workflow's words on their line (`Proposed fix: `), so its
 // first line is prose; a first line that opens a fence, and a quote, start a paragraph of their
 // own. `item` says that line is a list item's: the later lines are indented two spaces to stay
@@ -1754,7 +1787,7 @@ function postedBlock(text, { inline = false, item = false } = {}) {
   const after = inline || item
   const own = after && Boolean(fenceOpening(lines[0]))
   const laid = (rows, apart) => (apart ? '\n\n' : '') + (item ? rows.map((row, i) => (emptyLine(row) ? '' : i === 0 && !apart ? row : `  ${untabbed(row)}`)).join('\n') : rows.join('\n'))
-  const quoted = () => laid(lines.map((line) => (emptyLine(line) ? '>' : `> ${inert(untabbed(line))}`)), after)
+  const quoted = () => laid([...lines.map((line) => (emptyLine(line) ? '>' : `> ${escaped(untabbed(line))}`)), '>'], after)
   const out = []
   let container = false
   let i = 0
@@ -1898,7 +1931,7 @@ function issueDraft(pass, f, item, title) {
     '',
     postedBlock(item.found.trim()),
     '',
-    ...(f && f.file && f.file !== NO_FILE ? [`- **Where:** \`${f.file}${Number.isInteger(f.line) && f.line > 0 ? `:${f.line}` : ''}\``] : []),
+    ...(f && f.file && f.file !== NO_FILE ? [`- **Where:** ${inCode(`${f.file}${Number.isInteger(f.line) && f.line > 0 ? `:${f.line}` : ''}`)}`] : []),
     `- **Why it is not fixed in #${pr}:** ${postedBlock(item.why.trim(), { item: true })}`,
     `- **Proposed fix:** ${postedBlock(item.fullFix.trim(), { item: true })}`,
     '',
@@ -1915,15 +1948,78 @@ function draftParts(text) {
 
 // Where a deferred item went, as a reply and the handoff say it (#95): the issue's number, or the
 // draft's path.
-const deferredTo = (filed) => (filed.where === 'issue' ? `deferred to #${filed.number}` : `deferred; the issue draft is at \`${filed.path}\``)
+const deferredTo = (filed) => (filed.where === 'issue' ? `deferred to #${filed.number}` : `deferred; the issue draft is at ${inCode(filed.path)}`)
 // The same, closing a decision of the person's: a deferral they chose stays their decision.
-const deferredSentence = (filed) => (filed.where === 'issue' ? ` Deferred to #${filed.number}.` : ` The issue draft is at \`${filed.path}\`.`)
+const deferredSentence = (filed) => (filed.where === 'issue' ? ` Deferred to #${filed.number}.` : ` The issue draft is at ${inCode(filed.path)}.`)
+
+// A sentence the workflow composes from its own words and free text (#88; decisions 3 and 22 of
+// the spec, and its shaping defaults). It is written once, as parts, and composed twice: plain,
+// for the record, the result and every prompt, and posted, for GitHub. A part is the workflow's
+// own words (a string, posted as written, so a mention in it stays live), a free text that may run
+// over several lines (`said`: a reason, a why, a decision's restatement), a one-line field
+// (`field`: a commit subject, a rule's reason, a knownAs, a choice, a title), or a text reposted
+// as GitHub returned it (`asRead`, decision 18).
+const said = (text) => ({ said: String(text) })
+const field = (text) => ({ field: String(text) })
+const asRead = (text) => ({ read: String(text) })
+function plainSentence(...parts) {
+  return parts.flat(Infinity).map((part) => (typeof part === 'string' ? part : part.said !== undefined ? part.said : part.field !== undefined ? part.field : part.read)).join('')
+}
+
+// The same parts as GitHub should show them. A field goes through the one-line rule and a free
+// text of one line too; neither leaves a backtick that could pair with a later part's. A free text
+// of several lines goes through the block rule with its first line on the workflow's line, and
+// whatever follows it starts a paragraph of its own, so a fence or a quote in it cannot take the
+// workflow's words, and the owner's `decided by: @login` stays live. A free text that begins such
+// a paragraph is at the start of a line, so it is read as a block from its first line. `item` says
+// the sentence is a list item's (a handoff line): every later line is indented two spaces to stay
+// inside the item. A field and a reposted text always follow words of the workflow's on their line.
+function postedSentence(parts, item) {
+  const inItem = (text, from) => (item ? text.split('\n').map((row, i) => (i < from || emptyLine(row) ? row : `  ${untabbed(row)}`)).join('\n') : text)
+  let out = ''
+  let apart = false
+  for (const part of parts.flat(Infinity)) {
+    let piece
+    if (typeof part === 'string') {
+      piece = apart ? part.replace(/^[ ;]+/, '') : part
+      if (piece === '') {
+        continue
+      }
+      piece = apart && item ? `  ${piece}` : piece
+    } else if (part.field !== undefined) {
+      piece = postedText(part.field)
+    } else if (part.read !== undefined) {
+      piece = inItem(part.read, 1)
+    } else {
+      const text = part.said.trim()
+      piece = apart ? inItem(postedBlock(text), 0) : /[\r\n]/.test(text) ? postedBlock(text, { inline: true, item }) : postedText(part.said)
+    }
+    out += `${apart ? '\n\n' : ''}${piece}`
+    apart = piece.includes('\n')
+  }
+  return out
+}
+
+// A sentence of the workflow's that is carried on as a decision's notes, with the parts it was
+// composed from kept beside it (never on the decision, which the record and the result hold), so
+// the notes are posted as they were composed: the workflow's words as written, a field escaped.
+// Notes that are not such a sentence are the person's restatement, one free text.
+const composedNotes = new Map()
+function ownNotes(...parts) {
+  const text = plainSentence(parts)
+  composedNotes.set(text, parts)
+  return text
+}
+const notesParts = (text) => composedNotes.get(text) || [said(text)]
 
 // A decision as it reaches GitHub: the session's one-sentence restatement (choice and reasoning),
 // never the person's chat. The choice label stands in only when a decision carries no notes.
-function decisionSentence(decision, human) {
+function decisionParts(decision, human) {
   const notes = (decision.notes || '').trim()
-  return notes !== '' ? notes : `${human ? 'The author' : personLabelStart} chose: ${decision.choice}.`
+  return notes !== '' ? notesParts(notes) : [`${human ? 'The author' : personLabelStart} chose: `, field(decision.choice), '.']
+}
+function decisionSentence(decision, human) {
+  return plainSentence(decisionParts(decision, human))
 }
 
 // Every decision names its owner, in the spec, in the thread and in the handoff comment.
@@ -1958,7 +2054,7 @@ function autopilotDecision(call) {
 function leftDecision(forced, human) {
   return {
     choice: 'Left to the person',
-    notes: `${forced.own ? "Redline's own files" : `Repository rule ${forced.rule}`}: ${forced.reason}. No change made; ${human ? 'the person' : personLabel} makes it.`,
+    notes: ownNotes(`${forced.own ? "Redline's own files" : `Repository rule ${forced.rule}`}: `, field(forced.reason), `. No change made; ${human ? 'the person' : personLabel} makes it.`),
     date: launchDate,
     decidedBy: AUTOPILOT,
     rule: forced.rule,
@@ -1969,6 +2065,10 @@ function leftDecision(forced, human) {
 // "a", "a and b", "a, b and c".
 function andList(items) {
   return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`
+}
+// The same list over a sentence's parts.
+function andParts(items) {
+  return items.flatMap((item, i) => (i === 0 ? [item] : [i === items.length - 1 ? ' and ' : ', ', item]))
 }
 
 // A reply's route comes from whether the round's review is on GitHub, never from a missing thread
@@ -2089,44 +2189,51 @@ function shownSubject(message, claimed) {
   return kept > 0 && whole.length > kept && whole.startsWith(message.slice(0, kept)) ? whole : message
 }
 
-// Every commit that carries part of a finding's fix: its own commit, and the standards commit when
-// the plan sent part of the fix through the retrospective.
+// A finding's reply as it is posted (#88): the pass's title, what became of the finding, and its
+// owner, composed from parts so every free text in it goes through the rule and the workflow's own
+// words do not. The commits are every one that carries part of the fix: its own commit, and the
+// standards commit when the plan sent part of the fix through the retrospective; a commit's
+// subject is the implementer's one-line text.
 function replyBody(pass, outcome) {
   const local = push ? '' : ' Committed locally; not pushed.'
-  const commits = andList(outcome.commits.map((c) => `${short(c.sha)} (${c.subject || c.message})`))
+  const some = outcome.commits.length > 0
+  const commits = andParts(outcome.commits.map((c) => [`${short(c.sha)} (`, field(c.subject || c.message), ')']))
   const owner = decidedBy(outcome.decidedBy)
-  switch (outcome.kind) {
-    case 'fixed':
-      return `${pass.title}: fixed in ${commits}.${local}${owner}`
-    case 'deferred':
-      // Where the item went (#95): the issue's number, or the draft's path. The reply opens
-      // "deferred", which redline-gh.sh prior-findings reads back as the disposition, so a later
-      // run never raises the finding again. A deferral that ships nothing is never called mitigated.
-      return `${pass.title}: ${outcome.filed ? deferredTo(outcome.filed) : 'deferred'}.${commits ? ` Mitigated in ${commits}.${local}` : ''}${owner}`
-    case 'decided':
-      // A draft the person dropped (#95): their reason, that no issue was opened, and the
-      // mitigation's commit when one shipped. It opens with the decision, so prior-findings reads
-      // it as decided, which is settled all the same.
-      if (outcome.draftDropped) {
-        return `${pass.title}: ${decisionSentence(outcome, pass.human)} No issue was opened.${commits ? ` Mitigated in ${commits}.${local}` : ''}${owner}`
-      }
-      return `${pass.title}: ${decisionSentence(outcome, pass.human)}${commits ? ` Applied in ${commits}.${local}` : ' No code change.'}${draftClose(outcome)}${owner}`
-    case 'declined':
-      // Redline's own decision not to act (#93). redline-gh.sh prior-findings reads the opening
-      // "declined: " back as the disposition, so a later run never raises the finding again.
-      return `${pass.title}: declined: ${outcome.reason}${owner}`
-    case 'left':
-      // A left finding the person deferred closes with where its drafted issue went (#126). The
-      // reply still opens "left to ... under", so redline-gh.sh prior-findings reads it back as
-      // left under a repository rule, and as decided on Redline's own files, as before.
-      return `${pass.title}: left to ${pass.human ? 'the author' : personLabel} under ${leftUnder(outcome)} (${outcome.reason}). ${outcome.notes}${draftClose(outcome)}${owner}`
-    case 'dropped':
-      return `${pass.title}: not acted on in this run. ${outcome.reason}${owner}`
-    case 'none':
-      return `${pass.title}: no change requested. ${outcome.why}${owner}`
-    default:
-      return `${pass.title}: not changed in this ${pass.human ? 'pass' : 'round'}. ${outcome.why}${owner}`
+  const parts = () => {
+    switch (outcome.kind) {
+      case 'fixed':
+        return ['fixed in ', commits, '.', local]
+      case 'deferred':
+        // Where the item went (#95): the issue's number, or the draft's path. The reply opens
+        // "deferred", which redline-gh.sh prior-findings reads back as the disposition, so a later
+        // run never raises the finding again. A deferral that ships nothing is never called mitigated.
+        return [outcome.filed ? deferredTo(outcome.filed) : 'deferred', '.', some ? [' Mitigated in ', commits, '.', local] : []]
+      case 'decided':
+        // A draft the person dropped (#95): their reason, that no issue was opened, and the
+        // mitigation's commit when one shipped. It opens with the decision, so prior-findings reads
+        // it as decided, which is settled all the same.
+        if (outcome.draftDropped) {
+          return [decisionParts(outcome, pass.human), ' No issue was opened.', some ? [' Mitigated in ', commits, '.', local] : []]
+        }
+        return [decisionParts(outcome, pass.human), some ? [' Applied in ', commits, '.', local] : ' No code change.', draftCloseParts(outcome)]
+      case 'declined':
+        // Redline's own decision not to act (#93). redline-gh.sh prior-findings reads the opening
+        // "declined: " back as the disposition, so a later run never raises the finding again.
+        return ['declined: ', said(outcome.reason)]
+      case 'left':
+        // A left finding the person deferred closes with where its drafted issue went (#126). The
+        // reply still opens "left to ... under", so redline-gh.sh prior-findings reads it back as
+        // left under a repository rule, and as decided on Redline's own files, as before.
+        return [`left to ${pass.human ? 'the author' : personLabel} under ${leftUnder(outcome)} (`, field(outcome.reason), '). ', notesParts(outcome.notes), draftCloseParts(outcome)]
+      case 'dropped':
+        return ['not acted on in this run. ', said(outcome.reason)]
+      case 'none':
+        return ['no change requested. ', said(outcome.why)]
+      default:
+        return [`not changed in this ${pass.human ? 'pass' : 'round'}. ${outcome.why}`]
+    }
   }
+  return postedSentence([`${pass.title}: `, parts(), owner])
 }
 
 // ---------------------------------------------------------------------------
@@ -3788,7 +3895,7 @@ function outcomesFor(pass, inScope, shaped, deferred, roundDecisions, commits, f
 // The outcome of a deferral Redline made whose draft the person dropped (#95): their decision,
 // with their restated reason; the mitigation's commits, when one shipped, stay with it.
 function droppedOutcome(answer, commits) {
-  return { kind: 'decided', draftDropped: true, choice: 'drop', notes: answer.notes || `${personLabelStart} does not want this tracked.`, commits, decidedBy: personLabel }
+  return { kind: 'decided', draftDropped: true, choice: 'drop', notes: answer.notes || ownNotes(`${personLabelStart} does not want this tracked.`), commits, decidedBy: personLabel }
 }
 // What an item whose draft waits for the end of the run says until then (#95): the round records
 // it from the setting alone, so no answer given later can change what a later round is shown.
@@ -3797,35 +3904,51 @@ const HELD_SENTENCE = ` Its drafted issue is raised with ${personLabel} at the e
 // How a decision closes when it deferred something: where the draft went, that it was dropped, or
 // that it is still to be raised. A drop gives its own reason before saying no issue was opened, as
 // a drop of Redline's deferral does (#97, R4-3).
-const draftClose = (outcome) => (outcome.filed ? deferredSentence(outcome.filed) : outcome.dropped ? ` ${outcome.dropNotes || `${personLabelStart} does not want this tracked.`} No issue was opened.` : outcome.held ? HELD_SENTENCE : '')
+const draftCloseParts = (outcome) => (outcome.filed ? [deferredSentence(outcome.filed)] : outcome.dropped ? [' ', outcome.dropNotes ? said(outcome.dropNotes) : `${personLabelStart} does not want this tracked.`, ' No issue was opened.'] : outcome.held ? [HELD_SENTENCE] : [])
 
 // `human` is a human-review pass, which keeps its own wording: "the author", and a decision's
 // sentence alone. A Redline round names the person by login and says whether a decision was applied.
-function describeOutcome(outcome, human) {
+// The outcome is composed as parts (#88): describeOutcome gives it plain, as the record, the result
+// and every prompt carry it, and a handoff line posts the same parts.
+function outcomeParts(outcome, human) {
   const owner = decidedBy(outcome.decidedBy)
+  const shas = andList((outcome.commits || []).map((c) => short(c.sha)))
   switch (outcome.kind) {
     case 'fixed':
-      return `fixed in ${andList(outcome.commits.map((c) => short(c.sha)))}${owner}`
+      return [`fixed in ${shas}`, owner]
     case 'deferred':
       // Where the item went (#95), then the mitigation's commits when one shipped. An item with
       // no filing yet is one the run has still to raise with the person.
-      return `${outcome.filed ? deferredTo(outcome.filed) : outcome.held ? HELD : 'deferred'}${outcome.commits.length ? `; mitigated in ${andList(outcome.commits.map((c) => short(c.sha)))}` : ''}${owner}`
+      return [`${outcome.filed ? deferredTo(outcome.filed) : outcome.held ? HELD : 'deferred'}${shas ? `; mitigated in ${shas}` : ''}`, owner]
     case 'decided':
       if (outcome.draftDropped) {
-        return `${decisionSentence(outcome, human)} No issue was opened.${outcome.commits.length ? ` Mitigated in ${andList(outcome.commits.map((c) => short(c.sha)))}.` : ''}${owner}`
+        return [decisionParts(outcome, human), ' No issue was opened.', shas ? ` Mitigated in ${shas}.` : '', owner]
       }
-      return `${decisionSentence(outcome, human)}${human ? '' : outcome.commits && outcome.commits.length ? ` Applied in ${andList(outcome.commits.map((c) => short(c.sha)))}.` : ' No code change.'}${draftClose(outcome)}${owner}`
+      return [decisionParts(outcome, human), human ? '' : shas ? ` Applied in ${shas}.` : ' No code change.', draftCloseParts(outcome), owner]
     case 'declined':
-      return `declined: ${outcome.reason}${owner}`
+      return ['declined: ', said(outcome.reason), owner]
     case 'left':
-      return `left to ${human ? 'the author' : personLabel} under ${leftUnder(outcome)}: ${outcome.notes}${draftClose(outcome)}${owner}`
+      return [`left to ${human ? 'the author' : personLabel} under ${leftUnder(outcome)}: `, notesParts(outcome.notes), draftCloseParts(outcome), owner]
     case 'dropped':
-      return `not acted on in this run: ${outcome.reason}${owner}`
+      return ['not acted on in this run: ', said(outcome.reason), owner]
     case 'none':
-      return `no change requested: ${outcome.why}${owner}`
+      return ['no change requested: ', said(outcome.why), owner]
     default:
-      return `not changed${owner}`
+      return ['not changed', owner]
   }
+}
+function describeOutcome(outcome, human) {
+  return plainSentence(outcomeParts(outcome, human))
+}
+// The parts of each finding's outcome, by its id, for the handoff's lines. They are kept beside
+// the round's record, which holds the plain sentence, so the record, the result and every prompt
+// are as they were. An outcome with no parts here is one the workflow wrote whole in its own
+// words (an item declined under the scope), and is posted as written.
+const outcomeShown = new Map()
+function recordOutcome(record, id, outcome, human) {
+  outcomeShown.set(id, outcomeParts(outcome, human))
+  record.outcomes[id] = describeOutcome(outcome, human)
+  return record.outcomes[id]
 }
 
 // A human review pass sorts into fix, ask or none; a Redline round into fix, decline, defer or ask
@@ -4402,7 +4525,7 @@ function droppedReplies(record) {
   const entries = dropped.map((f) => {
     const outcome = { kind: 'dropped', reason: f.reason, commits: [], decidedBy: personLabel }
     outcomes[f.id] = outcome
-    record.outcomes[f.id] = describeOutcome(outcome)
+    recordOutcome(record, f.id, outcome)
     record.outcomeKinds = Object.assign(record.outcomeKinds || {}, { [f.id]: 'dropped' })
     decidedAll.push({ id: f.id, round: record.round, title: f.title, outcome: describeOutcome(outcome), decidedBy: personLabel, choice: 'drop', notes: f.reason, kind: 'dropped', reason: '', overruled: false })
     return replyEntry(passOf(record), f, outcome, record.commentIds[f.id] || 0, record.reviewPosted)
@@ -4420,7 +4543,7 @@ function resolvedReplies(record) {
   const pass = passOf(record)
   return resolved
     .filter((r) => priorById[r.id])
-    .map((r) => priorReplyEntry(pass, priorById[r.id], `resolved; first reported as ${r.id} in Redline round ${priorById[r.id].round}. ${r.why}${decidedBy(REDLINE)}`, record.reviewPosted))
+    .map((r) => priorReplyEntry(pass, priorById[r.id], postedSentence([`resolved; first reported as ${r.id} in Redline round ${priorById[r.id].round}. `, said(r.why), decidedBy(REDLINE)]), record.reviewPosted))
 }
 
 // The earlier findings this round carried that an issue or a teammate's comment already tracks
@@ -4433,7 +4556,7 @@ function knownCarriedReplies(record) {
   const pass = passOf(record)
   const entries = record.findings
     .filter((f) => f.knownAs && f.carriedFrom && priorById[f.carriedFrom])
-    .map((f) => priorReplyEntry(pass, priorById[f.carriedFrom], `carried forward as ${f.id}; already tracked in ${f.knownAs}${decidedBy(REDLINE)}`, record.reviewPosted))
+    .map((f) => priorReplyEntry(pass, priorById[f.carriedFrom], postedSentence([`carried forward as ${f.id}; already tracked in `, field(f.knownAs), decidedBy(REDLINE)]), record.reviewPosted))
   if (entries.length) {
     record.knownCarriedRecorded = true
   }
@@ -4576,8 +4699,7 @@ async function settleHeld() {
         ? { ...d.outcome, held: false, filed: filed[id] }
         : d.outcome.kind === 'decided' || d.outcome.kind === 'left' ? { ...d.outcome, held: false, dropped: true, dropNotes: (answer.notes || '').trim() } : droppedOutcome(answer, d.outcome.commits)
       outcomes[id] = outcome
-      const text = describeOutcome(outcome, pass.human)
-      record.outcomes[id] = text
+      const text = recordOutcome(record, id, outcome, pass.human)
       record.outcomeKinds[id] = outcome.kind
       const entry = decidedAll.find((x) => x.id === id && x.round === record.round)
       if (entry) {
@@ -5621,7 +5743,10 @@ async function revise(record, inScope, reviewedKind) {
       record.leftOpen = Object.assign(record.leftOpen || {}, { [id]: `${forced.declined ? '' : 'open: '}${forced.declined || forced.recommendation}` })
     }
   }
-  record.outcomes = Object.assign(record.outcomes || {}, Object.fromEntries(Object.entries(outcomes).map(([id, outcome]) => [id, describeOutcome(outcome, pass.human)])))
+  record.outcomes = record.outcomes || {}
+  for (const [id, outcome] of Object.entries(outcomes)) {
+    recordOutcome(record, id, outcome, pass.human)
+  }
   record.outcomeKinds = Object.assign(record.outcomeKinds || {}, Object.fromEntries(Object.entries(outcomes).map(([id, outcome]) => [id, outcome.kind])))
   // The shaper's own disposition of each item, before any override: `overruled` and `bought` read
   // it. An accept that keeps a decline changes nothing Redline does, so it is the person's decision
@@ -5735,7 +5860,7 @@ function handoffComment(ending, prBody, threads) {
   }
   if (prBody.updated) {
     const file = prBody.file.startsWith(`${repoRoot}/`) ? prBody.file.slice(repoRoot.length + 1) : prBody.file
-    lines.push('', `Redline replaced the PR description with the redraft in \`${file}\`; the previous one is in the description's edit history.`)
+    lines.push('', `Redline replaced the PR description with the redraft in ${inCode(file)}; the previous one is in the description's edit history.`)
   }
   if (AGENTS_CHANGED_HANDOFF) {
     lines.push('', AGENTS_CHANGED_HANDOFF)
@@ -5780,12 +5905,13 @@ function handoffComment(ending, prBody, threads) {
     ].filter(([n]) => n > 0)
     const items = parts.reduce((sum, [n]) => sum + n, 0)
     const approved = approvedPlans.includes(record.round) ? `; plan approved by ${personLabel}` : ''
-    lines.push(`- Round ${record.round} (${record.reviewed}): ${items ? `${items} item${items === 1 ? '' : 's'}: ${parts.map(([n, what]) => `${n} ${what}`).join(', ')}` : 'no new items'}; ${(record.commits || []).length} commits${approved}; spec \`${record.specFolder}\``)
+    lines.push(`- Round ${record.round} (${record.reviewed}): ${items ? `${items} item${items === 1 ? '' : 's'}: ${parts.map(([n, what]) => `${n} ${what}`).join(', ')}` : 'no new items'}; ${(record.commits || []).length} commits${approved}; spec ${inCode(record.specFolder)}`)
   }
-  // A finding's title is the verifier's and goes through postedText; the outcome after it is the
-  // workflow's, the shaper's or the person's, and is posted as written, so its `decided by: @login`
-  // still names the owner (#87, decision 2). The lists below all do the same.
-  const line = (d) => `- **${d.id}** ${postedText(d.title)}: ${d.outcome}`
+  // A finding's title is the verifier's one-line text; the outcome after it is posted from the
+  // parts it was composed of, so the shaper's and the person's words in it go through the rule and
+  // its `decided by: @login` still names the owner (#87, decision 2; #88). The lists below all do
+  // the same.
+  const line = outcomeLine
   if (asked.length) {
     lines.push('', `### Put to ${personLabel} (${asked.length})`, '', ...asked.map(line))
   }
@@ -5796,7 +5922,7 @@ function handoffComment(ending, prBody, threads) {
     lines.push('', `### Overruled by ${personLabel} (${overruled.length})`, '', ...overruled.map(line))
   }
   if (declined.length) {
-    lines.push('', `### Declined by Redline (${declined.length})`, '', `To overrule one, reply in its thread (for one in the review body, which has no thread, submit a pull request review whose body names its id), then run \`/redline:redline-revise ${pr} review @<login>\` with the login of whoever replied${login ? `, such as \`review @${login}\`` : ''}.`, '', ...declined.map(line))
+    lines.push('', `### Declined by Redline (${declined.length})`, '', `To overrule one, reply in its thread (for one in the review body, which has no thread, submit a pull request review whose body names its id), then run ${inCode(`/redline:redline-revise ${pr} review @<login>`)} with the login of whoever replied${login ? `, such as ${inCode(`review @${login}`)}` : ''}.`, '', ...declined.map(line))
   }
   // What the workflow declined under a correctness-only scope: ids that are not bold, as in the
   // review bodies, so no reader takes a line for a finding with a disposition. On any other run
@@ -5834,8 +5960,9 @@ function handoffComment(ending, prBody, threads) {
   if (lastCovered && (lastCovered.setAsideCandidates || []).length) {
     lines.push('', ...setAsideBlock(lastCovered.setAsideCandidates, lastCovered.round))
   }
+  // A commit's subject is the implementer's one-line text.
   if (commitsAll.length) {
-    lines.push('', '### Commits', '', ...commitsAll.map((c) => `- ${short(c.sha)} ${c.subject || c.message}`))
+    lines.push('', '### Commits', '', ...commitsAll.map((c) => `- ${short(c.sha)} ${postedText(c.subject || c.message)}`))
   }
   if (!push) {
     lines.push('', 'The commits are local only; push was off for this run.')
@@ -5851,7 +5978,14 @@ function handoffComment(ending, prBody, threads) {
 // here only when the person deferred it (#126), listed under Left to as well: any other has no
 // drafted issue.
 function deferredSection() {
-  return deferredAll.length ? ['', `### Deferred (${deferredAll.length})`, '', ...deferredAll.map((d) => `- **${d.id}** ${postedText(d.title)}: ${d.outcome}`)] : []
+  return deferredAll.length ? ['', `### Deferred (${deferredAll.length})`, '', ...deferredAll.map(outcomeLine)] : []
+}
+
+// One item of a handoff list (#88): the finding's id, its title and its outcome, as a list item.
+// The outcome is posted from its parts; one the run recorded no parts for is the workflow's own
+// words.
+function outcomeLine(d) {
+  return postedSentence([`- **${d.id}** `, field(d.title), ': ', outcomeShown.get(d.id) || d.outcome], true)
 }
 
 // The findings every round left to the person under a repository ask rule (#49), or on Redline's
@@ -5864,9 +5998,10 @@ function leftToYou() {
   for (const record of rounds) {
     for (const [id, forced] of Object.entries(record.forced || {})) {
       const f = record.findings.find((x) => x.id === id)
-      const outcome = record.outcomes && record.outcomes[id] ? record.outcomes[id] : `left to ${personLabel} under ${leftUnder(forced)}`
-      const open = (record.leftOpen || {})[id] ? `${record.leftOpen[id].replace(/\.$/, '')}; ` : ''
-      lines.push(`- **${id}** ${f ? postedText(f.title) : ''}: ${forced.own ? "Redline's own files" : `rule ${forced.rule}`} (${forced.reason}); ${open}${outcome}`)
+      const outcome = record.outcomes && record.outcomes[id] ? outcomeShown.get(id) || record.outcomes[id] : `left to ${personLabel} under ${leftUnder(forced)}`
+      // What Redline would have done, as the round recorded it: the shaper's words.
+      const open = (record.leftOpen || {})[id] ? [forced.declined ? '' : 'open: ', said(String(forced.declined || forced.recommendation).replace(/\.$/, '')), '; '] : []
+      lines.push(postedSentence([`- **${id}** `, field(f ? f.title : ''), `: ${forced.own ? "Redline's own files" : `rule ${forced.rule}`} (`, field(forced.reason), '); ', open, outcome], true))
     }
   }
   return lines
@@ -6079,8 +6214,9 @@ function threadCandidates() {
 // The handoff's Earlier rounds section (#35): what became of every finding the PR's earlier
 // Redline rounds posted, as this run read them at launch. Each line is a part postedText renders,
 // the earlier title (read back at intake), the workflow's words and the verifier's knownAs or why,
-// as one text, then a part posted as written: an outcome, an earlier reply read back verbatim (its
-// owner included) or the redline owner (#87).
+// as one text; then this run's outcome for the finding that carries it, posted from its parts, or
+// an earlier reply as GitHub returned it (its owner included), its later lines indented to stay in
+// the item, or the redline owner (#87; #88, decision 18).
 function earlierRoundsLines() {
   const record = rounds.find((r) => !r.human && r.round === firstRound)
   if (!priorFindings.length || !record) {
@@ -6091,20 +6227,20 @@ function earlierRoundsLines() {
     const newId = (record.carried || {})[p.id]
     const resolved = (record.resolvedPrior || []).find((r) => r.id === p.id)
     const carrier = newId ? record.findings.find((f) => f.id === newId) : null
-    const [said, asWritten] = newId
+    const [words, after] = newId
       ? !ids.has(newId)
-        ? [`carried forward as ${newId}, out of scope (correctness only)`, '']
+        ? [`carried forward as ${newId}, out of scope (correctness only)`, []]
         : carrier.knownAs
-          ? [`carried forward as ${newId}: already tracked in ${carrier.knownAs}`, '']
-          : record.outcomes && record.outcomes[newId] ? [`carried forward as ${newId}`, `: ${record.outcomes[newId]}`] : [`carried forward as ${newId}`, '']
+          ? [`carried forward as ${newId}: already tracked in ${carrier.knownAs}`, []]
+          : record.outcomes && record.outcomes[newId] ? [`carried forward as ${newId}`, [': ', outcomeShown.get(newId) || record.outcomes[newId]]] : [`carried forward as ${newId}`, []]
       : resolved
-        ? [`resolved: ${resolved.why}`, decidedBy(REDLINE)]
+        ? [`resolved: ${resolved.why}`, [decidedBy(REDLINE)]]
         // The disposition before the reply text: one a later round's line carried is named by its
         // new id, whatever its own thread's last reply says (#46, R1-5).
         : p.disposition === 'carried' && p.carried_to
-          ? [`carried forward as ${p.carried_to} in round ${p.carried_to.slice(1).split('-')[0]}`, '']
-          : [`already handled in round ${p.round}`, `: ${p.reply ? p.reply.body : p.disposition}`]
-    return `- **${p.id}** ${postedText(`${p.title}: ${said}`)}${asWritten}`
+          ? [`carried forward as ${p.carried_to} in round ${p.carried_to.slice(1).split('-')[0]}`, []]
+          : [`already handled in round ${p.round}`, [': ', p.reply ? asRead(p.reply.body) : p.disposition]]
+    return postedSentence([`- **${p.id}** `, field(`${p.title}: ${words}`), after], true)
   })
 }
 

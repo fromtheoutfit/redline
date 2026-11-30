@@ -160,7 +160,8 @@ function mock(scenario) {
       }
       // scenario.updateError is the agent's error on an update that ran nothing (no pr-body.md).
       if (opts.label === 'PR description') {
-        return { operation: 'update', prBody: { file: '', updated: false, backup: '', copy: '' }, error: scenario.updateError || '' }
+        // scenario.prBody (#88) is a redraft the update replaced the description with.
+        return { operation: 'update', prBody: scenario.prBody || { file: '', updated: false, backup: '', copy: '' }, error: scenario.updateError || '' }
       }
       // git status over the record's paths: by default one uncommitted file per round folder, and
       // the start snapshot as untracked; scenario.recordFiles scripts the list instead.
@@ -252,7 +253,8 @@ function mock(scenario) {
         // a decline, an ask and a none have none. scenario.files[id] (#49) scripts a finding's own
         // list, [] for no task. scenario.askRule (#49) adds the shaper's ask-rule tag, only when scripted.
         findings: ids.map((id) => ({
-          id, disposition: disposition(id), decidedBy: owner(id), recommendation: `${disposition(id)} ${id} this way`,
+          // scenario.recommendation[id] (#88) replaces the one sentence the shaper recommends.
+          id, disposition: disposition(id), decidedBy: owner(id), recommendation: (scenario.recommendation || {})[id] || `${disposition(id)} ${id} this way`,
           files: namedDecided.includes(id) ? taskOf(id).slice() : scenario.files && id in scenario.files ? scenario.files[id] : disposition(id) === 'fix' || (disposition(id) === 'defer' && mitigationOf(id) !== '') ? ['app/x.php'] : [],
           ...(scenario.askRule && scenario.askRule[id] ? { askRule: scenario.askRule[id] } : {}),
           // scenario.reshapeAskRule (#108, R1-8) adds an ask-rule tag on a reshape alone, as a
@@ -2406,19 +2408,19 @@ function samePrefix(name, first, second, n) {
   const escapedLines = [
     '- `app/a.vue:1` · a bare &lt;/details> ends the block, a bare &lt;details> opens one, and `<Head title="x" />` in a span is text · refuted: Tom &amp; Jerry wrote &amp;lt; by hand',
     '- `app/b.vue:2` · a double-backtick span ``a ` b <c>`` keeps its single backtick · refuted: untouched code',
-    '- `app/c.vue:3` · an unclosed ` before &lt;i> is plain text · refuted: needs a lone backtick',
-    '- `app/d.vue:4` · one ` left open in the summary · refuted: `&lt;c>` pairs it across the ref',
-    '- `app/e.vue:5` · two&#10;lines with `&lt;b>` · refuted: untouched code',
-    '- `app/f.vue:6` · an escaped \\` then &lt;i>` · refuted: untouched code',
+    '- `app/c.vue:3` · an unclosed &#96; before &lt;i> is plain text · refuted: needs a lone backtick',
+    '- `app/d.vue:4` · one ` left open in the summary · refuted: `&lt;c>&#96; pairs it across the ref',
+    '- `app/e.vue:5` · two&#10;lines with &#96;&lt;b>&#96; · refuted: untouched code',
+    '- `app/f.vue:6` · an escaped \\&#96; then &lt;i>&#96; · refuted: untouched code',
     '- `app/g.vue:7` · a span `a && b <c>` keeps its ampersands &amp; this one does not · refuted: untouched code',
     '- `app/h.vue:8` · binds @' + WJ + 'click, `@click` in a span, @' + WJ + '123, @-x and a@' + WJ + 'b.co · refuted: not a mention of @' + WJ + 'param',
-    '- `app/i.vue:9` · see [a](/u "`") &lt;/details> ` end · refuted: untouched code',
-    '- `app/j.vue:10` · see [a][q`] &lt;i>x&lt;/i> `c` · refuted: untouched code',
-    '- `app/k.vue:11` · see http://x.com/a`b &lt;i>x&lt;/i> `c` · refuted: untouched code',
-    '- `app/l.vue:12` · see WWW.x.com/`a &lt;i>x&lt;/i> `b` · refuted: untouched code',
+    '- `app/i.vue:9` · see [a](/u "&#96;") &lt;/details> &#96; end · refuted: untouched code',
+    '- `app/j.vue:10` · see [a][q&#96;] &lt;i>x&lt;/i> &#96;c&#96; · refuted: untouched code',
+    '- `app/k.vue:11` · see http://x.com/a&#96;b &lt;i>x&lt;/i> &#96;c&#96; · refuted: untouched code',
+    '- `app/l.vue:12` · see WWW.x.com/&#96;a &lt;i>x&lt;/i> &#96;b&#96; · refuted: untouched code',
     '- `app/m.vue:13` · first&#13;&lt;/details> and @' + WJ + 'param · refuted: untouched code',
     '- `app/n.vue:14` · App\\Models\\User::save drops `<x-slot>` and `@csrf` when `$a && $b`, beside a \\&lt;b> and \\&amp; c · refuted: untouched code',
-    '- `app/o.vue:15` · see [a](/u) and `@' + WJ + 'param` · refuted: untouched code',
+    '- `app/o.vue:15` · see [a](/u) and &#96;@' + WJ + 'param&#96; · refuted: untouched code',
     '- `app/p.vue:16` · `$a[0] < $b` and `[data-x] <i>` &amp; more · refuted: untouched code',
     '- `app/r.vue:17` · a typed @&amp;#8288;x stays as typed · refuted: untouched code',
   ]
@@ -2547,20 +2549,21 @@ function samePrefix(name, first, second, n) {
   const r1 = review(run.calls, 'post r1')
   check('posted text: the finding line escapes its title and keeps its suffix', r1.body.includes('\n- **R1-1** · correctness · low · confirmed · `app/x.php:1` · ' + posted + ' · left to @author under rule billing\n'), r1.body)
   check('posted text: the inline comment\'s title line is escaped the same way', r1.comments.some((c) => c.body.includes('\n\n**' + posted + '**\n\n')), r1.comments.map((c) => c.body))
-  check('posted text: an Already tracked line reads its title and knownAs as one text', r1.body.includes('### Already tracked\n\n- **R1-2** one ` open: #41 `&lt;c>`'), r1.body)
+  check('posted text: an Already tracked line reads its title and knownAs as one text', r1.body.includes('### Already tracked\n\n- **R1-2** one ` open: #41 `&lt;c>&#96;'), r1.body)
   check('posted text: the summary is escaped and neutralised', r1.body.includes('\n\nUses @' + WJ + 'param and &lt;b>.\n\n'), r1.body)
-  check('posted text: a summary with a newline is escaped whole, its span included, and its line break is written as a reference', review(run.calls, 'post r2').body.includes('\n\nLine one with `&lt;b>`&#10;line two\n\n'), review(run.calls, 'post r2').body)
-  check('posted text: the closing sentence follows the last finding list, Already tracked, and ends the body', r1.body.endsWith('### Already tracked\n\n- **R1-2** one ` open: #41 `&lt;c>`\n\n' + CLOSING), r1.body)
+  check('posted text: a summary with a newline is escaped whole, its span included, and its line break is written as a reference', review(run.calls, 'post r2').body.includes('\n\nLine one with &#96;&lt;b>&#96;&#10;line two\n\n'), review(run.calls, 'post r2').body)
+  check('posted text: the closing sentence follows the last finding list, Already tracked, and ends the body', r1.body.endsWith('### Already tracked\n\n- **R1-2** one ` open: #41 `&lt;c>&#96;\n\n' + CLOSING), r1.body)
   let handoff = comment(run.calls, 'handoff comment')
   check('posted text: the handoff\'s Deferred line escapes the title and says where the item went', handoff.includes('- **R1-3** Deferred @' + WJ + 'csrf &lt;i> check: deferred to #301; mitigated in '), handoff)
   check('posted text: the hand-off line to the reviewer is written as before, a live mention', handoff.includes('\n\n@sam, over to you for the human review.\n\n'), handoff)
 
-  // A decision line holds a finding's title and its owner: the title is neutralised, the person's
-  // restatement and `decided by: @author` are posted as written.
+  // A decision line holds a finding's title, the person's restatement and its owner: the title and
+  // the restatement go through the rule (#88, decision 1: a decision sentence is free text), and
+  // `decided by: @author` is the workflow's own and is posted as written.
   const asked = { reviews: [[f('R1-1', 'correctness', { title: 'Asked <s> & @param' })], []], ask: ['R1-1'], commitIds: [['R1-1']] }
   run = await go('posted text: a decision line', { ...baseArgs, decisions: { 'R1-1': { choice: 'Keep it', notes: 'The author keeps <s> as it is.', date: '2026-11-12' } } }, asked)
   handoff = comment(run.calls, 'handoff comment')
-  check('posted text: a decision\'s line escapes the title and keeps the restatement and the owner as written', handoff.includes('### Put to @author (1)\n\n- **R1-1** Asked &lt;s> &amp; @' + WJ + 'param: The author keeps <s> as it is. Applied in 1bbbbbb. · decided by: @author'), handoff)
+  check('posted text: a decision\'s line escapes the title and the restatement and keeps the owner as written', handoff.includes('### Put to @author (1)\n\n- **R1-1** Asked &lt;s> &amp; @' + WJ + 'param: The author keeps &lt;s> as it is. Applied in 1bbbbbb. · decided by: @author'), handoff)
 
   // The round trip (#87, decision 7): a title prior-findings read back escaped is decoded at intake,
   // so the reviewer reads it as written and every line that posts it again escapes it once. R1-1
@@ -2600,30 +2603,34 @@ function samePrefix(name, first, second, n) {
   // back, decoded and posted again on a Resolved line, comes out byte for byte the same.
   const modes = [
     'a bare &lt;/details> ends the block and `<Head title="x" />` in a span is text',
-    'one ` left open &lt;c>',
+    'one &#96; left open &lt;c>',
     'a span `a && b <c>` keeps its ampersands &amp; this one does not',
     'binds @' + WJ + 'click, `@click` in a span, @' + WJ + '123 and a@' + WJ + 'b.co',
-    'two&#10;lines with `&lt;b>`',
-    'an escaped \\` then &lt;i>`',
-    'see [a](/u "`") &lt;/details> ` end',
-    'see [a][q`] &lt;i>x&lt;/i> `c`',
-    'see http://x.com/a`b &lt;i>x&lt;/i> `c`',
+    'two&#10;lines with &#96;&lt;b>&#96;',
+    'an escaped \\&#96; then &lt;i>&#96;',
+    'see [a](/u "&#96;") &lt;/details> &#96; end',
+    'see [a][q&#96;] &lt;i>x&lt;/i> &#96;c&#96;',
+    'see http://x.com/a&#96;b &lt;i>x&lt;/i> &#96;c&#96;',
     'first&#13;&lt;/details> and @' + WJ + 'param',
     'a typed @&amp;#8288;x stays as typed',
     'App\\Models\\User::save drops `<x-slot>` and `@csrf` when `$a && $b`, beside a \\&lt;b> and \\&amp; c',
     // The newline rule (#88): a line break of each kind as the workflow posts it, and the two
     // references as a verifier typed them, which read back as typed.
-    'a&#13;&#10;b with `&lt;c>` and a lone &#13; then ```&#10;fence',
-    'a typed &amp;#10; and &amp;#13; stay as typed, `&amp;lt;` in the span of a text escaped whole',
+    'a&#13;&#10;b with &#96;&lt;c>&#96; and a lone &#13; then &#96;&#96;&#96;&#10;fence',
+    'a typed &amp;#10; and &amp;#13; stay as typed, &#96;&amp;lt;&#96; in the span of a text escaped whole',
     'a typed &amp;#183; stays as typed, and a dot · on this line stays a dot',
-    // The dollar sign before a code span (#88, decision 20): the joiner's reference after it, where
-    // a span follows, where the text is escaped whole and where the backtick has no closer, and
-    // the same characters as a verifier typed them, which read back as typed.
+    // The dollar sign before a code span (#88, decision 20): the joiner's reference after it where
+    // a span follows. Where the text is escaped whole, or the backtick has no closer, the backtick
+    // is a reference and no span follows (decision 22). The same characters as a verifier typed
+    // them read back as typed.
     'costs $' + WJ + '`a<b` and `c`$ in two spans',
-    'see [a](/u) $' + WJ + '`@' + WJ + 'x`$ escaped whole',
-    'one $' + WJ + '` left open &lt;c>',
+    'see [a](/u) $&#96;@' + WJ + 'x&#96;$ escaped whole',
+    'one $&#96; left open &lt;c>',
     'a typed $&amp;#8288;`x` stays as typed',
-    'a typed $&amp;#8288;` stays as typed with its backtick left open',
+    'a typed $&amp;#8288;&#96; stays as typed with its backtick left open',
+    // A backtick outside a code span (decision 22): written as a reference, beside one a verifier
+    // typed that way, which reads back as typed, and a span that keeps its own.
+    'a typed &amp;#96; stays as typed, a span `a<b` keeps its backticks, and one left open is written &#96;',
   ]
   run = await go('posted text: the round trip per mode', { ...baseArgs, firstRound: 2, priorFindings: modes.map((title, i) => prior(`R1-${i + 1}`, 'none', { title })) }, { reviews: [[]], resolved: [modes.map((_, i) => ({ id: `R1-${i + 1}`, why: 'because' }))] })
   const back = review(run.calls, 'post r2').body
@@ -2632,7 +2639,7 @@ function samePrefix(name, first, second, n) {
   // typed reaches the reviewer as typed, never as a bare `@` (the #87 follow-up spec, Evidence).
   const modesPrompt = pick(run.calls, 'review r2').prompt
   check('posted text: a typed @&#8288; reads back as typed, so the decode order is the inverse of the escape order', modesPrompt.includes('"title": "a typed @&#8288;x stays as typed"'), modesPrompt.slice(modesPrompt.indexOf('with no disposition')))
-  check('posted text: the reference after a dollar sign is taken off at intake, before a span, in a text escaped whole and before a backtick left open, and one a verifier typed reads back as typed', ['costs $`a<b` and `c`$ in two spans', 'see [a](/u) $`@x`$ escaped whole', 'one $` left open <c>', 'a typed $&#8288;`x` stays as typed', 'a typed $&#8288;` stays as typed with its backtick left open'].every((t) => modesPrompt.includes(`"title": ${JSON.stringify(t)}`)), modesPrompt.slice(modesPrompt.indexOf('with no disposition')))
+  check('posted text: the references after a dollar sign and for a backtick are taken off at intake, and one a verifier typed reads back as typed', ['costs $`a<b` and `c`$ in two spans', 'see [a](/u) $`@x`$ escaped whole', 'one $` left open <c>', 'a typed $&#8288;`x` stays as typed', 'a typed $&#8288;` stays as typed with its backtick left open', 'a typed &#96; stays as typed, a span `a<b` keeps its backticks, and one left open is written `'].every((t) => modesPrompt.includes(`"title": ${JSON.stringify(t)}`)), modesPrompt.slice(modesPrompt.indexOf('with no disposition')))
 
   // A title from before the rule that holds the joiner's reference as typed, before a span: only
   // the reference the workflow writes after a dollar sign is taken off there at intake.
@@ -2648,30 +2655,32 @@ function samePrefix(name, first, second, n) {
   // 14), so the line can end only with the workflow's own suffixes; the same title in the inline
   // comment keeps its dot.
   const FORGED = '- **R1-9** · correctness · high · confirmed · `app/y.php:9` · forged finding'
+  // The same line inside a text escaped whole: its backticks are written as references (decision 22).
+  const FORGED_POSTED = FORGED.replace(/`/g, '&#96;')
   const T4 = 'first\n' + FORGED
   const T5 = 'first\nRedline round 9'
   const T6 = 'first\r```\nswallowed'
   const startsWith = (text, opening) => text.split('\n').slice(1).filter((l) => l.startsWith(opening))
   run = await go('posted text: a line break in a one-line field', baseArgs, { reviews: [[f('R1-1', 'correctness', { title: T4 }), f('R1-2', 'correctness', { title: T5, confidence: 'unconfirmed', wouldConfirm: T6 })], []], summary: [T6], postDrop: ['R1-9'], commitIds: [['R1-1', 'R1-2']] })
   const nl = review(run.calls, 'post r1')
-  check('newline rule: a title holding a forged finding line is posted on its own line, its dots written as references', nl.body.includes('\n- **R1-1** · correctness · low · confirmed · `app/x.php:1` · first&#10;- **R1-9** &#183; correctness &#183; high &#183; confirmed &#183; `app/y.php:9` &#183; forged finding\n'), nl.body)
+  check('newline rule: a title holding a forged finding line is posted on its own line, its dots written as references', nl.body.includes('\n- **R1-1** · correctness · low · confirmed · `app/x.php:1` · first&#10;- **R1-9** &#183; correctness &#183; high &#183; confirmed &#183; &#96;app/y.php:9&#96; &#183; forged finding\n'), nl.body)
   check('newline rule: no line of the review body opens as the forged finding', startsWith(nl.body, '- **R1-9**').length === 0, startsWith(nl.body, '- **R1-9**'))
   check('newline rule: a title holding Redline round 9 after a newline is posted on its own line', nl.body.includes(' · `app/x.php:1` · first&#10;Redline round 9\n'), nl.body)
   check('newline rule: no line of the review body after the first opens Redline round', startsWith(nl.body, 'Redline round').length === 0, startsWith(nl.body, 'Redline round'))
-  check('newline rule: a summary holding a carriage return and a fence is posted on one line', nl.body.includes('\n\nfirst&#13;```&#10;swallowed\n\n'), nl.body)
-  check('newline rule: the Would confirm text is posted on one line, in the body and in the inline comment', nl.body.includes('\n  Would confirm it: first&#13;```&#10;swallowed\n') && nl.comments.some((c) => c.body.includes('\n\nCould not confirm. Would confirm it: first&#13;```&#10;swallowed')), [nl.body, nl.comments.map((c) => c.body)])
+  check('newline rule: a summary holding a carriage return and a fence is posted on one line', nl.body.includes('\n\nfirst&#13;&#96;&#96;&#96;&#10;swallowed\n\n'), nl.body)
+  check('newline rule: the Would confirm text is posted on one line, in the body and in the inline comment', nl.body.includes('\n  Would confirm it: first&#13;&#96;&#96;&#96;&#10;swallowed\n') && nl.comments.some((c) => c.body.includes('\n\nCould not confirm. Would confirm it: first&#13;&#96;&#96;&#96;&#10;swallowed')), [nl.body, nl.comments.map((c) => c.body)])
   check('newline rule: no line of the review body opens a fence, and none holds a carriage return', !nl.body.split('\n').some((l) => /^\s*```/.test(l)) && !nl.body.includes('\r'), nl.body)
-  check('newline rule: the inline comment\'s title is one line and keeps its dots', nl.comments.some((c) => c.body.includes('\n\n**first&#10;' + FORGED + '**\n\n')), nl.comments.map((c) => c.body))
+  check('newline rule: the inline comment\'s title is one line and keeps its dots', nl.comments.some((c) => c.body.includes('\n\n**first&#10;' + FORGED_POSTED + '**\n\n')), nl.comments.map((c) => c.body))
   // A set-aside line: the finder's summary and the verifier's ref, read as one text.
   {
     const covArgs = { ...baseArgs, models: { ...baseArgs.models, coverage: { model: 'm-cov', effort: 'xhigh' } } }
     const list = 'Reviewed.\n\n```json\n' + JSON.stringify([{ file: 'app/x.php', line: 3, summary: 'the real one', failure_scenario: 'f' }, { file: 'app/y.php', line: 9, summary: T5, failure_scenario: 'f' }]) + '\n```\n'
     const aside = await go('posted text: a line break in a set-aside line', covArgs, { reviews: [[f('R1-1', 'correctness')], []], commitIds: [['R1-1']], coverage: [list, list], coverageOut: [[{ index: 1, outcome: 'verified', ref: 'R1-1' }, { index: 2, outcome: 'refuted', ref: T6 }], [{ index: 1, outcome: 'settled', ref: 'R1-1' }, { index: 2, outcome: 'refuted', ref: T6 }]] })
     const body = review(aside.calls, 'post r1').body
-    check('newline rule: a set-aside line holding a line break in its summary and its ref is one line', body.includes('\n- `app/y.php:9` · first&#10;Redline round 9 · refuted: first&#13;```&#10;swallowed\n'), body)
+    check('newline rule: a set-aside line holding a line break in its summary and its ref is one line', body.includes('\n- `app/y.php:9` · first&#10;Redline round 9 · refuted: first&#13;&#96;&#96;&#96;&#10;swallowed\n'), body)
     check('newline rule: the block still closes after such a line, and no line opens Redline round or a fence', body.includes('swallowed\n\n</details>') && startsWith(body, 'Redline round').length === 0 && !body.split('\n').some((l) => /^\s*```/.test(l)), body)
     const handoffAside = comment(aside.calls, 'handoff comment')
-    check('newline rule: the handoff\'s set-aside line is one line too', handoffAside.includes('\n- `app/y.php:9` · first&#10;Redline round 9 · refuted: first&#13;```&#10;swallowed\n'), handoffAside)
+    check('newline rule: the handoff\'s set-aside line is one line too', handoffAside.includes('\n- `app/y.php:9` · first&#10;Redline round 9 · refuted: first&#13;&#96;&#96;&#96;&#10;swallowed\n'), handoffAside)
   }
   // The title's tail (decision 14): a title a later run reads back with a suffix's words at its end
   // was posted with its dot as a reference, reaches the reviewer with the dot, and is posted again
@@ -2705,15 +2714,15 @@ function samePrefix(name, first, second, n) {
         'Uses @' + WJ + 'param in a &lt;b> tag:\n\n```html\n<template v-if="a && b">@param</template>\n```\n\nafter &lt;i>x&lt;/i> @' + WJ + 'here &amp; more'],
       ['a one-line text is posted by the one-line rule, its span kept', 'one `<c>` line & ' + X, 'one `<c>` line &amp; ' + E],
       ['a dollar sign that ends a text, no span after it, is as written', 'costs 5$', 'costs 5$'],
-      ['a one-line text with a backtick left open keeps the span before it, as the one-line rule does', 'a `<c>` b ` open ' + X, 'a `<c>` b ` open ' + E],
-      ['a one-line text with a trigger is escaped whole, as the one-line rule does', 'see [a](/u) `<c>` ' + X, 'see [a](/u) `&lt;c>` ' + E],
+      ['a one-line text with a backtick left open keeps the span before it and writes that backtick as a reference, as the one-line rule does', 'a `<c>` b ` open ' + X, 'a `<c>` b &#96; open ' + E],
+      ['a one-line text with a trigger is escaped whole, its backticks written as references, as the one-line rule does', 'see [a](/u) `<c>` ' + X, 'see [a](/u) &#96;&lt;c>&#96; ' + E],
       ['a tilde fence is kept, its info string free to hold a backtick', X + '\n\n~~~ text `tick`\n' + X + '\n~~~\n\n' + X, E + '\n\n~~~ text `tick`\n' + X + '\n~~~\n\n' + E],
       ['a fence indented three is kept, and a longer run with spaces after it closes it', 'p ' + X + '\n   ```\n' + X + '\n````  \n' + X, 'p ' + E + '\n   ```\n' + X + '\n````  \n' + E],
       ['a shorter run does not close a fence', '````\n' + X + '\n```\n' + X + '\n````\n' + X, '````\n' + X + '\n```\n' + X + '\n````\n' + E],
       ['a run with words after it does not close a fence', '```\n' + X + '\n``` not a close\n' + X + '\n```\n' + X, '```\n' + X + '\n``` not a close\n' + X + '\n```\n' + E],
       ['a run of the other character does not close a fence', '```\n' + X + '\n~~~\n' + X + '\n```\n' + X, '```\n' + X + '\n~~~\n' + X + '\n```\n' + E],
       ['a run indented four does not close a fence', '```\n' + X + '\n    ```\n' + X + '\n```\n' + X, '```\n' + X + '\n    ```\n' + X + '\n```\n' + E],
-      ['a backtick run whose info string holds a backtick opens no fence', 'p\n\n``` a`b\n' + X + '\n\nq', 'p\n\n``` a`b\n' + E + '\n\nq'],
+      ['a backtick run whose info string holds a backtick opens no fence', 'p\n\n``` a`b\n' + X + '\n\nq', 'p\n\n&#96;&#96;&#96; a&#96;b\n' + E + '\n\nq'],
       ['a fence with no closing line is given one, at its own indent', 'p\n\n  ~~~\n' + X, 'p\n\n  ~~~\n' + X + '\n  ~~~'],
       ['a fence right after a paragraph line is kept', 'p ' + X + '\n```\n' + X + '\n```\nq ' + X, 'p ' + E + '\n```\n' + X + '\n```\nq ' + E],
       ['a fence whose info string holds a line separator is kept', 'p\n\n```a' + LS + 'b\n' + X + '\n```\n\n' + X, 'p\n\n```a' + LS + 'b\n' + X + '\n```\n\n' + E],
@@ -2725,20 +2734,20 @@ function samePrefix(name, first, second, n) {
       ['after a list marker an indented line is prose', '- item\n\n    ' + X, '- item\n\n    ' + E],
       ['after a footnote label an indented line is prose', '[^1]: note\n\n    ' + X, '[^1]: note\n\n    ' + E],
       ['a line of other white space is not a blank line', 'p\n' + WIDE + '\n    ' + X, 'p\n' + WIDE + '\n    ' + E],
-      ['a fence indented four under a list item sends the text into a quote, escaped whole, an empty line as a bare mark',
-        '- item `<c>`\n\n    ```\n    ' + X + '\n    ```\n\n' + X, '> - item `&lt;c>`\n>\n>     ```\n>     ' + E + '\n>     ```\n>\n> ' + E],
-      ['a fence indented by a tab does the same, the tab written as spaces', '- item\n\t~~~\n\t' + X, '> - item\n>     ~~~\n>     ' + E],
-      ['a fence indented two after a list marker does the same', '1. item\n  ```\n  ' + X + '\n  ```', '> 1. item\n>   ```\n>   ' + E + '\n>   ```'],
-      ['a fence indented one after a list marker does the same', '- item\n ```\n' + X + '\n ```', '> - item\n>  ```\n> ' + E + '\n>  ```'],
-      ['a fence indented two after a footnote label does the same', '[^n]: note\n  ```\n  ' + X + '\n  ```', '> [^n]: note\n>   ```\n>   ' + E + '\n>   ```'],
+      ['a fence indented four under a list item sends the text into a quote, escaped whole with its backticks kept, an empty line as a bare mark and a bare mark to end it',
+        '- item `<c>`\n\n    ```\n    ' + X + '\n    ```\n\n' + X, '> - item `&lt;c>`\n>\n>     ```\n>     ' + E + '\n>     ```\n>\n> ' + E + '\n>'],
+      ['a fence indented by a tab does the same, the tab written as spaces', '- item\n\t~~~\n\t' + X, '> - item\n>     ~~~\n>     ' + E + '\n>'],
+      ['a fence indented two after a list marker does the same', '1. item\n  ```\n  ' + X + '\n  ```', '> 1. item\n>   ```\n>   ' + E + '\n>   ```\n>'],
+      ['a fence indented one after a list marker does the same', '- item\n ```\n' + X + '\n ```', '> - item\n>  ```\n> ' + E + '\n>  ```\n>'],
+      ['a fence indented two after a footnote label does the same', '[^n]: note\n  ```\n  ' + X + '\n  ```', '> [^n]: note\n>   ```\n>   ' + E + '\n>   ```\n>'],
       ['a fence at column 0 after a list marker is kept', '- item ' + X + '\n```\n' + X + '\n```', '- item ' + E + '\n```\n' + X + '\n```'],
       ['with no list marker a fence indented two is kept', 'p\n  ```\n  ' + X + '\n  ```', 'p\n  ```\n  ' + X + '\n  ```'],
       ['a hyphen with no space after it is no list marker', '-item\n  ```\n  ' + X + '\n  ```', '-item\n  ```\n  ' + X + '\n  ```'],
       ['several lines that each pair their own spans keep them', 'one `' + X + '` two\n- item `' + X + '`\n> quote `' + X + '` ' + X, 'one `' + X + '` two\n- item `' + X + '`\n> quote `' + X + '` ' + E],
-      ['several lines with a backtick left open on one are escaped whole', 'a `<c>` b\nopen ` here ' + X, 'a `&lt;c>` b\nopen ` here ' + E],
-      ['several lines with a link on one are escaped whole', 'a `<c>` b\nsee [l](/u) ' + X, 'a `&lt;c>` b\nsee [l](/u) ' + E],
-      ['the rows of a table are escaped whole', '| a | `<c>` |\n|---|---|\n| ` ' + X + ' | ` |', '| a | `&lt;c>` |\n|---|---|\n| ` ' + E + ' | ` |'],
-      ['the rows of a table in a blockquote are escaped whole', '> | a | `<c>` |\n> |---|---|\n> | `x` | `y` |', '> | a | `&lt;c>` |\n> |---|---|\n> | `x` | `y` |'],
+      ['several lines with a backtick left open on one are escaped whole, their backticks written as references', 'a `<c>` b\nopen ` here ' + X, 'a &#96;&lt;c>&#96; b\nopen &#96; here ' + E],
+      ['several lines with a link on one are escaped whole', 'a `<c>` b\nsee [l](/u) ' + X, 'a &#96;&lt;c>&#96; b\nsee [l](/u) ' + E],
+      ['the rows of a table are escaped whole', '| a | `<c>` |\n|---|---|\n| ` ' + X + ' | ` |', '| a | &#96;&lt;c>&#96; |\n|---|---|\n| &#96; ' + E + ' | &#96; |'],
+      ['the rows of a table in a blockquote are escaped whole', '> | a | `<c>` |\n> |---|---|\n> | `x` | `y` |', '> | a | &#96;&lt;c>&#96; |\n> |---|---|\n> | &#96;x&#96; | &#96;y&#96; |'],
       ['a line of hyphens with no pipe is no table', 'title `<c>`\n---\nmore `<c>`', 'title `<c>`\n---\nmore `<c>`'],
       ['a carriage return, alone or before a newline, is a line break', 'p ' + X + '\r\n\r\n```\r' + X + '\r\n```', 'p ' + E + '\n\n```\n' + X + '\n```'],
       ['a code span between dollar signs is shown as code: the joiner\'s reference follows the dollar sign', 'see $`' + X + '`$ here\nand `<c>`', 'see $' + WJ + '`' + X + '`$ here\nand `<c>`'],
@@ -2759,7 +2768,7 @@ function samePrefix(name, first, second, n) {
       ['a first line of prose, then a fence', 'do this ' + X + ':\n\n```php\n' + X + '\n```', 'Proposed fix: do this ' + E + ':\n\n```php\n' + X + '\n```'],
       ['a first line that opens a fence starts a paragraph of its own', '```php\n' + X + '\n```', 'Proposed fix: \n\n```php\n' + X + '\n```'],
       ['a one-line fix', 'escape ' + X, 'Proposed fix: escape ' + E],
-      ['a fix escaped whole starts its quote on a line of its own', 'do:\n- a\n  ```\n  ' + X, 'Proposed fix: \n\n> do:\n> - a\n>   ```\n>   ' + E],
+      ['a fix escaped whole starts its quote on a line of its own', 'do:\n- a\n  ```\n  ' + X, 'Proposed fix: \n\n> do:\n> - a\n>   ```\n>   ' + E + '\n>'],
       ['a first line that reads as a list marker still counts as one', '- a\n\n    ' + X, 'Proposed fix: - a\n\n    ' + E],
     ]
     const fixIds = fixes.map((_, i) => `R1-${i + 1}`)
@@ -2773,7 +2782,7 @@ function samePrefix(name, first, second, n) {
     // after a text escaped whole that ends in a paragraph line: each starts after an empty line, so
     // GitHub draws none into the quote (decision 21; rendered in the plan's As built).
     const quote = 'Steps:\n- first\n  ```\n  ' + X + '\n  ```\n\nthe last line'
-    const quoted = '> Steps:\n> - first\n>   ```\n>   ' + E + '\n>   ```\n>\n> the last line'
+    const quoted = '> Steps:\n> - first\n>   ```\n>   ' + E + '\n>   ```\n>\n> the last line\n>'
     const ruled = await go('posted block: a rule reason in the inline comment', { ...baseArgs, askRules: [{ id: 'billing', when: { prose: 'the change alters what a customer is charged' }, reason: 'Finance <b> reviews @billing & more' }], decisions: { 'R1-1': { choice: 'Make the change by hand after the run', notes: 'The author makes it by hand.', date: '2026-11-30' } } }, { reviews: [[f('R1-1', 'correctness', { askRule: 'billing', description: quote, proposedFix: quote, confidence: 'unconfirmed', wouldConfirm: 'a test', outsideDiff: true })], []], askRule: { 'R1-1': 'billing' }, commitIds: [[]] })
     const ruledBody = (review(ruled.calls, 'post r1').comments[0] || {}).body || ''
     check('posted block: a rule\'s reason is escaped in the inline comment, beside the workflow\'s live mention', ruledBody.endsWith('\n\nThis one is left to @author: repository rule billing (Finance &lt;b> reviews @' + WJ + 'billing &amp; more).'), ruledBody)
@@ -2791,6 +2800,127 @@ function samePrefix(name, first, second, n) {
       const body = review(summed.calls, 'post r1').body
       check(`posted block: a summary that begins with ${what} opens no code block`, body.includes('\n\n' + want + '\n\n'), body)
     }
+  }
+
+  // Replies and the handoff (#88; decisions 3, 18 and 21 to 23 of its spec). A reply and a handoff
+  // line are composed from the workflow's own words and free text. Every free text goes through
+  // the rule: a commit subject, a rule's reason, a knownAs and a choice through the one-line rule,
+  // a reason, a why and a decision's restatement through the block rule. The workflow's own words
+  // do not, so `decided by: @login` and a mention inside a sentence the workflow wrote stay live.
+  // The record, the result and every prompt carry the same sentences plain. H is a free text as
+  // an agent or the person wrote it, P the same as posted.
+  {
+    const H = 'keeps <b> & @sam'
+    const P = 'keeps &lt;b> &amp; @' + WJ + 'sam'
+    const handoffOf = (r) => (pick(r.calls, 'handoff comment') ? comment(r.calls, 'handoff comment') : '')
+
+    // Each reply kind of a Redline round, with a one-line free text: a fix and its commit's subject,
+    // a decline and its reason, a deferral and its mitigation's commit, a decision and its
+    // restatement.
+    const kinds = await go('posted reply: each kind of a Redline round', { ...baseArgs, decisions: { 'R1-4': { choice: 'Keep it', notes: 'The author ' + H + '.', date: '2026-11-30' } }, deferrals: goAhead('R1-3') }, { reviews: [[f('R1-1', 'correctness'), f('R1-2', 'correctness'), f('R1-3', 'correctness'), f('R1-4', 'correctness')], []], decline: ['R1-2'], reason: { 'R1-2': 'the spec ' + H }, defer: ['R1-3'], ask: ['R1-4'], commitIds: [['redline: R1-1 ' + H, 'redline: R1-3 guard <i> for @sam', 'redline: R1-4 ' + H]] })
+    const said = (id) => replyFor(kinds.calls, 'push and reply r1', id)
+    check('posted reply: a fix names its commit with the subject escaped, the owner as written', kinds.res.status === 'done' && said('R1-1') === 'Redline round 1: fixed in 1bbbbbb (redline: R1-1 ' + P + '). · decided by: redline', [kinds.res.status, kinds.res.error, said('R1-1')])
+    check('posted reply: a decline\'s reason is escaped', said('R1-2') === 'Redline round 1: declined: the spec ' + P + ' · decided by: redline', said('R1-2'))
+    check('posted reply: a deferral\'s mitigation names its commit with the subject escaped', said('R1-3') === 'Redline round 1: deferred to #301. Mitigated in 2bbbbbb (redline: R1-3 guard &lt;i> for @' + WJ + 'sam). · decided by: redline', said('R1-3'))
+    check('posted reply: a decision\'s restatement is escaped, and its owner still mentions the person', said('R1-4') === 'Redline round 1: The author ' + P + '. Applied in 3bbbbbb (redline: R1-4 ' + P + '). · decided by: @author', said('R1-4'))
+    const kindsHandoff = handoffOf(kinds)
+    check('posted handoff: a decision\'s line and a decline\'s line escape the outcome\'s free text and keep the owner', kindsHandoff.includes('\n- **R1-4** title R1-4: The author ' + P + '. Applied in 3bbbbbb. · decided by: @author\n') && kindsHandoff.includes('\n- **R1-2** title R1-2: declined: the spec ' + P + ' · decided by: redline\n'), kindsHandoff)
+    check('posted handoff: the Commits list escapes each subject', kindsHandoff.endsWith('### Commits\n\n- 1bbbbbb redline: R1-1 ' + P + '\n- 2bbbbbb redline: R1-3 guard &lt;i> for @' + WJ + 'sam\n- 3bbbbbb redline: R1-4 ' + P), kindsHandoff)
+    const kindsSeen = pick(kinds.calls, 're-review r2').prompt
+    check('posted reply: the next round\'s reviewer is shown each outcome plain, as the round recorded it', kindsSeen.includes('"outcome": "declined: the spec ' + H + ' · decided by: redline"') && kindsSeen.includes('"outcome": "The author ' + H + '. Applied in 3bbbbbb. · decided by: @author"'), kindsSeen)
+    check('posted reply: the result holds every outcome plain, with no reference in it', !/&lt;|&amp;|&#8288;|&#96;/.test(JSON.stringify(kinds.res)) && kinds.res.decided.some((d) => d.outcome === 'declined: the spec ' + H + ' · decided by: redline'), kinds.res.decided)
+
+    // The other kinds: a finding the person did not pick, a decision with no restatement, whose
+    // choice stands in after the workflow's own mention, and a finding left under a repository
+    // rule, by the person and on autopilot, where the sentence that says who makes the change is
+    // the workflow's own and its mention stays live.
+    const picked = await go('posted reply: a finding not picked', { ...baseArgs, interrupt: 'review', selected: { act: ['R1-1'], dropped: { 'R1-2': 'Naming ' + H + '.' } } }, { reviews: [[f('R1-1', 'correctness'), f('R1-2', 'nit')], []], commitIds: [['R1-1']] })
+    check('posted reply: a not-picked reason is escaped, in the reply and on the handoff line', replyFor(picked.calls, 'push and reply r1', 'R1-2') === 'Redline round 1: not acted on in this run. Naming ' + P + '. · decided by: @author' && handoffOf(picked).includes('\n- **R1-2** title R1-2: not acted on in this run: Naming ' + P + '. · decided by: @author'), [replyFor(picked.calls, 'push and reply r1', 'R1-2'), handoffOf(picked)])
+    const chosen = await go('posted reply: a decision with no restatement', { ...baseArgs, decisions: { 'R1-1': { choice: 'Keep <b> & @sam', notes: '', date: '2026-11-30' } } }, { reviews: [[f('R1-1', 'correctness')], []], ask: ['R1-1'], commitIds: [['R1-1']] })
+    check('posted reply: a choice is escaped after the workflow\'s own mention of the person', replyFor(chosen.calls, 'push and reply r1', 'R1-1') === 'Redline round 1: @author chose: Keep &lt;b> &amp; @' + WJ + 'sam. Applied in 1bbbbbb (redline: R1-1 fix). · decided by: @author', replyFor(chosen.calls, 'push and reply r1', 'R1-1'))
+    const rules = [{ id: 'craft-config', when: { paths: ['config/project/**'] }, reason: 'Config <b> & @ops apply it' }]
+    const ruleP = 'Config &lt;b> &amp; @' + WJ + 'ops apply it'
+    const cfg = f('R1-1', 'correctness', { file: 'config/project/project.yaml', line: 3 })
+    const byHand = await go('posted reply: left under a rule, by the person', { ...baseArgs, askRules: rules, decisions: { 'R1-1': { choice: 'Make the change by hand after the run', notes: 'The author ' + H + ' by hand.', date: '2026-11-30' } } }, { reviews: [[cfg], []], commitIds: [[]] })
+    check('posted reply: a left finding escapes the rule\'s reason and the restatement', replyFor(byHand.calls, 'push and reply r1', 'R1-1') === 'Redline round 1: left to @author under repository rule craft-config (' + ruleP + '). The author ' + P + ' by hand. · decided by: @author', replyFor(byHand.calls, 'push and reply r1', 'R1-1'))
+    check('posted handoff: a Left to line escapes the rule\'s reason and the restatement', handoffOf(byHand).includes('\n- **R1-1** title R1-1: rule craft-config (' + ruleP + '); left to @author under repository rule craft-config: The author ' + P + ' by hand. · decided by: @author'), handoffOf(byHand))
+    const auto = await go('posted reply: left under a rule, on autopilot', { ...baseArgs, askRules: rules, interrupt: 'autopilot' }, { reviews: [[cfg], []], recommendation: { 'R1-1': 'Rename <b> for @sam & co.' }, commitIds: [[]] })
+    check('posted reply: on autopilot the workflow\'s own sentence keeps its mention live, around a rule reason that is escaped', replyFor(auto.calls, 'push and reply r1', 'R1-1') === 'Redline round 1: left to @author under repository rule craft-config (' + ruleP + '). Repository rule craft-config: ' + ruleP + '. No change made; @author makes it. · decided by: redline (autopilot)', replyFor(auto.calls, 'push and reply r1', 'R1-1'))
+    check('posted handoff: what Redline would have done is the shaper\'s text, escaped, before the outcome', handoffOf(auto).includes('\n- **R1-1** title R1-1: rule craft-config (' + ruleP + '); open: By hand: Rename &lt;b> for @' + WJ + 'sam &amp; co; left to @author under repository rule craft-config: Repository rule craft-config: ' + ruleP + '. No change made; @author makes it. · decided by: redline (autopilot)'), handoffOf(auto))
+    const autoLong = await go('posted reply: on autopilot, a recommendation of several lines', { ...baseArgs, askRules: rules, interrupt: 'autopilot' }, { reviews: [[cfg], []], recommendation: { 'R1-1': 'Rename it:\n\n- the <b> handle\n- for @sam' }, commitIds: [[]] })
+    check('posted handoff: after a recommendation of several lines the outcome starts a paragraph of the item, with no separator left before it', handoffOf(autoLong).includes('\n- **R1-1** title R1-1: rule craft-config (' + ruleP + '); open: By hand: Rename it:\n\n  - the &lt;b> handle\n  - for @' + WJ + 'sam\n\n  left to @author under repository rule craft-config: Repository rule craft-config: ' + ruleP + '. No change made; @author makes it. · decided by: redline (autopilot)'), handoffOf(autoLong))
+    check('posted reply: the autopilot\'s sentence is recorded plain', auto.res.decided.some((d) => d.outcome === 'left to @author under repository rule craft-config: Repository rule craft-config: Config <b> & @ops apply it. No change made; @author makes it. · decided by: redline (autopilot)'), auto.res.decided)
+
+    // A free text of several lines (the shaping defaults): its first line stays on the workflow's
+    // line, and whatever follows it starts a paragraph of its own, so a fence that ends the text
+    // cannot take the owner. A text the scan escapes whole is a quote on lines of its own
+    // (decision 21). On a handoff line every later line is indented two spaces, inside its item.
+    const fenceEnd = 'The guard is already there:\n\n```php\nif ($a < $b) { return; } // @sam\n```'
+    const doubt = 'Steps:\n- first\n  ```\n  <b>x</b> @param\n  ```\n\nthe last line'
+    const quote = '> Steps:\n> - first\n>   ```\n>   &lt;b>x&lt;/b> @' + WJ + 'param\n>   ```\n>\n> the last line\n>'
+    const long = await go('posted reply: reasons of several lines', baseArgs, { reviews: [[f('R1-1', 'correctness'), f('R1-2', 'correctness'), f('R1-3', 'correctness', { title: 'one ` open' })], []], decline: ['R1-1', 'R1-2', 'R1-3'], reason: { 'R1-1': fenceEnd, 'R1-2': doubt, 'R1-3': 'see `<b>x</b> @param` there' }, commitIds: [[]] })
+    check('posted reply: a reason that ends in a fence keeps its code as written, and the owner starts a paragraph of its own', long.res.status === 'done' && replyFor(long.calls, 'push and reply r1', 'R1-1') === 'Redline round 1: declined: ' + fenceEnd + '\n\n· decided by: redline', [long.res.status, long.res.error, replyFor(long.calls, 'push and reply r1', 'R1-1')])
+    check('posted reply: a reason escaped whole is a quote on lines of its own, and the owner follows it after an empty line', replyFor(long.calls, 'push and reply r1', 'R1-2') === 'Redline round 1: declined: \n\n' + quote + '\n\n· decided by: redline', replyFor(long.calls, 'push and reply r1', 'R1-2'))
+    const longHandoff = handoffOf(long)
+    check('posted handoff: an outcome of several lines stays inside its item, the owner in a paragraph of the item, the next item after it', longHandoff.includes('\n- **R1-1** title R1-1: declined: The guard is already there:\n\n  ```php\n  if ($a < $b) { return; } // @sam\n  ```\n\n  · decided by: redline\n- **R1-2** title R1-2: declined: \n\n' + quote.split('\n').map((l) => '  ' + l).join('\n') + '\n\n  · decided by: redline\n- **R1-3** '), longHandoff)
+    // Two free texts in one paragraph (decision 22): a backtick left open in the first is written
+    // as a reference, so it cannot pair with the opening backtick of a span in the second.
+    check('posted handoff: a title that leaves a backtick open cannot take a span of the reason after it', longHandoff.endsWith('\n- **R1-3** one &#96; open: declined: see `<b>x</b> @param` there · decided by: redline'), longHandoff)
+    const twice = await go('posted reply: two commits, and a title before a Would confirm line', baseArgs, { reviews: [[f('R1-1', 'correctness', { title: 'one ` open', confidence: 'unconfirmed', wouldConfirm: 'run `<b>x</b> @param` again' })], []], commitIds: [['redline: R1-1 fix ` tick', 'redline: R1-1 use `<b>x</b> @param`', 'redline: R1-1 last']] })
+    check('posted reply: a commit subject that leaves a backtick open cannot take a span of the next subject, in a list of three', replyFor(twice.calls, 'push and reply r1', 'R1-1') === 'Redline round 1: fixed in 1bbbbbb (redline: R1-1 fix &#96; tick), 2bbbbbb (redline: R1-1 use `<b>x</b> @param`) and 3bbbbbb (redline: R1-1 last). · decided by: redline', replyFor(twice.calls, 'push and reply r1', 'R1-1'))
+    check('posted text: a finding line whose title leaves a backtick open cannot take a span of its Would confirm line', review(twice.calls, 'post r1').body.includes('\n- **R1-1** · correctness · low · unconfirmed · `app/x.php:1` · one &#96; open\n  Would confirm it: run `<b>x</b> @param` again\n'), review(twice.calls, 'post r1').body)
+
+    // The earlier rounds' threads, and the handoff's Earlier rounds list: a resolved finding's why
+    // and a carried one's knownAs are escaped in the replies; the list reads the title and the why
+    // as one line, posts this run's outcome from its parts, and reposts an earlier reply as GitHub
+    // returned it, its later lines indented into the item (decision 18).
+    const oldReply = 'not acted on in this run. See:\n\n```\n<b> @old\n\tindented\n```\n\n· decided by: @author'
+    const earlier = [
+      prior('R1-1', 'none', { comment_id: 11, title: 'gone' }),
+      prior('R1-2', 'none', { comment_id: 12, title: 'tracked' }),
+      prior('R1-3', 'dropped', { comment_id: 13, title: 'old ` drop', reply: { id: 253, body: oldReply } }),
+      prior('R1-4', 'none', { comment_id: 14, title: 'again' }),
+    ]
+    const later = await go('posted reply: the earlier rounds\' threads', { ...baseArgs, firstRound: 2, priorFindings: earlier }, { reviews: [[f('R2-1', 'correctness', { carriedFrom: 'R1-2', knownAs: '#41 ' + H }), f('R2-2', 'correctness', { carriedFrom: 'R1-4' })], []], resolved: [[{ id: 'R1-1', why: 'It went away:\n\n- the <b> line\n- and @sam' }]], decline: ['R2-2'], reason: { 'R2-2': 'the spec ' + H }, commitIds: [[]] })
+    const heard = (id) => replyFor(later.calls, 'push and reply r2', id)
+    check('posted reply: a resolved finding\'s why of several lines is escaped, and the owner starts a paragraph of its own', later.res.status === 'done' && heard('R1-1') === 'Redline round 2: resolved; first reported as R1-1 in Redline round 1. It went away:\n\n- the &lt;b> line\n- and @' + WJ + 'sam\n\n· decided by: redline', [later.res.status, later.res.error, heard('R1-1')])
+    check('posted reply: a carried finding\'s knownAs is escaped', heard('R1-2') === 'Redline round 2: carried forward as R2-1; already tracked in #41 ' + P + ' · decided by: redline', heard('R1-2'))
+    check('posted reply: an earlier thread hears the outcome its finding got, escaped as in the finding\'s own reply', heard('R1-4') === 'Redline round 2: carried forward as R2-2; declined: the spec ' + P + ' · decided by: redline', heard('R1-4'))
+    check('posted handoff: Earlier rounds posts this run\'s outcome from its parts, and an earlier reply as read, its later lines indented into the item', handoffOf(later).includes('### Earlier rounds\n\n- **R1-1** gone: resolved: It went away:&#10;&#10;- the &lt;b> line&#10;- and @' + WJ + 'sam · decided by: redline\n- **R1-2** tracked: carried forward as R2-1: already tracked in #41 ' + P + '\n- **R1-3** old &#96; drop: already handled in round 1: not acted on in this run. See:\n\n  ```\n  <b> @old\n      indented\n  ```\n\n  · decided by: @author\n- **R1-4** again: carried forward as R2-2: declined: the spec ' + P + ' · decided by: redline'), handoffOf(later))
+
+    // A human review pass: a comment that asks for nothing is answered with the shaper's why.
+    const hf = { id: 'H1-1', file: 'app/x.php', line: 1, side: 'RIGHT', category: 'human', severity: 'medium', confidence: 'confirmed', title: 'comment H1-1', description: 'Nice.', proposedFix: '', needsDecision: false, knownAs: '', source: '@marcamos', commentId: 900, threadId: 900, reviewId: 7 }
+    const asksNothing = await go('posted reply: a comment that asks for nothing', { ...baseArgs, firstRound: 3, revise: { kind: 'human', n: 1, reviewer: 'marcamos', reviewIds: [7], body: '', specFolder: 'agent-os/specs/2026-10-20-1600-114-human-review-1', findings: [hf], commentIds: { 'H1-1': 900 }, posted: true } }, { reviews: [[]], none: ['H1-1'], recommendation: { 'H1-1': 'Nothing to change: it ' + H + '.' }, commitIds: [[]] })
+    check('posted reply: a no-change why is escaped', replyFor(asksNothing.calls, 'push and reply h1', 'H1-1').startsWith('Redline human review 1: no change requested. Nothing to change: it ' + P + '. · decided by: redline'), [asksNothing.res.status, asksNothing.res.error, replyFor(asksNothing.calls, 'push and reply h1', 'H1-1')])
+
+    // A value the workflow posts as code (decision 23; the spec's Table E): one helper writes it,
+    // in a run of backticks one longer than the longest in the value, with a space each side when
+    // the value begins or ends with one. A value with no backtick keeps one backtick each side,
+    // which every other pin of this file holds.
+    const one = 'app/a`b.php'
+    const two = 'app/a`@octocat <b>`b.php'
+    const span = 'uses `<b>x</b> @param` here'
+    const coded = await go('posted value: a path that holds backticks', { ...baseArgs, deferrals: goAhead('R1-1'), login: 'author', drift: { workflow: '', pinned: true, agents: ['`gen`/a.md', 'agents/x`'] } }, { reviews: [[f('R1-1', 'correctness', { file: one, title: span }), f('R1-2', 'correctness', { file: two, title: span }), f('R1-3', 'correctness', { file: '`gen`/x.php' })], []], postDrop: ['R1-1'], defer: ['R1-1'], decline: ['R1-2', 'R1-3'], prBody: { file: '/r/agent-os/specs/x/pr`body.md', updated: true, backup: '', copy: '' }, commitIds: [['R1-1']] })
+    const codedBody = review(coded.calls, 'post r1').body
+    check('posted value: a finding line holds a path with one backtick in a run of two, so the title\'s span stays code', coded.res.status === 'done' && codedBody.includes('\n- **R1-1** · correctness · low · confirmed · ``app/a`b.php:1`` · ' + span + '\n'), [coded.res.status, coded.res.error, codedBody])
+    check('posted value: a path with two backticks is one span, so the text between them is code', codedBody.includes('\n- **R1-2** · correctness · low · confirmed · ``app/a`@octocat <b>`b.php:1`` · ' + span + '\n'), codedBody)
+    check('posted value: a value that begins with a backtick has a space each side inside its run', codedBody.includes('\n- **R1-3** · correctness · low · confirmed · `` `gen`/x.php:1 `` · title R1-3\n'), codedBody)
+    check('posted value: a reply posted as an issue comment names the path the same way in its header', replyFor(coded.calls, 'push and reply r1', 'R1-1').startsWith('<!-- redline:R1-1 -->\n**R1-1** · ``app/a`b.php:1`` · from the Redline round 1 review body\n\n'), replyFor(coded.calls, 'push and reply r1', 'R1-1'))
+    const codedDraft = pick(coded.calls, 'file deferred r1').prompt
+    check('posted value: a drafted issue\'s Where line names the path the same way', codedDraft.includes('- **Where:** ``app/a`b.php:1``\\n'), codedDraft)
+    const codedHandoff = handoffOf(coded)
+    check('posted value: the handoff names changed agent files and the PR description\'s redraft the same way, a value that ends with a backtick padded too', codedHandoff.includes('Agent files changed during this run (`` `gen`/a.md ``, `` agents/x` ``): ') && codedHandoff.includes('with the redraft in ``agent-os/specs/x/pr`body.md``; '), codedHandoff)
+    // Four sites hold a value of the workflow's own, which no input reaches: a draft's path, twice,
+    // a round's spec folder, and the command with its login example. A value there never holds a
+    // backtick, so the posted bytes cannot show whether the site calls the helper; the source does.
+    check('posted value: the sites whose value is the workflow\'s own call the helper too', ['`deferred; the issue draft is at ${inCode(filed.path)}`', '` The issue draft is at ${inCode(filed.path)}.`', 'spec ${inCode(record.specFolder)}`', 'then run ${inCode(`/redline:redline-revise ${pr} review @<login>`)} with', 'such as ${inCode(`review @${login}`)}`'].every((call) => src.split(call).length === 2), 'workflows/redline-loop.js')
+    check('posted value: the handoff\'s command and login example go through the helper and read as before', codedHandoff.includes('then run `/redline:redline-revise 114 review @<login>` with the login of whoever replied, such as `review @author`.'), codedHandoff)
+    const covArgs = { ...baseArgs, models: { ...baseArgs.models, coverage: { model: 'm-cov', effort: 'xhigh' } } }
+    const listed = 'Reviewed.\n\n```json\n' + JSON.stringify([{ file: 'app/x.php', line: 3, summary: 'the real one', failure_scenario: 'f' }, { file: one, line: 9, summary: 'the summary `<b>x</b> @param` here', failure_scenario: 'f' }, { file: 'app/z.php', line: 4, summary: 'the same again', failure_scenario: 'f' }]) + '\n```\n'
+    const accounted = [{ index: 1, outcome: 'verified', ref: 'R1-1' }, { index: 2, outcome: 'refuted', ref: 'because' }, { index: 3, outcome: 'duplicate', ref: 'candidate 2' }]
+    const aside = await go('posted value: a set-aside line and its note', { ...covArgs, scope: 'correctness' }, { reviews: [[f('R1-1', 'correctness'), f('R1-2', 'nit', { file: one, title: span })], []], commitIds: [['R1-1']], coverage: [listed, listed], coverageOut: [accounted, [{ index: 1, outcome: 'settled', ref: 'R1-1' }, accounted[1], accounted[2]]] })
+    const asideBody = review(aside.calls, 'post r1').body
+    check('posted value: a set-aside line, the note of one collapsed into it, and a line declined under the scope name the path the same way', asideBody.includes('\n- ``app/a`b.php:9`` · the summary `<b>x</b> @param` here · refuted: because\n') && asideBody.includes('\n- `app/z.php:4` · the same again · duplicate: candidate 2 (candidate 2, ``app/a`b.php:9``: refuted)\n') && asideBody.includes('\n- R1-2 · ``app/a`b.php:1`` · ' + span + '\n'), asideBody)
   }
 
   // The agent files whose text is posted in a comment or a reply carry the backtick sentence,
@@ -3694,7 +3824,7 @@ function samePrefix(name, first, second, n) {
     const filedMulti = await go('filing: drafts whose fields hold line breaks and fenced blocks', { ...baseArgs, deferrals: goAhead('R1-1', 'R1-2') }, { reviews: [[f('R1-1', 'correctness'), f('R1-2', 'correctness')], []], defer: ['R1-1', 'R1-2'], drafts: multi, commitIds: [['R1-1', 'R1-2']] })
     const [m1, m2] = draftsOf(filedMulti)
     check('filing: a fenced block in found, why and fullFix is filed as written, the prose around it escaped, an item\'s later lines indented two (#101)', Boolean(m1) && m1.content === `# Lock R1-1\n\nThe label prints ${E}:\n\n\`\`\`html\n${code}\n\`\`\`\n\nand so does ${E}.\n\n- **Where:** \`app/x.php:1\`\n- **Why it is not fixed in #114:** Because ${E}:\n\n  \`\`\`html\n  ${code}\n  \`\`\`\n\n  stays as it is.\n- **Proposed fix:** \n\n  \`\`\`html\n  ${code}\n  \`\`\`\n\nDeferred from pull request #114 by Redline (round 1, finding R1-1).\n`, [filedMulti.res.status, filedMulti.res.error, m1 && m1.content])
-    check('filing: in an item a block indented by a tab keeps its four columns, and a text escaped whole is quoted on lines of its own', Boolean(m2) && m2.content === `# Lock R1-2\n\nfound\n\n- **Where:** \`app/x.php:1\`\n- **Why it is not fixed in #114:** because:\n\n      ${X}\n- **Proposed fix:** \n\n  > do:\n  > - a\n  >   \`\`\`\n  >   ${E}\n\nDeferred from pull request #114 by Redline (round 1, finding R1-2).\n`, m2 && m2.content)
+    check('filing: in an item a block indented by a tab keeps its four columns, and a text escaped whole is quoted on lines of its own', Boolean(m2) && m2.content === `# Lock R1-2\n\nfound\n\n- **Where:** \`app/x.php:1\`\n- **Why it is not fixed in #114:** because:\n\n      ${X}\n- **Proposed fix:** \n\n  > do:\n  > - a\n  >   \`\`\`\n  >   ${E}\n  >\n\nDeferred from pull request #114 by Redline (round 1, finding R1-2).\n`, m2 && m2.content)
   }
   // The title is made safe as plain text: one line, no control characters, at most 256 characters.
   const lined = await go('filing: a title over two lines with a tab and a control character', filedArgs, { ...scenario, drafts: { 'R1-1': { title: '  Back off\r\nretries\tin the\x07 client\x1b[0m  ' } } })
@@ -4522,9 +4652,12 @@ function samePrefix(name, first, second, n) {
 
   // Drop: nothing is filed and nothing else changes, so the mitigation still ships; it is the person's decision.
   const why = '@author does not want this tracked: the client is replaced next quarter.'
+  // The same reason as a reply and the handoff post it (#88): it is the session's restatement, a
+  // free text, so the login it names is not a mention; the owner after it is the workflow's.
+  const whyPosted = '@' + WJ + 'author does not want this tracked: the client is replaced next quarter.'
   const droppedRun = await go('stop: the person drops the draft', { ...baseArgs, deferrals: { 'R1-1': answer('drop', { notes: why }) } }, only)
-  check('stop: a dropped draft is not filed, its mitigation still ships and buys the round, and the reply gives the person\'s reason', droppedRun.res.status === 'done' && !labels(droppedRun.calls).some((l) => l.startsWith('file deferred')) && droppedRun.res.rounds.length === 2 && replyFor(droppedRun.calls, 'push and reply r1', 'R1-1') === `Redline round 1: ${why} No issue was opened. Mitigated in 1bbbbbb (redline: R1-1 fix). · decided by: @author`, [droppedRun.res.status, labels(droppedRun.calls), replyFor(droppedRun.calls, 'push and reply r1', 'R1-1')])
-  check('stop: a dropped draft is listed as overruled by the person, never under Deferred, and the result holds no deferred item', bodyOf(droppedRun).includes(`### Overruled by @author (1)\n\n- **R1-1** title R1-1: ${why} No issue was opened. Mitigated in 1bbbbbb. · decided by: @author\n`) && !bodyOf(droppedRun).includes('### Deferred') && bodyOf(droppedRun).includes('1 item: 1 overruled by @author;') && (droppedRun.res.deferred || []).length === 0 && JSON.stringify(droppedRun.res.decided.map((d) => [d.id, d.kind, d.overruled, d.decidedBy])) === '[["R1-1","decided",true,"@author"]]', [bodyOf(droppedRun), droppedRun.res.decided])
+  check('stop: a dropped draft is not filed, its mitigation still ships and buys the round, and the reply gives the person\'s reason', droppedRun.res.status === 'done' && !labels(droppedRun.calls).some((l) => l.startsWith('file deferred')) && droppedRun.res.rounds.length === 2 && replyFor(droppedRun.calls, 'push and reply r1', 'R1-1') === `Redline round 1: ${whyPosted} No issue was opened. Mitigated in 1bbbbbb (redline: R1-1 fix). · decided by: @author`, [droppedRun.res.status, labels(droppedRun.calls), replyFor(droppedRun.calls, 'push and reply r1', 'R1-1')])
+  check('stop: a dropped draft is listed as overruled by the person, never under Deferred, and the result holds no deferred item', bodyOf(droppedRun).includes(`### Overruled by @author (1)\n\n- **R1-1** title R1-1: ${whyPosted} No issue was opened. Mitigated in 1bbbbbb. · decided by: @author\n`) && !bodyOf(droppedRun).includes('### Deferred') && bodyOf(droppedRun).includes('1 item: 1 overruled by @author;') && (droppedRun.res.deferred || []).length === 0 && JSON.stringify(droppedRun.res.decided.map((d) => [d.id, d.kind, d.overruled, d.decidedBy])) === '[["R1-1","decided",true,"@author"]]', [bodyOf(droppedRun), droppedRun.res.decided])
   const droppedBare = await go('stop: the person drops a draft that ships nothing, giving no reason', { ...baseArgs, deferrals: { 'R1-1': answer('drop') } }, { reviews: [[f('R1-1', 'correctness')]], defer: ['R1-1'], mitigations: { 'R1-1': '' }, commitIds: [[]] })
   check('stop: a dropped draft with no mitigation changes nothing, and a drop with no reason says only that the person does not want it tracked', droppedBare.res.status === 'done' && droppedBare.res.rounds.length === 1 && replyFor(droppedBare.calls, 'push and reply r1', 'R1-1') === 'Redline round 1: @author does not want this tracked. No issue was opened. · decided by: @author', [droppedBare.res.status, droppedBare.res.error, replyFor(droppedBare.calls, 'push and reply r1', 'R1-1')])
 
@@ -4551,8 +4684,8 @@ function samePrefix(name, first, second, n) {
   // A drop of a deferral the person chose keeps the call's decision and its commit, then gives the
   // drop's own reason, and is listed as overruled, as a drop of Redline's deferral is (#97, R4-3).
   const chosenDropped = await go('stop: a deferral the person chose, its draft dropped', { ...baseArgs, decisions: mitigate, deferrals: { 'R1-2': answer('drop', { notes: why }) } }, chosenScenario)
-  const chosenDropLine = `Defer the rewrite behind a guard. Applied in 2bbbbbb. ${why} No issue was opened. · decided by: @author`
-  check('stop: a dropped draft of a deferral the person chose is not filed, and its reply gives the decision, its commit, then the drop\'s reason', chosenDropped.res.status === 'done' && !labels(chosenDropped.calls).some((l) => l.startsWith('file deferred')) && replyFor(chosenDropped.calls, 'push and reply r1', 'R1-2') === `Redline round 1: Defer the rewrite behind a guard. Applied in 2bbbbbb (redline: R1-2 fix). ${why} No issue was opened. · decided by: @author`, [chosenDropped.res.status, chosenDropped.res.error, replyFor(chosenDropped.calls, 'push and reply r1', 'R1-2')])
+  const chosenDropLine = `Defer the rewrite behind a guard. Applied in 2bbbbbb. ${whyPosted} No issue was opened. · decided by: @author`
+  check('stop: a dropped draft of a deferral the person chose is not filed, and its reply gives the decision, its commit, then the drop\'s reason', chosenDropped.res.status === 'done' && !labels(chosenDropped.calls).some((l) => l.startsWith('file deferred')) && replyFor(chosenDropped.calls, 'push and reply r1', 'R1-2') === `Redline round 1: Defer the rewrite behind a guard. Applied in 2bbbbbb (redline: R1-2 fix). ${whyPosted} No issue was opened. · decided by: @author`, [chosenDropped.res.status, chosenDropped.res.error, replyFor(chosenDropped.calls, 'push and reply r1', 'R1-2')])
   check('stop: a dropped draft of a deferral the person chose is listed and counted as overruled, not as put to them', bodyOf(chosenDropped).includes(`### Overruled by @author (1)\n\n- **R1-2** title R1-2: ${chosenDropLine}\n`) && !bodyOf(chosenDropped).includes('### Put to @author') && bodyOf(chosenDropped).includes('1 overruled by @author;') && JSON.stringify(chosenDropped.res.decided.filter((d) => d.id === 'R1-2').map((d) => [d.kind, d.overruled, d.decidedBy])) === '[["decided",true,"@author"]]', [bodyOf(chosenDropped), chosenDropped.res.decided])
   const chosenDroppedBare = await go('stop: a deferral the person chose, its draft dropped with no reason', { ...baseArgs, decisions: mitigate, deferrals: { 'R1-2': answer('drop') } }, chosenScenario)
   check('stop: a drop of a deferral the person chose that gives no reason says only that the person does not want it tracked', replyFor(chosenDroppedBare.calls, 'push and reply r1', 'R1-2') === 'Redline round 1: Defer the rewrite behind a guard. Applied in 2bbbbbb (redline: R1-2 fix). @author does not want this tracked. No issue was opened. · decided by: @author', [chosenDroppedBare.res.status, chosenDroppedBare.res.error, replyFor(chosenDroppedBare.calls, 'push and reply r1', 'R1-2')])
@@ -4566,7 +4699,7 @@ function samePrefix(name, first, second, n) {
   const chosenHeldUnbuilt = await go('end: a deferral the person chose, its mitigation not built, held to the end', { ...baseArgs, deferAt: 'end', decisions: mitigate }, { ...chosenScenario, commitIds: [['R1-1']] })
   check('end: the held draft of a deferral whose planned mitigation was not built says nothing shipped, and still lists the planned files', chosenHeldUnbuilt.res.status === 'handoff' && heldShown(chosenHeldUnbuilt) === '["R1-2",false,"",["app/x.php"]]', [chosenHeldUnbuilt.res.status, chosenHeldUnbuilt.res.error, heldShown(chosenHeldUnbuilt)])
   const chosenDroppedAtEnd = await go('end: a deferral the person chose, its draft dropped at the end', { ...baseArgs, deferAt: 'end', decisions: mitigate, deferrals: { 'R1-2': answer('drop', { notes: why }) } }, chosenScenario)
-  check('end: a dropped draft of a deferral the person chose gives the drop\'s reason in its late reply and is listed as overruled', chosenDroppedAtEnd.res.status === 'done' && replyFor(chosenDroppedAtEnd.calls, 'deferred replies r1', 'R1-2') === `Redline round 1: Defer the rewrite behind a guard. Applied in 2bbbbbb (redline: R1-2 fix). ${why} No issue was opened. · decided by: @author` && bodyOf(chosenDroppedAtEnd).includes(`### Overruled by @author (1)\n\n- **R1-2** title R1-2: ${chosenDropLine}\n`) && !bodyOf(chosenDroppedAtEnd).includes('### Put to @author') && JSON.stringify(chosenDroppedAtEnd.res.decided.filter((d) => d.id === 'R1-2').map((d) => [d.kind, d.overruled])) === '[["decided",true]]', [chosenDroppedAtEnd.res.status, chosenDroppedAtEnd.res.error, replyFor(chosenDroppedAtEnd.calls, 'deferred replies r1', 'R1-2'), bodyOf(chosenDroppedAtEnd), chosenDroppedAtEnd.res.decided])
+  check('end: a dropped draft of a deferral the person chose gives the drop\'s reason in its late reply and is listed as overruled', chosenDroppedAtEnd.res.status === 'done' && replyFor(chosenDroppedAtEnd.calls, 'deferred replies r1', 'R1-2') === `Redline round 1: Defer the rewrite behind a guard. Applied in 2bbbbbb (redline: R1-2 fix). ${whyPosted} No issue was opened. · decided by: @author` && bodyOf(chosenDroppedAtEnd).includes(`### Overruled by @author (1)\n\n- **R1-2** title R1-2: ${chosenDropLine}\n`) && !bodyOf(chosenDroppedAtEnd).includes('### Put to @author') && JSON.stringify(chosenDroppedAtEnd.res.decided.filter((d) => d.id === 'R1-2').map((d) => [d.kind, d.overruled])) === '[["decided",true]]', [chosenDroppedAtEnd.res.status, chosenDroppedAtEnd.res.error, replyFor(chosenDroppedAtEnd.calls, 'deferred replies r1', 'R1-2'), bodyOf(chosenDroppedAtEnd), chosenDroppedAtEnd.res.decided])
 
   // A reshape that changes a draft the person answered raises it once more, as its next version;
   // an answer to the later version passes the round's first stop too.
@@ -4619,8 +4752,8 @@ function samePrefix(name, first, second, n) {
   check('end: the held reply says where the item went, and is posted with no push', replyFor(filedAtEnd.calls, 'deferred replies r1', 'R1-2') === 'Redline round 1: deferred to #301. · decided by: redline' && promptOf(filedAtEnd, 'deferred replies r1').includes('Step 1. Do not push (the round pushed its commits when it ended; these are the replies its deferred items waited for).'), [replyFor(filedAtEnd.calls, 'deferred replies r1', 'R1-2'), promptOf(filedAtEnd, 'deferred replies r1').slice(0, 900)])
   check('end: the handoff and the result carry the number, and the item\'s thread is swept with its late reply', bodyOf(filedAtEnd).includes('### Deferred (1)\n\n- **R1-2** title R1-2: deferred to #301 · decided by: redline\n') && bodyOf(filedAtEnd).includes('2 items: 1 fixed, 1 deferred;') && ((filedAtEnd.res.deferred || [])[0] || {}).number === 301 && ((filedAtEnd.res.rounds[0] || {}).outcomes || {})['R1-2'] === 'deferred to #301 · decided by: redline' && promptOf(filedAtEnd, 'resolve threads').includes('- R1-2 (round 1): comments 101, 250'), [bodyOf(filedAtEnd), filedAtEnd.res.deferred, promptOf(filedAtEnd, 'resolve threads')])
   const droppedAtEnd = await go('end: the person drops the draft at the end', { ...covArgs, deferrals: { 'R1-2': answer('drop', { notes: why }) } }, ended)
-  check('end: a draft dropped at the end is not filed, and its late reply gives the person\'s reason', droppedAtEnd.res.status === 'done' && !labels(droppedAtEnd.calls).some((l) => l.startsWith('file deferred')) && replyFor(droppedAtEnd.calls, 'deferred replies r1', 'R1-2') === `Redline round 1: ${why} No issue was opened. · decided by: @author`, [droppedAtEnd.res.status, labels(droppedAtEnd.calls).slice(-8), replyFor(droppedAtEnd.calls, 'deferred replies r1', 'R1-2')])
-  check('end: a draft dropped at the end is counted and listed as overruled by the person, never as deferred', bodyOf(droppedAtEnd).includes('2 items: 1 fixed, 1 overruled by @author;') && bodyOf(droppedAtEnd).includes(`### Overruled by @author (1)\n\n- **R1-2** title R1-2: ${why} No issue was opened. · decided by: @author\n`) && !bodyOf(droppedAtEnd).includes('### Deferred') && (droppedAtEnd.res.deferred || []).length === 0 && JSON.stringify(droppedAtEnd.res.decided.filter((d) => d.id === 'R1-2').map((d) => [d.kind, d.overruled, d.decidedBy])) === '[["decided",true,"@author"]]', [bodyOf(droppedAtEnd), droppedAtEnd.res.decided])
+  check('end: a draft dropped at the end is not filed, and its late reply gives the person\'s reason', droppedAtEnd.res.status === 'done' && !labels(droppedAtEnd.calls).some((l) => l.startsWith('file deferred')) && replyFor(droppedAtEnd.calls, 'deferred replies r1', 'R1-2') === `Redline round 1: ${whyPosted} No issue was opened. · decided by: @author`, [droppedAtEnd.res.status, labels(droppedAtEnd.calls).slice(-8), replyFor(droppedAtEnd.calls, 'deferred replies r1', 'R1-2')])
+  check('end: a draft dropped at the end is counted and listed as overruled by the person, never as deferred', bodyOf(droppedAtEnd).includes('2 items: 1 fixed, 1 overruled by @author;') && bodyOf(droppedAtEnd).includes(`### Overruled by @author (1)\n\n- **R1-2** title R1-2: ${whyPosted} No issue was opened. · decided by: @author\n`) && !bodyOf(droppedAtEnd).includes('### Deferred') && (droppedAtEnd.res.deferred || []).length === 0 && JSON.stringify(droppedAtEnd.res.decided.filter((d) => d.id === 'R1-2').map((d) => [d.kind, d.overruled, d.decidedBy])) === '[["decided",true,"@author"]]', [bodyOf(droppedAtEnd), droppedAtEnd.res.decided])
   // Nothing is filed once Finish's read of the highest posted round refuses (#81).
   const rerun = await go('end: finishing from a re-run earlier round', { ...covArgs, deferrals: { 'R1-2': answer('file') } }, { ...ended, lastPosted: 7 })
   check('end: when the round check refuses, nothing is filed and no held reply is posted', rerun.res.status === 'error' && rerun.res.stage === 'finish' && labels(rerun.calls).slice(-1)[0] === 'last round' && !labels(rerun.calls).some((l) => l.startsWith('file deferred') || l.startsWith('deferred replies')), [rerun.res.status, rerun.res.stage, labels(rerun.calls).slice(-3)])
@@ -5226,6 +5359,17 @@ function samePrefix(name, first, second, n) {
   const dropAnswer = { 'R1-1': { action: 'drop', title: '', notes: dropNotes, date: '2026-11-24', draft: 1 } }
   const droppedRun = await go('left: the person picks Defer to an issue and then drops the draft', { ...ruleArgs, decisions: pickOf(DEFER, tracked), deferrals: dropAnswer }, deferredUnderRule)
   check('left: a dropped draft files nothing, its reply gives the decision and then the drop, and the thread stays open', droppedRun.res.status === 'done' && filedCalls(droppedRun).length === 0 && replyFor(droppedRun.calls, 'push and reply r1', 'R1-1') === `Redline round 1: ${LEFT} (${reason}). ${tracked} ${dropNotes} No issue was opened. · decided by: @author` && !bodyOf(droppedRun).includes('### Deferred') && bodyOf(droppedRun).includes('\n\nResolved 0 threads; 1 left open: R1-1 (repository rule craft-config).\n') && JSON.stringify((droppedRun.res.decided || []).filter((d) => d.id === 'R1-1').map((d) => [d.kind, d.overruled])) === '[["left",false]]', [detail(droppedRun), replyFor(droppedRun.calls, 'push and reply r1', 'R1-1'), bodyOf(droppedRun).slice(0, 400)])
+
+  // The same reply with free text of several lines (#88): the decision's restatement runs over
+  // several lines, so what follows it starts a paragraph of its own, and there the drop's reason is
+  // the first thing on its line. It is then read as a block from its first line: a run of tildes
+  // that begins it is a fence, which is given its closing line and takes nothing after it. The
+  // handoff posts the same parts inside the finding's item.
+  const longNotes = 'Track it:\n\n- in an issue <b>\n- after the merge, @sam'
+  const hostile = await go('left: a decision of several lines, then a dropped draft whose reason begins with a fence run', { ...ruleArgs, askRules: [{ ...rules[0], reason: 'Config <b> & @ops' }], decisions: pickOf(DEFER, longNotes), deferrals: { 'R1-1': { action: 'drop', title: '', notes: '~~~ not now & never', date: '2026-11-30', draft: 1 } } }, deferredUnderRule)
+  const hostileReply = replyFor(hostile.calls, 'push and reply r1', 'R1-1')
+  check('left: after a restatement of several lines the drop\'s reason begins a paragraph and is read as a block, and the workflow\'s words after it start their own', hostile.res.status === 'done' && hostileReply === `Redline round 1: ${LEFT} (Config &lt;b> &amp; @${WJ}ops). Track it:\n\n- in an issue &lt;b>\n- after the merge, @${WJ}sam\n\n~~~ not now & never\n~~~\n\nNo issue was opened. · decided by: @author`, [detail(hostile), hostileReply])
+  check('left: the handoff posts the same parts inside the finding\'s item, every later line indented two', bodyOf(hostile).includes(`\n- **R1-1** title R1-1: rule craft-config (Config &lt;b> &amp; @${WJ}ops); ${LEFT}: Track it:\n\n  - in an issue &lt;b>\n  - after the merge, @${WJ}sam\n\n  ~~~ not now & never\n  ~~~\n\n  No issue was opened. · decided by: @author`), bodyOf(hostile))
 
   // Raised at the end of the run: the round holds the draft and its reply, the run stops once
   // before Finish, and the answer completes the left finding's outcome there.

@@ -280,7 +280,7 @@ As planned. The Evidence in `shape.md` was generated from the scratch cases, not
 - M7, a carriage return left as written: 9 failed. M8, a newline left as written: 15 failed.
 - M9, `readBack` not decoding the dot's reference: 2 failed. M10, not decoding the line break's references: 3 failed.
 
-### Task 3: the block rule (2026-11-30)
+### Task 3: the block rule (2026-11-30, `faa66da`)
 
 **The task stopped for the user, as the plan says for a leaking row.** Before the rule was built, the scratch copy of the planned rule was run over new hostile rows and through GitHub's renderer. It posted a live tag or a live mention in rows the shaping corpus did not hold:
 
@@ -934,3 +934,363 @@ Seven pins held before the rule was built and are seen red here: a fence indente
 - **a fence, info string math\ x (a backslash)**: nothing live
   - in: ````"```math\\ x\n<b>x</b> @param\n```"````
   - out: `<pre lang="math\"><code>&lt;b&gt;x&lt;/b&gt; @param\n</code></pre>`
+
+### Task 4: replies and the handoff (2026-11-30)
+
+**The task stopped for the user before it was built.** The plan mapped each free part of a reply and of a handoff line through the rule on its own. Rendered that way, two free texts in one paragraph leak: a backtick left open in the first pairs with the opening backtick of a code span in the second, and that span's text is live. It is live at 0.5.1 too, on #87's lines: a finding line whose title leaves a backtick open, with a span on its Would confirm line. Three questions were put, one at a time; the answers are decisions 22 and 23 in `shape.md`, and the third, where `place`'s rule lives, is recorded under decision 23.
+
+**Red, then green.** With the pins written and the earlier pins edited, `node tests/loop-test.mjs` run against the workflow file as Task 3 committed it printed `2126 checks passed, 87 failed`. As built it prints `2213 checks passed, 0 failed`.
+
+**What was built.**
+
+- **The rule.** `inert` writes every backtick outside a code span as `&#96;`, and `readBack` turns it back. A quoted text keeps its backticks and ends with a bare `>` line. `inCode` writes a value as code, and twelve sites call it.
+- **Sentences as parts.** A reply (`replyBody`) and an outcome (`outcomeParts`) are lists of parts: the workflow's own words, a free text of any length (`said`), a one-line field (`field`), a text reposted as read (`asRead`). `plainSentence` joins them as written, for the record, the result and every prompt. `postedSentence` posts them: a field and a one-line text through the one-line rule, a text of several lines through the block rule, and whatever follows such a text in a paragraph of its own.
+- **The handoff.** Every list line, the Left to lines and the Earlier rounds lines are posted from parts, as list items. The parts of each finding's outcome are kept in a map beside the round's record. The Commits list escapes each subject.
+- **The earlier threads.** A resolved finding's why and a carried finding's knownAs are escaped in their replies.
+
+**Where it differs from the plan.**
+
+- **A backtick outside a code span is a reference** (decision 22). The plan had no such rule. It changes #87's lines, the one-line rule of Task 2 and the block rule of Task 3: `postedText`, `readBack`, the dollar clause, `unfenced`, and a quote's last line.
+- **A value in backticks goes through `inCode`** (decision 23). The plan had no such helper. `prior-findings` reads a path off the finding line, so until Task 5 teaches it the longer run, a finding whose path holds a backtick is not read back; it was not read back before either, since the reader's pattern stops at the first backtick.
+- **A text of several lines posts its first line on the workflow's line, as planned,** and the block rule reads that line alone: every part before it on the line is closed by decision 22, and the workflow's own backticks come in pairs.
+- **A sentence carried as a decision's notes is posted from its parts,** through a map keyed by the sentence. The plan said only that the workflow's own mention inside such a sentence stays as written.
+- **The posted outcome is kept as parts, not as a second string,** so a handoff line composes the title, the outcome and its paragraphs in one pass.
+- **The sentence for a left finding nobody decided is left as it was.** No scenario reaches it: every such finding is decided by the person or by the autopilot before its outcome is written.
+- **Pins that held before the task** are seen red under a mutation: the three that say the record, the result and the next reviewer's prompt hold an outcome plain (R23), and the command and login example (T11).
+- **Four sites hold a value of the workflow's own** (a draft's path, twice, a round's spec folder, the command with its login example). No input reaches them, so no posted byte shows whether they call the helper; one check reads the source for the five calls instead.
+
+**Clauses dropped because no sentence reaches them:** a field, and a reposted text, that begin a paragraph (each always follows words of the workflow's on its line); a guard that only free parts can end with a line break (the workflow's words and a field never hold one).
+
+**Mutations.** 73, each run through the harness loaded against a mutated copy in the temp directory. Each printed a count and went red on the code as built. T is the rule, V the sites of `inCode`, S the composer, R the sentences.
+
+- R01, a commit subject in a reply is the workflows own words: `2209 checks passed, 4 failed`
+- R02, a decline reason in a reply is the workflows own words: `2210 checks passed, 3 failed`
+- R03, a decline reason on a handoff line is the workflows own words: `2210 checks passed, 3 failed`
+- R04, a not-picked reason in a reply is the workflows own words: `2212 checks passed, 1 failed`
+- R05, a not-picked reason on a handoff line is the workflows own words: `2212 checks passed, 1 failed`
+- R06, a no-change why in a reply is the workflows own words: `2212 checks passed, 1 failed`
+- R07, a rule reason in a reply is the workflows own words: `2210 checks passed, 3 failed`
+- R08, a left findings notes in a reply are the workflows own words: `2210 checks passed, 3 failed`
+- R09, a left findings notes on a handoff line are the workflows own words: `2209 checks passed, 4 failed`
+- R10, a restatement is the workflows own words: `2206 checks passed, 7 failed`
+- R11, a choice is the workflows own words: `2212 checks passed, 1 failed`
+- R12, the autopilot sentence about a rule is one free text: `2208 checks passed, 5 failed`
+- R13, the rule reason inside the autopilot sentence is the workflows own words: `2210 checks passed, 3 failed`
+- R15, the sentence for a draft dropped with no reason is one free text: `2212 checks passed, 1 failed`
+- R16, a drop reason is the workflows own words: `2208 checks passed, 5 failed`
+- R17, a resolved why in a reply is the workflows own words: `2212 checks passed, 1 failed`
+- R18, a knownAs in a reply is the workflows own words: `2212 checks passed, 1 failed`
+- R19, a handoff line posts the outcome plain: `2205 checks passed, 8 failed`
+- R20, a handoff line posts the title as written: `2209 checks passed, 4 failed`
+- R21, a handoff line is not an item: `2212 checks passed, 1 failed`
+- R22, an outcomes parts are not kept: `2200 checks passed, 13 failed`
+- R23, the record holds the outcome as posted: `2210 checks passed, 3 failed`
+- R24, a Left to line posts the rule reason as written: `2209 checks passed, 4 failed`
+- R25, a Left to line posts what Redline would have done as written: `2211 checks passed, 2 failed`
+- R26, a Left to line posts the outcome plain: `2209 checks passed, 4 failed`
+- R27, an Earlier rounds line posts its one text as written: `2211 checks passed, 2 failed`
+- R28, an Earlier rounds line posts this runs outcome plain: `2212 checks passed, 1 failed`
+- R29, an Earlier rounds line puts an earlier reply through the rule: `2210 checks passed, 3 failed`
+- R30, the Commits list posts a subject as written: `2212 checks passed, 1 failed`
+- S01, words after a text of several lines stay on its last line: `2206 checks passed, 7 failed`
+- S02, words that start a paragraph keep their leading space: `2206 checks passed, 7 failed`
+- S03, words that start a paragraph keep a leading semicolon: `2212 checks passed, 1 failed`
+- S04, words that start a paragraph of an item are not indented: `2210 checks passed, 3 failed`
+- S05, a free text that starts a paragraph is posted as if it followed words: `2211 checks passed, 2 failed`
+- S06, a free text of several lines goes through the one-line rule: `2206 checks passed, 7 failed`
+- S07, a free text of several lines is not laid in its item: `2210 checks passed, 3 failed`
+- S08, a free text of several lines is not after the workflow words: `2212 checks passed, 1 failed`
+- S09, nothing ever starts a paragraph: `2206 checks passed, 7 failed`
+- S10, a reposted text is not laid in its item: `2212 checks passed, 1 failed`
+- S11, a reposted text has its first line indented too: `2209 checks passed, 4 failed`
+- S12, a reposted text goes through the rule: `2210 checks passed, 3 failed`
+- S13, an item indents its empty lines: `2212 checks passed, 1 failed`
+- S14, an item line keeps its tab: `2212 checks passed, 1 failed`
+- S15, a paragraph-start text in an item keeps its first line at column 0: `2212 checks passed, 1 failed`
+- S16, a field is posted as written: `2192 checks passed, 21 failed`
+- S17, a one-line free text is posted as written: `2195 checks passed, 18 failed`
+- S18, and-lists join with commas only: `2212 checks passed, 1 failed`
+- S19, and-lists join with and only: `2212 checks passed, 1 failed`
+- T01, a backtick outside a span is left as written: `2172 checks passed, 41 failed`
+- T02, readBack leaves the backtick reference: `2200 checks passed, 13 failed`
+- T03, readBack turns the backtick reference back after the ampersand: `2211 checks passed, 2 failed`
+- T04, a quote writes its backticks as references: `2204 checks passed, 9 failed`
+- T05, a quote does not end with a bare mark: `2203 checks passed, 10 failed`
+- T06, the summary keeps a run of tildes: `2212 checks passed, 1 failed`
+- T07, a value is always in one backtick each side: `2206 checks passed, 7 failed`
+- T08, a value is never padded: `2211 checks passed, 2 failed`
+- T09, a value is padded only when it begins with a backtick: `2212 checks passed, 1 failed`
+- T10, a value is padded only when it ends with a backtick: `2211 checks passed, 2 failed`
+- T11, a value is in a run two longer than its longest: `2132 checks passed, 81 failed`
+- T12, a value is in a run as long as its count of backticks: `2210 checks passed, 3 failed`
+- V01, the finding line writes its path in one backtick each side: `2210 checks passed, 3 failed`
+- V02, a scoped line writes its path in one backtick each side: `2212 checks passed, 1 failed`
+- V03, a set-aside line writes its path in one backtick each side: `2212 checks passed, 1 failed`
+- V04, a set-aside note writes its path in one backtick each side: `2212 checks passed, 1 failed`
+- V05, a reply header writes its path in one backtick each side: `2212 checks passed, 1 failed`
+- V06, a Where line writes its path in one backtick each side: `2212 checks passed, 1 failed`
+- V07, a draft path in a reply is outside the helper: `2212 checks passed, 1 failed`
+- V08, a draft path closing a decision is outside the helper: `2212 checks passed, 1 failed`
+- V09, changed agent files are outside the helper: `2212 checks passed, 1 failed`
+- V10, the redraft file is outside the helper: `2212 checks passed, 1 failed`
+- V11, the spec folder is outside the helper: `2212 checks passed, 1 failed`
+- V12, the command is outside the helper: `2212 checks passed, 1 failed`
+- V13, the login example is outside the helper: `2212 checks passed, 1 failed`
+
+**Task 3's mutations on the code as it stands.** 58 of its 69 were run again unchanged and went red. Six were rewritten for a line this task changed and went red: B24 to B28, the quote, and O09, the summary's run of tildes. Five name a clause this task removed: O01, O04 and O05 (the reference after a `$` before a backtick left open, now a reference of its own), and O08 and O10 (the summary's run of backticks).
+
+**Two free texts in one paragraph** (decision 22). As an agent might write them and as the plan would have posted them, rendered as they are:
+
+- **S1 a finding line at 0.5.1: a title with a backtick left open, then the Would confirm line holding a span**: a tag or a mention is live
+  - in: ``"- **R1-1** · correctness · low · unconfirmed · `app/x.php:1` · one ` open\n  Would confirm it: run `<b>x</b> @param` again"``
+  - out: ``<ul>\n<li><strong>R1-1</strong> · correctness · low · unconfirmed · <code>app/x.php:1</code> · one <code>open Would confirm it: run</code><b>x</b> @param` again</li>\n</ul>``
+- **S2 a handoff line, title and reason each posted alone: the title leaves a backtick open, the reason holds a span; the owner links: true**: a tag or a mention is live
+  - in: ``"- **R1-1** one ` open: declined: see `<b>x</b> @param` there · decided by: @octocat"``
+  - out: ``<ul>\n<li><strong>R1-1</strong> one <code>open: declined: see</code><b>x</b> @param` there · decided by: <a href="https://github.com/octocat">@octocat</a></li>\n</ul>``
+- **S3 a reply with two commit subjects each posted alone**: a tag or a mention is live
+  - in: ``"Redline round 1: fixed in 1bbbbbb (fix ` tick) and 2cccccc (use `<b>x</b> @param`). · decided by: redline"``
+  - out: ``<p>Redline round 1: fixed in 1bbbbbb (fix <code>tick) and 2cccccc (use</code><b>x</b> @param`). · decided by: redline</p>``
+- **S4 a title with a link trigger and a backtick, then a reason holding a span; the owner links: true**: nothing live
+  - in: ``"- **R1-1** see http://x.co/a`b &lt;c>: declined: see `<b>x</b> @param` there · decided by: @octocat"``
+  - out: ``<ul>\n<li><strong>R1-1</strong> see <a href="http://x.co/a%60b">http://x.co/a`b</a> &lt;c&gt;: declined: see <code>&lt;b&gt;x&lt;/b&gt; @param</code> there · decided by: <a href="https://github.com/octocat">@octocat</a></li>\n</ul>``
+- **S5 S2 with the open backtick written as a reference; the owner links: true**: nothing live
+  - in: ``"- **R1-1** one &#96; open: declined: see `<b>x</b> @param` there · decided by: @octocat"``
+  - out: ``<ul>\n<li><strong>R1-1</strong> one ` open: declined: see <code>&lt;b&gt;x&lt;/b&gt; @param</code> there · decided by: <a href="https://github.com/octocat">@octocat</a></li>\n</ul>``
+- **S6 S2 with the later text escaped whole; the owner links: true**: nothing live
+  - in: ``"- **R1-1** one ` open: declined: see `&lt;b>x&lt;/b> @&#8288;param` there · decided by: @octocat"``
+  - out: ``<ul>\n<li><strong>R1-1</strong> one <code>open: declined: see</code>&lt;b&gt;x&lt;/b&gt; @[U+2060]param` there · decided by: <a href="https://github.com/octocat">@octocat</a></li>\n</ul>``
+- **S7 S1 with the Would confirm text escaped whole**: nothing live
+  - in: ``"- **R1-1** · correctness · low · unconfirmed · `app/x.php:1` · one ` open\n  Would confirm it: run `&lt;b>x&lt;/b> @&#8288;param` again"``
+  - out: ``<ul>\n<li><strong>R1-1</strong> · correctness · low · unconfirmed · <code>app/x.php:1</code> · one <code>open Would confirm it: run</code>&lt;b&gt;x&lt;/b&gt; @[U+2060]param` again</li>\n</ul>``
+- **S8 S4 with the backticks of the triggered title written as references; the owner links: true**: nothing live
+  - in: ``"- **R1-1** see http://x.co/a&#96;b &lt;c>: declined: see `<b>x</b> @param` there · decided by: @octocat"``
+  - out: `<ul>\n<li><strong>R1-1</strong> see <a href="http://x.co/a&amp;#96;b">http://x.co/a&amp;#96;b</a> &lt;c&gt;: declined: see <code>&lt;b&gt;x&lt;/b&gt; @param</code> there · decided by: <a href="https://github.com/octocat">@octocat</a></li>\n</ul>`
+- **S9 an open backtick, then the workflow words with a path in a span, then the owner; the owner links: true**: nothing live
+  - in: ``"- **R1-1** a title: use ` here. The issue draft is at `agent-os/specs/x/redline/issue-R1-1.md`. · decided by: @octocat"``
+  - out: ``<ul>\n<li><strong>R1-1</strong> a title: use <code>here. The issue draft is at</code>agent-os/specs/x/redline/issue-R1-1.md`. · decided by: <a href="https://github.com/octocat">@octocat</a></li>\n</ul>``
+
+The same as built, and a quote with and without its closing mark:
+
+- **S1 as built: the finding line and its Would confirm line**: nothing live
+  - in: ``"- **R1-1** · correctness · low · unconfirmed · `app/x.php:1` · one &#96; open\n  Would confirm it: run `<b>x</b> @param` again"``
+  - out: ``<ul>\n<li><strong>R1-1</strong> · correctness · low · unconfirmed · <code>app/x.php:1</code> · one ` open<br>\nWould confirm it: run <code>&lt;b&gt;x&lt;/b&gt; @param</code> again</li>\n</ul>``
+- **S2 as built: a handoff line, the title then the reason**: nothing live
+  - in: ``"- **R1-3** one &#96; open: declined: see `<b>x</b> @param` there · decided by: @octocat"``
+  - out: ``<ul>\n<li><strong>R1-3</strong> one ` open: declined: see <code>&lt;b&gt;x&lt;/b&gt; @param</code> there · decided by: <a href="https://github.com/octocat">@octocat</a></li>\n</ul>``
+- **S3 as built: a reply naming three commit subjects**: nothing live
+  - in: ``"Redline round 1: fixed in 1bbbbbb (redline: R1-1 fix &#96; tick), 2bbbbbb (redline: R1-1 use `<b>x</b> @param`) and 3bbbbbb (redline: R1-1 last). · decided by: redline"``
+  - out: ``<p>Redline round 1: fixed in 1bbbbbb (redline: R1-1 fix ` tick), 2bbbbbb (redline: R1-1 use <code>&lt;b&gt;x&lt;/b&gt; @param</code>) and 3bbbbbb (redline: R1-1 last). · decided by: redline</p>``
+- **a text escaped whole, every backtick a reference, before a span of the next text**: nothing live
+  - in: ``"- **R1-1** see http://x.co/a&#96;b &#96;c&#96; &lt;d>: declined: see `<b>x</b> @param` there · decided by: @octocat"``
+  - out: ``<ul>\n<li><strong>R1-1</strong> see <a href="http://x.co/a&amp;#96;b">http://x.co/a&amp;#96;b</a> `c` &lt;d&gt;: declined: see <code>&lt;b&gt;x&lt;/b&gt; @param</code> there · decided by: <a href="https://github.com/octocat">@octocat</a></li>\n</ul>``
+- **a quote that ends with a bare mark, then words on the very next line**: nothing live
+  - in: ``"> the last line of the quote with ` open\n>\nwords right after with `<b>x</b> @param`"``
+  - out: ``<blockquote>\n<p>the last line of the quote with ` open</p>\n</blockquote>\n<p>words right after with <code>&lt;b&gt;x&lt;/b&gt; @param</code></p>``
+- **a quote with no bare mark, then words on the very next line (what the mark prevents)**: a tag or a mention is live
+  - in: ``"> the last line of the quote with ` open\nwords right after with `<b>x</b> @param`"``
+  - out: ``<blockquote>\n<p>the last line of the quote with <code>open words right after with</code><b>x</b> @param`</p>\n</blockquote>``
+
+**A value that holds a backtick** (decision 23), as 0.5.1 posts it, and inside a longer run:
+
+- **V1 a finding line: a path holding one backtick, then a title holding a span**: a tag or a mention is live
+  - in: ``"- **R1-1** · correctness · low · confirmed · `app/a`b.php:1` · uses `<b>x</b> @param` here"``
+  - out: ``<ul>\n<li><strong>R1-1</strong> · correctness · low · confirmed · <code>app/a</code>b.php:1<code>· uses</code><b>x</b> @param` here</li>\n</ul>``
+- **V2 a set-aside line: a path holding one backtick, then a summary holding a span**: a tag or a mention is live
+  - in: ``"- `app/a`b.php:9` · the summary `<b>x</b> @param` here · refuted: because"``
+  - out: ``<ul>\n<li><code>app/a</code>b.php:9<code>· the summary</code><b>x</b> @param` here · refuted: because</li>\n</ul>``
+- **V3 a finding line: a path holding two backticks around an at-word and a tag**: a tag or a mention is live
+  - in: ``"- **R1-1** · correctness · low · confirmed · `app/a`@octocat <b>`b.php:1` · a title"``
+  - out: `<ul>\n<li><strong>R1-1</strong> · correctness · low · confirmed · <code>app/a</code><a href="https://github.com/octocat">@octocat</a> <b><code>b.php:1</code> · a title</b></li><b>\n</b></ul>`
+- **V4 a reply posted as an issue comment: the header names a path holding one backtick, the reply holds a span**: nothing live
+  - in: ``"<!-- redline:R1-1 -->\n**R1-1** · `app/a`b.php:1` · from the Redline round 1 review body\n\nRedline round 1: declined: see `<b>x</b> @param` there · decided by: redline"``
+  - out: ``\n<p><strong>R1-1</strong> · <code>app/a</code>b.php:1` · from the Redline round 1 review body</p>\n<p>Redline round 1: declined: see <code>&lt;b&gt;x&lt;/b&gt; @param</code> there · decided by: redline</p>``
+- **V5 a drafted issue: the Where line names a path holding one backtick, the next item holds a span**: nothing live
+  - in: ``"found\n\n- **Where:** `app/a`b.php:1`\n- **Why it is not fixed in #1:** see `<b>x</b> @param` there\n- **Proposed fix:** fix"``
+  - out: ``<p>found</p>\n<ul>\n<li><strong>Where:</strong> <code>app/a</code>b.php:1`</li>\n<li><strong>Why it is not fixed in <a href="https://github.com/fromtheoutfit/redline/issues/1">#1</a>:</strong> see <code>&lt;b&gt;x&lt;/b&gt; @param</code> there</li>\n<li><strong>Proposed fix:</strong> fix</li>\n</ul>``
+- **V6 a comment moved into the review body: its path line holds one backtick, the comment holds a span**: nothing live
+  - in: ``"### Not placed inline\n\nThe file is not in this pull request:\n\n<!-- redline:R1-1 -->\n`app/a`b.php:1`\n\n**R1-1** · correctness · low · confirmed\n\n**uses `<b>x</b> @param` here**"``
+  - out: ``<h3>Not placed inline</h3>\n<p>The file is not in this pull request:</p>\n\n<p><code>app/a</code>b.php:1`</p>\n<p><strong>R1-1</strong> · correctness · low · confirmed</p>\n<p><strong>uses <code>&lt;b&gt;x&lt;/b&gt; @param</code> here</strong></p>``
+- **V7 V1 with the path inside a longer run of backticks**: nothing live
+  - in: ```"- **R1-1** · correctness · low · confirmed · ``app/a`b.php:1`` · uses `<b>x</b> @param` here"```
+  - out: ``<ul>\n<li><strong>R1-1</strong> · correctness · low · confirmed · <code>app/a`b.php:1</code> · uses <code>&lt;b&gt;x&lt;/b&gt; @param</code> here</li>\n</ul>``
+- **V8 V3 with the path inside a longer run of backticks**: nothing live
+  - in: ```"- **R1-1** · correctness · low · confirmed · ``app/a`@octocat <b>`b.php:1`` · a title"```
+  - out: ``<ul>\n<li><strong>R1-1</strong> · correctness · low · confirmed · <code>app/a`@octocat &lt;b&gt;`b.php:1</code> · a title</li>\n</ul>``
+- **V9 a path that begins and ends with a backtick, inside a longer run with a space each side**: nothing live
+  - in: ```"- **R1-1** · correctness · low · confirmed · `` `a`.php:1 `` · uses `<b>x</b> @param` here"```
+  - out: ``<ul>\n<li><strong>R1-1</strong> · correctness · low · confirmed · <code>`a`.php:1</code> · uses <code>&lt;b&gt;x&lt;/b&gt; @param</code> here</li>\n</ul>``
+
+**Table E, each site as posted.** The table is in `shape.md`. The bodies came from the workflow run under the loop harness's mock; each was rendered, and all 20 hold.
+
+- **E1 the finding line (one)**
+  - posted: ```"- **R1-1** · correctness · low · confirmed · ``app/a`b.php:1`` · uses `<b>x</b> @param` here"```
+- **E5 the header of a reply posted as an issue comment (one)**
+  - posted: ```"<!-- redline:R1-1 -->\n**R1-1** · ``app/a`b.php:1`` · from the Redline round 1 review body\n\nRedline round 1: deferred to #301. Mitigated in 1bbbbbb (redline: R1-1 fix). · decided by: redline"```
+- **E6 a drafted issue's Where line (one)**
+  - posted: ```"found R1-1\n\n- **Where:** ``app/a`b.php:1``\n- **Why it is not fixed in #114:** why R1-1\n- **Proposed fix:** a lock\n\nDeferred from pull request #114 by Redline (round 1, finding R1-1).\n"```
+- **E2 a line declined under the scope, in the review body (one)**
+  - posted: ```"- R1-2 · ``app/a`b.php:1`` · uses `<b>x</b> @param` here"```
+- **E3 a set-aside line (one)**
+  - posted: ```"- ``app/a`b.php:9`` · the summary `<b>x</b> @param` here · refuted: because"```
+- **E4 the note of a set-aside line collapsed into another (one)**
+  - posted: ```"- `app/z.php:4` · the same again · duplicate: candidate 2 (candidate 2, ``app/a`b.php:9``: refuted)"```
+- **E9 the handoff's changed agent files (one)**
+  - posted: ```"Agent files changed during this run (``agents/a`b.md``): the rounds after the change may have run under them, while the workflow's own prompts were the launch's."```
+- **E10 the handoff's redraft of the PR description (one)**
+  - posted: ```"Redline replaced the PR description with the redraft in ``agent-os/specs/x/a`b.php``; the previous one is in the description's edit history."```
+- **E12 the handoff's command and login example (a login holding one backtick)**
+  - posted: ```"To overrule one, reply in its thread (for one in the review body, which has no thread, submit a pull request review whose body names its id), then run `/redline:redline-revise 114 review @<login>` with the login of whoever replied, such as ``review @a`b``."```
+- **E11 the handoff's spec folder (the workflow's own value)**
+  - posted: ``"- Round 1 (pr): 1 item: 1 declined; 0 commits; spec `agent-os/specs/2026-10-20-1600-114-review-round-1`"``
+- **E7 where a deferred item went, in a reply (the workflow's own value)**
+  - posted: ``"Redline round 1: deferred; the issue draft is at `agent-os/specs/2026-10-20-1600-114-review-round-1/redline/issue-R1-1.md`. Mitigated in 1bbbbbb (redline: R1-1 fix). · decided by: redline"``
+- **E8 where a deferred item went, closing a decision (the workflow's own value)**
+  - posted: ``"Redline round 1: Defer it. Applied in 1bbbbbb (redline: R1-1 fix). The issue draft is at `agent-os/specs/2026-10-20-1600-114-review-round-1/redline/issue-R1-1.md`. · decided by: @author"``
+- **E1 the finding line (two)**
+  - posted: ```"- **R1-1** · correctness · low · confirmed · ``app/a`@octocat <b>`b.php:1`` · uses `<b>x</b> @param` here"```
+- **E5 the header of a reply posted as an issue comment (two)**
+  - posted: ```"<!-- redline:R1-1 -->\n**R1-1** · ``app/a`@octocat <b>`b.php:1`` · from the Redline round 1 review body\n\nRedline round 1: deferred to #301. Mitigated in 1bbbbbb (redline: R1-1 fix). · decided by: redline"```
+- **E6 a drafted issue's Where line (two)**
+  - posted: ```"found R1-1\n\n- **Where:** ``app/a`@octocat <b>`b.php:1``\n- **Why it is not fixed in #114:** why R1-1\n- **Proposed fix:** a lock\n\nDeferred from pull request #114 by Redline (round 1, finding R1-1).\n"```
+- **E2 a line declined under the scope, in the review body (two)**
+  - posted: ```"- R1-2 · ``app/a`@octocat <b>`b.php:1`` · uses `<b>x</b> @param` here"```
+- **E3 a set-aside line (two)**
+  - posted: ```"- ``app/a`@octocat <b>`b.php:9`` · the summary `<b>x</b> @param` here · refuted: because"```
+- **E4 the note of a set-aside line collapsed into another (two)**
+  - posted: ```"- `app/z.php:4` · the same again · duplicate: candidate 2 (candidate 2, ``app/a`@octocat <b>`b.php:9``: refuted)"```
+- **E9 the handoff's changed agent files (two)**
+  - posted: ```"Agent files changed during this run (``agents/a`@octocat <b>`b.md``): the rounds after the change may have run under them, while the workflow's own prompts were the launch's."```
+- **E10 the handoff's redraft of the PR description (two)**
+  - posted: ```"Redline replaced the PR description with the redraft in ``agent-os/specs/x/a`@octocat <b>`b.php``; the previous one is in the description's edit history."```
+
+**Every workflow line after a free text of several lines, in a reply and on a handoff line** (decision 21). The real workflow ran under the mock with a reason, a restatement, a why and a recommendation the scan escapes whole, each ending in a paragraph line, and with an earlier reply reposted. Each body was rendered. All 9 hold: every owner line is outside every quote and code block, every list item is still an item, every heading still a heading, and every mention of the workflow's links.
+
+- **a reply: a decline whose reason is escaped whole, then the owner**: nothing live: true; 1 of 1 owner lines outside every quote and code block; 0 of 0 list items still items; 0 of 0 headings still headings; 0 of 0 mentions of @author link
+- **a reply posted as an issue comment: its header, a decline whose reason ends in a fence, then the owner**: nothing live: true; 1 of 1 owner lines outside every quote and code block; 0 of 0 list items still items; 0 of 0 headings still headings; 0 of 0 mentions of @author link
+- **a reply: a decision whose restatement is escaped whole, then its commit, then the owner**: nothing live: true; 1 of 1 owner lines outside every quote and code block; 0 of 0 list items still items; 0 of 0 headings still headings; 1 of 1 mentions of @author link
+- **the handoff: a quoted item before another item, before a heading, and the lists after them**: nothing live: true; 5 of 5 owner lines outside every quote and code block; 5 of 5 list items still items; 6 of 6 headings still headings; 3 of 3 mentions of @author link
+- **a reply in an earlier thread: a resolved why that is escaped whole, then the owner**: nothing live: true; 1 of 1 owner lines outside every quote and code block; 0 of 0 list items still items; 0 of 0 headings still headings; 0 of 0 mentions of @author link
+- **a reply in an earlier thread: carried forward, then a decline escaped whole, then the owner**: nothing live: true; 1 of 1 owner lines outside every quote and code block; 0 of 0 list items still items; 0 of 0 headings still headings; 0 of 0 mentions of @author link
+- **the handoff: Earlier rounds with an outcome escaped whole and an earlier reply reposted, each before another item**: nothing live: true; 4 of 4 owner lines outside every quote and code block; 4 of 4 list items still items; 3 of 3 headings still headings; 1 of 1 mentions of @author link
+- **the handoff: a Left to line whose recommendation is escaped whole, then the outcome, then the next heading**: nothing live: true; 2 of 2 owner lines outside every quote and code block; 2 of 2 list items still items; 4 of 4 headings still headings; 4 of 4 mentions of @author link
+- **a human pass: one reply for two comments of a thread, the first answered over several lines, then the second, then the answers marker**: nothing live: true; 2 of 2 owner lines outside every quote and code block; 0 of 0 list items still items; 0 of 0 headings still headings; 1 of 1 mentions of @author link
+
+**The corpus and Table D on the rule as it stands.** All 83 corpus rows hold, and all 43 rows of Table D show nothing live as posted. The 13 bodies of Task 3's follower check hold. 37 corpus rows are posted differently from Task 3's record: a quote ends with its bare mark, and prose escaped whole writes its backticks as references. Table D's row D5, a math fence in a blockquote, is now shown as text. The 37 rows as posted now:
+
+- **a fence under a list item, indented two**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"- item <i>y</i> @here\n\n  ```\n  <b>x</b> @param\n  ```\n\n<i>y</i> @here"````
+  - posted: ````"> - item &lt;i>y&lt;/i> @&#8288;here\n>\n>   ```\n>   &lt;b>x&lt;/b> @&#8288;param\n>   ```\n>\n> &lt;i>y&lt;/i> @&#8288;here\n>"````
+- **a fence under an ordered item, indented three**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"1. item\n   ```\n   <b>x</b> @param\n   ```\n\n<i>y</i> @here"````
+  - posted: ````"> 1. item\n>    ```\n>    &lt;b>x&lt;/b> @&#8288;param\n>    ```\n>\n> &lt;i>y&lt;/i> @&#8288;here\n>"````
+- **a fence under a list item, indented four**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"- item\n\n    ```\n    <b>x</b> @param\n    ```\n\n<i>y</i> @here"````
+  - posted: ````"> - item\n>\n>     ```\n>     &lt;b>x&lt;/b> @&#8288;param\n>     ```\n>\n> &lt;i>y&lt;/i> @&#8288;here\n>"````
+- **a deep tilde fence whose content holds a shallow backtick fence line**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"- item\n\n    ~~~\n  ```\n    ~~~\n  <b>x</b> @param\n\n<i>y</i> @here"````
+  - posted: ````"> - item\n>\n>     ~~~\n>   ```\n>     ~~~\n>   &lt;b>x&lt;/b> @&#8288;param\n>\n> &lt;i>y&lt;/i> @&#8288;here\n>"````
+- **a tab-indented fence under a list item**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"- item\n\n\t```\n\t<b>x</b> @param\n\t```\n\n<i>y</i> @here"````
+  - posted: ````"> - item\n>\n>     ```\n>     &lt;b>x&lt;/b> @&#8288;param\n>     ```\n>\n> &lt;i>y&lt;/i> @&#8288;here\n>"````
+- **a backtick opened on one line, paired on the next**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ``"see ` here\nthen ` and <b>x</b> @param with ` end"``
+  - posted: `"see &#96; here\nthen &#96; and &lt;b>x&lt;/b> @&#8288;param with &#96; end"`
+- **a table row with a backtick in two cells**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ``"| a | b |\n|---|---|\n| ` <b>x</b> @param | ` |"``
+  - posted: `"| a | b |\n|---|---|\n| &#96; &lt;b>x&lt;/b> @&#8288;param | &#96; |"`
+- **a backtick fence with a backtick in its info string**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"<i>y</i> @here\n\n``` a`b\n<b>x</b> @param\n```\n\n<i>y</i> @here"````
+  - posted: ````"&lt;i>y&lt;/i> @&#8288;here\n\n&#96;&#96;&#96; a&#96;b\n&lt;b>x&lt;/b> @&#8288;param\n```\n\n<i>y</i> @here\n```"````
+- **a fence in a blockquote**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"> q\n> ```\n> <b>x</b> @param\n> ```\n\n<i>y</i> @here"````
+  - posted: `"> q\n> &#96;&#96;&#96;\n> &lt;b>x&lt;/b> @&#8288;param\n> &#96;&#96;&#96;\n\n&lt;i>y&lt;/i> @&#8288;here"`
+- **a nested list with a fence indented four**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"- a\n  - b\n\n    ```\n    <b>x</b> @param\n    ```\n\n<i>y</i> @here"````
+  - posted: ````"> - a\n>   - b\n>\n>     ```\n>     &lt;b>x&lt;/b> @&#8288;param\n>     ```\n>\n> &lt;i>y&lt;/i> @&#8288;here\n>"````
+- **a link whose title holds a backtick, over two lines**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ``"see [a](/u\n\"`\") <b>x</b> @param ` end"``
+  - posted: `"see [a](/u\n\"&#96;\") &lt;b>x&lt;/b> @&#8288;param &#96; end"`
+- **a fence under a list item, a line of its content at column 0**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"- item\n  ```\n  code\n<b>x</b> @param\n  ```\n\n<i>y</i> @here"````
+  - posted: ````"> - item\n>   ```\n>   code\n> &lt;b>x&lt;/b> @&#8288;param\n>   ```\n>\n> &lt;i>y&lt;/i> @&#8288;here\n>"````
+- **a fence under a list item, a closing line indented four**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"- item\n  ```\n  code\n    ```\n  <b>x</b> @param\n  ```\n\n<i>y</i> @here"````
+  - posted: ````"> - item\n>   ```\n>   code\n>     ```\n>   &lt;b>x&lt;/b> @&#8288;param\n>   ```\n>\n> &lt;i>y&lt;/i> @&#8288;here\n>"````
+- **a fence under an ordered item, its closing line at column 0**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"1. item\n   ```\n   code\n```\n<b>x</b> @param\n\n<i>y</i> @here"````
+  - posted: ````"> 1. item\n>    ```\n>    code\n> ```\n> &lt;b>x&lt;/b> @&#8288;param\n>\n> &lt;i>y&lt;/i> @&#8288;here\n>"````
+- **a fence under a list item indented three, its content indented two**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"- item\n   ```\n  <b>x</b> @param\n   ```\n\n<i>y</i> @here"````
+  - posted: ````"> - item\n>    ```\n>   &lt;b>x&lt;/b> @&#8288;param\n>    ```\n>\n> &lt;i>y&lt;/i> @&#8288;here\n>"````
+- **a list marker line that opens a fence**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"- ```\n  <b>x</b> @param\n  ```\n\n<i>y</i> @here"````
+  - posted: ````"> - ```\n>   &lt;b>x&lt;/b> @&#8288;param\n>   ```\n>\n> &lt;i>y&lt;/i> @&#8288;here\n>"````
+- **an ordered marker line that opens a tilde fence**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: `"1. ~~~\n   <b>x</b> @param\n   ~~~\n\n<i>y</i> @here"`
+  - posted: `"> 1. ~~~\n>    &lt;b>x&lt;/b> @&#8288;param\n>    ~~~\n>\n> &lt;i>y&lt;/i> @&#8288;here\n>"`
+- **a fence under a list item, unclosed**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"- item\n  ```\n  <b>x</b> @param"````
+  - posted: ````"> - item\n>   ```\n>   &lt;b>x&lt;/b> @&#8288;param\n>"````
+- **prose in the list item after its fence closes**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"- item\n  ```\n  code\n  ```\n  <b>x</b> @param\n\n<i>y</i> @here"````
+  - posted: ````"> - item\n>   ```\n>   code\n>   ```\n>   &lt;b>x&lt;/b> @&#8288;param\n>\n> &lt;i>y&lt;/i> @&#8288;here\n>"````
+- **a fence indented two after a footnote definition**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"see[^1]\n\n[^1]: note\n  ```\n  <b>x</b> @param\n  ```\n\n<i>y</i> @here"````
+  - posted: ````"> see[^1]\n>\n> [^1]: note\n>   ```\n>   &lt;b>x&lt;/b> @&#8288;param\n>   ```\n>\n> &lt;i>y&lt;/i> @&#8288;here\n>"````
+- **a table in a blockquote with a backtick in two cells**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ``"> | a | b |\n> |---|---|\n> | ` <b>x</b> @param | ` |"``
+  - posted: `"> | a | b |\n> |---|---|\n> | &#96; &lt;b>x&lt;/b> @&#8288;param | &#96; |"`
+- **a table under a list item with a backtick in two cells**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ``"- | a | b |\n  |---|---|\n  | ` <b>x</b> @param | ` |"``
+  - posted: `"- | a | b |\n  |---|---|\n  | &#96; &lt;b>x&lt;/b> @&#8288;param | &#96; |"`
+- **a table whose delimiter row holds a form feed**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ``"| a | b |\n|\f---|---|\n| ` <b>x</b> @param | ` |"``
+  - posted: `"| a | b |\n|\f---|---|\n| &#96; &lt;b>x&lt;/b> @&#8288;param | &#96; |"`
+- **a table whose header has no pipe**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ``"a\n|-|\n| ` <b>x</b> @param | ` |"``
+  - posted: `"a\n|-|\n| &#96; &lt;b>x&lt;/b> @&#8288;param | &#96; |"`
+- **a NUL before a fence run, then a fence**: the sentinel line is shown as written, inside code; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"\u0000```\n<b>x</b> @param\n```\n<b>x</b> @param\n```\n\n<i>y</i> @here"````
+  - posted: ````"\u0000&#96;&#96;&#96;\n&lt;b>x&lt;/b> @&#8288;param\n```\n<b>x</b> @param\n```\n\n&lt;i>y&lt;/i> @&#8288;here"````
+- **a line of pipes and spaces with no hyphen among lines with spans**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ``"a `<b>x</b> @param` b\n| |\nmore `<b>x</b> @param`"``
+  - posted: `"a &#96;&lt;b>x&lt;/b> @&#8288;param&#96; b\n| |\nmore &#96;&lt;b>x&lt;/b> @&#8288;param&#96;"`
+- **a deep fence under a list item, then an unclosed fence at column 0**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"- item\n\n    ```\n    code\n    ```\n\n```\n<b>x</b> @param"````
+  - posted: ````"> - item\n>\n>     ```\n>     code\n>     ```\n>\n> ```\n> &lt;b>x&lt;/b> @&#8288;param\n>"````
+- **a deep fence under a list item, then a closed fence at column 0**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"- item\n\n    ```\n    <b>x</b> @param\n    ```\n\n```\n<b>x</b> @param\n```\n\n<i>y</i> @here"````
+  - posted: ````"> - item\n>\n>     ```\n>     &lt;b>x&lt;/b> @&#8288;param\n>     ```\n>\n> ```\n> &lt;b>x&lt;/b> @&#8288;param\n> ```\n>\n> &lt;i>y&lt;/i> @&#8288;here\n>"````
+- **a dollar span in a text escaped whole by a link**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ``"see [l](/u) $`<b>x</b> @param`$ end"``
+  - posted: `"see [l](/u) $&#96;&lt;b>x&lt;/b> @&#8288;param&#96;$ end"`
+- **a math fence under a list item**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"- item\n  ``` math extra\n  <b>x</b> @param\n  ```\n\n<i>y</i> @here"````
+  - posted: ````"> - item\n>   ``` math extra\n>   &lt;b>x&lt;/b> @&#8288;param\n>   ```\n>\n> &lt;i>y&lt;/i> @&#8288;here\n>"````
+- **a text escaped whole that ends in a paragraph line**: the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"- item\n  ```\n  <b>x</b> @param\n  ```\n\nlast <i>y</i> @here"````
+  - posted: ````"> - item\n>   ```\n>   &lt;b>x&lt;/b> @&#8288;param\n>   ```\n>\n> last &lt;i>y&lt;/i> @&#8288;here\n>"````
+- **a one-line text: a list marker and a fence run**: the sentinel line is shown as text, escaped once; no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"- ```"````
+  - posted: `"- &#96;&#96;&#96;"`
+- **inside a list item: a list marker line that opens a fence** (placed in a list item): the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"because:\n- ```\n  <b>x</b> @param\n  ```\n\n<i>y</i> @here"````
+  - posted: ````"\n\n  > because:\n  > - ```\n  >   &lt;b>x&lt;/b> @&#8288;param\n  >   ```\n  >\n  > &lt;i>y&lt;/i> @&#8288;here\n  >"````
+- **inside a list item: a list whose fence is indented two** (placed in a list item): the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"because:\n- step\n  ```\n  <b>x</b> @param\n  ```\n\nand <i>y</i> @here"````
+  - posted: ````"\n\n  > because:\n  > - step\n  >   ```\n  >   &lt;b>x&lt;/b> @&#8288;param\n  >   ```\n  >\n  > and &lt;i>y&lt;/i> @&#8288;here\n  >"````
+- **inside a list item: a list whose fence is indented two and never closed** (placed in a list item): the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"because:\n- step\n  ```\n  <b>x</b> @param"````
+  - posted: ````"\n\n  > because:\n  > - step\n  >   ```\n  >   &lt;b>x&lt;/b> @&#8288;param\n  >"````
+- **after the workflow words: a list whose fence is indented two, then an unclosed fence at column 0** (placed after the workflow words): the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"do this:\n- step\n  ```\n  code\n  ```\n\n```\n<b>x</b> @param"````
+  - posted: ````"\n\n> do this:\n> - step\n>   ```\n>   code\n>   ```\n>\n> ```\n> &lt;b>x&lt;/b> @&#8288;param\n>"````
+- **inside a list item: a list, then an unclosed fence at column 0 after a deep one** (placed in a list item): the sentinel line is shown inside code, its entities showing (the stated cost); no live tag or mention: true; the workflow line after it is its own paragraph: true
+  - in: ````"because:\n- step\n\n      ```\n      code\n      ```\n\n```\n<b>x</b> @param"````
+  - posted: ````"\n\n  > because:\n  > - step\n  >\n  >       ```\n  >       code\n  >       ```\n  >\n  > ```\n  > &lt;b>x&lt;/b> @&#8288;param\n  >"````
+
+**For the tasks after this one.**
+
+- **Task 5** teaches `prior-findings` the longer run on a finding line, writes `place`'s rule in jq, and pins the two against each other on four paths (no backtick, one, two, one at each end). The reader's pattern for a title's tail is unchanged.
+- **Task 8.** README Known limits has to name: a backtick shown as a plain character where a text leaves one open or is escaped whole; a path holding a backtick posted in a longer run; a login the session wrote in a restatement no longer a mention.
+
