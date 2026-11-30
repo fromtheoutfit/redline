@@ -139,6 +139,18 @@ The drafted issue is under Deferred below.
 
 Decided by: redline
 
+### Build deviations
+
+Recorded by the round 1 implementer. Each is in `plan.md`, As built. None changes a finding's disposition or a check's expectation.
+
+- **Task 4, where its loop checks sit.** (f), (g) and (h) are after the posted value block's last check, not directly after the check at 2938, since (h) runs on `covArgs`, which the block declares after 2938. They take the names `lineBreaks`, `oneLineRun`, `oneLineBody` and `oneLineReply`, since the block already declares `broken` and `brokenReply`.
+- **Comments the plan did not ask for.** Task 2 has a two-line jq comment by the reply read in `prior-findings`. Task 6 has a two-line comment above `decisionSentence`. Each names the finding.
+- **Task 7's green run.** Task 7 was committed after its mutation run and the two `cmp`s that undid it. The gate run after the standards commit is its green run.
+- **Task 7's round trip name.** The plan's "round trip 16" is the check the harness names `round trip 15`: the fifteenth entry of `modes`, at line 2626.
+- **Task 6's branch with no decision.** No scenario reaches it: a temporary probe that made it throw never fired, and it was undone. So no further check pins it.
+- **Standards item 4.** A period was added after "(#88, decisions 19 and 21)" on `workflow/agents.md` line 49, before the appended sentence.
+- **Standards item 6.** It was not among the approved edits and was not applied.
+
 
 ## Declined
 

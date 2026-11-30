@@ -509,3 +509,96 @@ Steps 10, 11, 12 and 13 stay as written:
   - that shellcheck was left to CI.
 
   Any deviation is recorded under Decisions in `shape.md`. Its files: `agent-os/specs/2026-11-30-1327-144-review-round-1/plan.md`, `agent-os/specs/2026-11-30-1327-144-review-round-1/shape.md`.
+
+---
+
+## As built
+
+Built by the round 1 implementer on 2026-11-30 from `2e69cb9`. Every red run and every mutation ran under `jq-1.8.2` (`jq --version`). Every count below is the harness's own summary line, read off the gate's kept result.
+
+### Commits
+
+| Task | Finding | Commit | Subject |
+|---|---|---|---|
+| 1 | spec | `8850dde` | `redline: save review round 1 spec for PR #144 (#88)` |
+| 2 | R1-2 | `13ec8eb` | `redline: R1-2 read a reply's text from its start in prior-findings, so a quoted round prefix keeps its disposition (#88)` |
+| 3 | R1-3 | `7abbd72` | `redline: R1-3 say at intake that a comment body and a reply are escaped when posted and reposted as read (#88)` |
+| 4 | R1-4 | `a8858d3` | `redline: R1-4 write a line break in a value posted as code as a space, in inCode and in place (#88)` |
+| 5 | R1-7 | `d362df8` | `redline: R1-7 post the trimmed free text postedSentence tested, so a line break at its edge does not escape it whole (#88)` |
+| 6 | R1-8 | `500157c` | `redline: R1-8 compose a left finding's notes through ownNotes, so the workflow's mention of the person stays live (#88)` |
+| 7 | R1-1 | `1cf07c7` | `redline: R1-1 write the middle dots of a Resolved and an Already tracked line as references, so a marker quoted in code proves no finding there (#88)` |
+| 8, step 12 | standards | `b26104c` | `redline: record the round 1 review lessons in the standards (#88)` |
+| 8, step 13 | as built | this commit | `redline: record the as-built state of review round 1 for PR #144 (#88)` |
+
+R1-5 (declined) and R1-6 (deferred, nothing shipped) have no task and no commit.
+
+### Gate runs
+
+Each run is `.claude/redline/checks.sh` with this round's snapshot. Counts are loop (`tests/loop-test.mjs`) and gh (`tests/gh-test.sh`); every other check exited 0 in every run.
+
+1. **Task 2 red** (HEAD `8850dde`): gh 304 passed, 2 failed, (b) and (c). (b) read `[["R1-1","decided"],["R1-2","not-changed"],["R1-3","declined"],["R1-4","fixed"]]` and (c) `fixed reply on the sibling was wrong · decided by: redline`. (a) and (d) passed, as planned. Loop 2241 passed, 0 failed.
+2. **Task 2 green** (HEAD `8850dde`): gh 306 passed, 0 failed; loop 2241 passed, 0 failed.
+3. **Task 2's mutation for (d), seen together with Task 4's gh red** (HEAD `7abbd72`): with the `<!-- redline:` branch dropped, gh 300 passed, 7 failed. (b) read R1-3 `decided`, and (d) read the whole comment. Four existing cases that read an issue-comment reply turned red on the same clause: `prior-findings: a body finding's issue comment is its reply; mitigated is deferred`, `prior-findings: the issue comment's text after its header and the round prefix`, `#93 forms: a body item's issue comment that opens declined: is declined`, and `by position: a finding whose comment was moved is read by its marker under Not placed inline, with no comment id`. The seventh was Task 4's (e), red as planned, reading ``["`app/x","`app/a\r","`app/c\rd.php:4`","``app/e`f"]``. The loop harness did not load in this run, because a name Task 4 used was already declared in its block (see Deviations), so Task 4's loop red is run 4. Undone; `cmp` against the copy saved before the mutation: identical.
+4. **Task 4 red** (HEAD `7abbd72`): gh 306 passed, 1 failed, (e); loop 2243 passed, 3 failed, (f), (g) and (h).
+5. **Task 4 green** (HEAD `7abbd72`): loop 2246 passed, 0 failed; gh 307 passed, 0 failed.
+6. **Tasks 5 and 6 red, seen together** (HEAD `a8858d3`): loop 2248 passed, 3 failed, (i), (j) and (k). (i) posted `open: &#10;Guard &#96;run()&#96; here; `; (j) and (k) posted `@&#8288;author chose:`. gh 307 passed, 0 failed. Task 6's checks were then taken out, so Task 5 committed with only its own (run 7), and put back for Task 6 (run 8).
+7. **Task 5 green** (HEAD `a8858d3`, Task 6's checks out): loop 2248 passed, 0 failed; gh 307 passed, 0 failed.
+8. **Task 6 green** (HEAD `d362df8`): loop 2251 passed, 0 failed; gh 307 passed, 0 failed.
+9. **Task 7 red** (HEAD `500157c`): loop 2252 passed, 4 failed: the moved round-trip entry, (n), (o) and (p). gh 309 passed, 0 failed: (l) and (m) hold before the change, as planned, and (q) held too.
+10. **Task 7's mutations for (m) and (q), seen together** (HEAD `500157c`, the change in place):
+    - gh 308 passed, 1 failed: (m) read `[["R1-3",1,"fixed"],["R2-1",2,"none"],["R2-2",2,"none"],["R1-3",2,"none"]]`, the reviewer's measurement.
+    - Loop 2255 passed, 1 failed: (q) alone. The round trip, (n), (o) and (p) passed with the change.
+    - Both mutations undone. `cmp` of `tests/gh-fixtures/reviews-26.json` and `workflows/redline-loop.js` against the copies saved before: identical.
+11. **After the standards commit** (HEAD `b26104c`): `ok: true`, all nine checks exit 0, loop 2256 passed, 0 failed, gh 309 passed, 0 failed, `unexpected_files` and `uncommitted` empty.
+
+### What each task records
+
+- **Task 2:** (a) and (d) held before the change, as planned. (d) and (b) were seen red under the mutation in run 3, together with four existing issue-comment cases that turn on the same clause.
+- **Task 4:** every check was red before the change and green after. In the shared fixture, the lone `\r` case was already one line in the gh red. Its span still failed, because the carriage return was kept.
+- **Task 5:** the scenario ran as written. The call kept its reason (no relabel), and `leftOpen` was recorded, so no other knob was needed.
+- **Task 6:** no scenario of the harness reaches a left finding with no decision. In run 6, a temporary probe made the branch at `outcomes`' `left` case (`No change made; ...`) throw. It never fired in any scenario. It was undone before any change was made, and `cmp` against the copy saved before it showed the file identical. So no further check pins that branch; its change (`ownNotes`) stands on the same path as `leftDecision`'s.
+- **Task 7:**
+  - The moved existing check is the round trip of the `modes` entry at line 2626. The harness names it `posted text: round trip 15, a posted title read back and posted again is unchanged`: it is the fifteenth entry, where this plan says "round trip 16". Its entry became `'a typed &amp;#183; stays as typed, and a dot &#183; on this line is written as a reference'`.
+  - The run took the knobs as written.
+  - (l), (m) and (q) held before the change. (m) and (q) were seen red under the mutations in run 10.
+
+### Existing checks that followed a task
+
+Only the round trip at line 2626 (Task 7), as planned: the person's decision on R1-1 writes a Resolved line's dot as a reference. No other existing check changed its expectation. The four existing gh cases red in run 3 were red only under Task 2's mutation, and green in every run of the built code.
+
+### Docs (gate step 10)
+
+| Task | File | Docs | Commit |
+|---|---|---|---|
+| 2 | `scripts/redline-gh.sh` | `docs/running.md`, "How the review is posted", "What each reader takes (#88)", the `prior-findings` sub-bullet; `docs/scripts.md` unchanged, as the header is | `13ec8eb` |
+| 3 | `workflows/redline-loop.js` | no reader-facing change: a code comment | `7abbd72` |
+| 4 | `workflows/redline-loop.js`, `scripts/redline-gh.sh` | `docs/running.md`, "What the workflow writes itself is posted as written"; `docs/scripts.md`, `redline-gh.sh`'s quoted header, the same insertion as the header's `place` entry | `a8858d3` |
+| 5 | `workflows/redline-loop.js` | no reader-facing change: `docs/running.md` already states the one-line rule | `d362df8` |
+| 6 | `workflows/redline-loop.js` | no reader-facing change: `docs/running.md` already says the person's login still notifies | `500157c` |
+| 7 | `workflows/redline-loop.js` | `docs/running.md`, "How the review is posted", the bullet "A middle dot in a finding line's title, or in the text of a Resolved or an Already tracked line" | `1cf07c7` |
+
+### Version (gate step 11)
+
+`0.5.2`, unchanged in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` and `REDLINE_VERSION`.
+
+### Standards retrospective (gate step 12)
+
+The five edits the standards approver approved, applied in `b26104c`:
+- item 1 in `scripts/bash-conventions.md`, line 44;
+- items 2, 3 and 4 in `workflow/agents.md`, lines 50, 18 and 49;
+- item 5 in `testing/tests.md`.
+
+Item 6 (R1-1's sentence for `bash-conventions.md` line 44) was not among the approved edits, so it was not applied, and the standards commit names no finding. Each edited line was read back in whole: `tests.md` line 22's parentheses close as before.
+
+### shellcheck
+
+Tasks 2 and 4 change `scripts/redline-gh.sh` and `tests/gh-test.sh`. shellcheck is not on the implementer's allowlist, so it is left to CI's shellcheck job on the push.
+
+### Deviations
+
+Each is recorded under Decisions in `shape.md`, "Build deviations".
+- **Task 4:** the loop checks (f), (g) and (h) sit after the posted value block's last check (the set-aside check), not directly after the check at 2938, since (h) runs on `covArgs`, which the block declares after 2938. Their run's names are `lineBreaks`, `oneLineRun`, `oneLineBody` and `oneLineReply`, since the block already declares `broken` and `brokenReply`. The first try used those names, and the loop harness did not load in run 3.
+- **Task 2:** a two-line jq comment stands beside the new reply read in `prior-findings`. It has no apostrophe, since the jq sits in a single-quoted string.
+- **Task 6:** a two-line comment stands above `decisionSentence`.
+- **Task 7:** committed after the mutation run (run 10) and its two `cmp`s, not after a run of its own. Its green run is run 11, after the standards commit.
+- **Standards item 4:** the approved text was appended to `workflow/agents.md` line 49 after a period added to the line's last words, "(#88, decisions 19 and 21)". The line had none, and the appended text is a sentence of its own.
