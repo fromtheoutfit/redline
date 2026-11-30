@@ -2033,8 +2033,11 @@ function decisionParts(decision, human) {
   const notes = (decision.notes || '').trim()
   return notes !== '' ? notesParts(notes) : [`${human ? 'The author' : personLabelStart} chose: `, field(decision.choice), '.']
 }
+// A decision with no notes stands in with the workflow's own words around the choice, registered
+// with ownNotes, so a left finding's notes post its mention of the person live (#144, R1-8).
 function decisionSentence(decision, human) {
-  return plainSentence(decisionParts(decision, human))
+  const parts = decisionParts(decision, human)
+  return (decision.notes || '').trim() !== '' ? plainSentence(parts) : ownNotes(...parts)
 }
 
 // Every decision names its owner, in the spec, in the thread and in the handoff comment.
@@ -3881,7 +3884,7 @@ function outcomesFor(pass, inScope, shaped, deferred, roundDecisions, commits, f
       // When the person deferred it (#126), its entry is among the round's deferrals, and the
       // outcome says what became of the drafted issue, as a deferral the person chose at any
       // call does: filed, dropped with their reason, or held for the end of the run.
-      outcomes[f.id] = { kind: 'left', rule: left.rule, ...(left.own ? { own: true } : {}), reason: left.reason, notes: decision ? decisionSentence(decision, pass.human) : `No change made; ${pass.human ? 'the person' : personLabel} makes it.`, commits: [], decidedBy: decision ? decision.decidedBy || personLabel : personLabel, filed: (deferredItem && filed[f.id]) || null, dropped: Boolean(deferredItem && dropped[f.id]), dropNotes: ((deferredItem && dropped[f.id] && dropped[f.id].notes) || '').trim(), held: Boolean(deferredItem) && held.has(f.id) }
+      outcomes[f.id] = { kind: 'left', rule: left.rule, ...(left.own ? { own: true } : {}), reason: left.reason, notes: decision ? decisionSentence(decision, pass.human) : ownNotes(`No change made; ${pass.human ? 'the person' : personLabel} makes it.`), commits: [], decidedBy: decision ? decision.decidedBy || personLabel : personLabel, filed: (deferredItem && filed[f.id]) || null, dropped: Boolean(deferredItem && dropped[f.id]), dropNotes: ((deferredItem && dropped[f.id] && dropped[f.id].notes) || '').trim(), held: Boolean(deferredItem) && held.has(f.id) }
     } else if (decision) {
       // A deferral the person chose is their decision, and says where its drafted issue went, or
       // that they dropped it, with the drop's own reason (#97, R4-3), or that it waits for the end
