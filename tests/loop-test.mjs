@@ -2915,6 +2915,13 @@ function samePrefix(name, first, second, n) {
     // backtick, so the posted bytes cannot show whether the site calls the helper; the source does.
     check('posted value: the sites whose value is the workflow\'s own call the helper too', ['`deferred; the issue draft is at ${inCode(filed.path)}`', '` The issue draft is at ${inCode(filed.path)}.`', 'spec ${inCode(record.specFolder)}`', 'then run ${inCode(`/redline:redline-revise ${pr} review @<login>`)} with', 'such as ${inCode(`review @${login}`)}`'].every((call) => src.split(call).length === 2), 'workflows/redline-loop.js')
     check('posted value: the handoff\'s command and login example go through the helper and read as before', codedHandoff.includes('then run `/redline:redline-revise 114 review @<login>` with the login of whoever replied, such as `review @author`.'), codedHandoff)
+    // The four paths redline-gh.sh place is pinned to in tests/gh-test.sh (decision 23): with no
+    // backtick, one, two, and one at each end. The workflow's helper and place's jq function are
+    // each held to the span this one fixture gives, so the two write a value the same way.
+    const spans = JSON.parse(fs.readFileSync(path.join(here, 'gh-fixtures', 'code-spans.json'), 'utf8'))
+    const spanned = await go('posted value: the paths place is pinned to', baseArgs, { reviews: [spans.map((s, i) => f(`R1-${i + 1}`, 'correctness', { file: s.path, line: s.line })), []], commitIds: [spans.map((_, i) => `R1-${i + 1}`)] })
+    const spannedBody = review(spanned.calls, 'post r1').body
+    check('posted value: the workflow writes each path of the shared fixture as the span place writes', spans.length === 4 && spans.every((s, i) => spannedBody.includes(`\n- **R1-${i + 1}** · correctness · low · confirmed · ${s.span} · title R1-${i + 1}\n`)), spannedBody)
     const covArgs = { ...baseArgs, models: { ...baseArgs.models, coverage: { model: 'm-cov', effort: 'xhigh' } } }
     const listed = 'Reviewed.\n\n```json\n' + JSON.stringify([{ file: 'app/x.php', line: 3, summary: 'the real one', failure_scenario: 'f' }, { file: one, line: 9, summary: 'the summary `<b>x</b> @param` here', failure_scenario: 'f' }, { file: 'app/z.php', line: 4, summary: 'the same again', failure_scenario: 'f' }]) + '\n```\n'
     const accounted = [{ index: 1, outcome: 'verified', ref: 'R1-1' }, { index: 2, outcome: 'refuted', ref: 'because' }, { index: 3, outcome: 'duplicate', ref: 'candidate 2' }]

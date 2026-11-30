@@ -142,6 +142,16 @@ Earlier pins this spec edits (cases from before this spec, in `tests/loop-test.m
   - `end: a draft dropped at the end is not filed, and its late reply gives the person's reason`
   - `end: a draft dropped at the end is counted and listed as overruled by the person, never as deferred`
 
+Build defaults of Task 5 (not asked: each follows from decisions 12, 13 and 23):
+
+- **Finding lines are read after the body's first heading line.** The summary is the one free text that begins a line of a review body, and it sits before that heading. So a summary that reads as a finding line is never one, even when a moved comment quotes its marker, and a summary that reads `### Not placed inline` hides nothing: the line that ends the lists is the first such line after the first heading.
+- **A finding line's own comment is a root comment of the same review,** not of any review on the pull request.
+- **The answers marker and the issue lookup read the last line of a body, empty lines after it aside,** and drop a trailing carriage return, as GitHub's line ends leave one.
+- **`place` writes a path line by `inCode`'s rule** (`in_code` in its jq), with one difference in the words: a space each side when the path begins with a backtick. A path line never ends with one, since it ends in the line number.
+- **The two are pinned through one fixture,** `tests/gh-fixtures/code-spans.json`: four paths (no backtick, one, two, one at each end) and the span each is written as. `tests/gh-test.sh` holds `place` to it and `tests/loop-test.mjs` holds `inCode` to it, and `prior-findings` reads each form back.
+- **An earlier fixture is edited:** `tests/gh-fixtures/reviews-18.json`. Its finding with no file had no comment and no marker, which `place` never leaves: the body now ends with the moved block `place` writes for it. No earlier case's expected text changes in `tests/gh-test.sh`.
+- **`docs/scripts.md` quotes the script's header,** and is updated with it in the same commit.
+
 Shaping defaults (recorded, not asked; shown in the plan and approved with it):
 
 - **Layout of a multi-line text.**
@@ -366,7 +376,7 @@ Measured while building Task 4 (2026-11-30), for decision 23. Each site was run 
 | E10 | the handoff's redraft of the PR description (`handoffComment`) | the redraft's path | one code span, nothing live | one code span, nothing live |
 | E11 | the handoff's Rounds line (`handoffComment`) | a round's spec folder | the workflow's own value, which no input reaches: posted as before, one code span | the same |
 | E12 | the handoff's Declined by Redline sentence (`handoffComment`) | the command, and the login example | one code span, nothing live | a login holds no backtick on GitHub: run with one only |
-| E13 | a moved comment's path line (`place` in `scripts/redline-gh.sh`) | a comment's path and line | written in jq, outside the helper: Task 5 gives it the same rule (decision 23) | the same |
+| E13 | a moved comment's path line (`place` in `scripts/redline-gh.sh`) | a comment's path and line | written in jq by the same rule (`in_code`, Task 5): the span `tests/gh-fixtures/code-spans.json` gives, which `inCode` is held to as well | the same |
 
 At 0.5.1 the same values were live on a finding line and on a set-aside line, and not live where the value has a paragraph or a list item to itself (the plan's As built, Task 4, "A value that holds a backtick").
 

@@ -935,7 +935,7 @@ Seven pins held before the rule was built and are seen red here: a fence indente
   - in: ````"```math\\ x\n<b>x</b> @param\n```"````
   - out: `<pre lang="math\"><code>&lt;b&gt;x&lt;/b&gt; @param\n</code></pre>`
 
-### Task 4: replies and the handoff (2026-11-30)
+### Task 4: replies and the handoff (2026-11-30, `76f49dc`)
 
 **The task stopped for the user before it was built.** The plan mapped each free part of a reply and of a handoff line through the rule on its own. Rendered that way, two free texts in one paragraph leak: a backtick left open in the first pairs with the opening backtick of a code span in the second, and that span's text is live. It is live at 0.5.1 too, on #87's lines: a finding line whose title leaves a backtick open, with a span on its Would confirm line. Three questions were put, one at a time; the answers are decisions 22 and 23 in `shape.md`, and the third, where `place`'s rule lives, is recorded under decision 23.
 
@@ -1293,4 +1293,84 @@ The same as built, and a quote with and without its closing mark:
 
 - **Task 5** teaches `prior-findings` the longer run on a finding line, writes `place`'s rule in jq, and pins the two against each other on four paths (no backtick, one, two, one at each end). The reader's pattern for a title's tail is unchanged.
 - **Task 8.** README Known limits has to name: a backtick shown as a plain character where a text leaves one open or is escaped whole; a path holding a backtick posted in a longer run; a login the session wrote in a restatement no longer a mention.
+
+
+### Task 5: readers by position (2026-11-30)
+
+**Red, then green.** With the cases and fixtures written, `tests/gh-test.sh` run against the script as Task 4's commit left it printed `291 passed, 11 failed`. As built it prints `302 passed, 0 failed`. `node tests/loop-test.mjs` prints `2215 checks passed, 0 failed`, with the shared pin for `inCode` added. CI's `shellcheck -S warning` over `scripts/*.sh`, `tests/*.sh` and `.claude/redline/checks.sh` printed nothing and exited 0 (shellcheck 0.11.0).
+
+**What was built** (`scripts/redline-gh.sh`).
+
+- **`has-review`, `last-round`:** the first line of each review body.
+- **`prior-findings`:** finding lines after the body's first heading line and above the first `### Not placed inline` line after it, each kept only with a root comment of the same review that opens with its id, or its marker on a line of its own below that line. The path is read in one backtick each side or in the longer run `inCode` writes.
+- **`last-human-review`:** a comment's first line, or its fourth when the first opens `<!-- redline:`.
+- **`human-review`:** the answers marker on a reply's last line, empty lines after it aside.
+- **`defer`:** the lookup takes an issue whose last line, empty lines aside, is the draft's last line.
+- **`place`:** a moved comment's path line is written by `inCode`'s rule, as a jq function.
+
+**Where it differs from the plan.**
+
+- **Finding lines are read after the first heading,** which the plan did not have. It is what keeps the summary's line from being read, and it makes a summary that reads `### Not placed inline` harmless (found while building Task 3).
+- **The own comment is a root comment of the same review.** The plan said "a root inline comment".
+- **`place` and the longer run on a finding line** come from decision 23, taken in Task 4.
+- **`has-review`, `last-round` and `last-human-review` drop no carriage return.** Each reads the leading words of its line, so a trailing one changes nothing. The other three readers compare whole lines and drop it.
+- **Seven new cases already held against the old script.** Four go red under a mutation below: a round on the first line of its body, a moved finding read by its marker, a title holding `&#183;`, and a marker followed by GitHub's line ends. Three cannot: that the read exits 0; that a title posted before 0.5.2 with a line break reads back cut at its first line, the rider of decision 18, which no clause here changes; and that the fixture's finding lines hold the shared fixture's spans, a check of the fixture itself.
+- **The fixture `reviews-18.json` is completed,** not only added to (see the build defaults in `shape.md`).
+
+**Mutations.** 27, each run through a copy of the harness against a mutated copy of the script in the temp directory. The copy keeps the whole set-up and every case from the readers on (170 cases); the cases before them, which no mutation here touches, are cut. Each printed a count and went red.
+
+- G01, a round is read off every line of a body: `168 passed, 2 failed`
+- G02, a round is read off the second line of a body: `163 passed, 7 failed`
+- G03, a pass is read off the first line of every comment: `169 passed, 1 failed`
+- G04, a pass is read off the fourth line of every comment: `169 passed, 1 failed`
+- G05, a pass is read off the third line behind a marker: `169 passed, 1 failed`
+- G06, a pass is read off every line of a comment: `169 passed, 1 failed`
+- G07, finding lines are read from the start of the body: `167 passed, 3 failed`
+- G08, the listed lines end at the first Not placed inline line anywhere: `168 passed, 2 failed`
+- G09, finding lines are read to the end of the body: `168 passed, 2 failed`
+- G10, a body line keeps its carriage return: `169 passed, 1 failed`
+- G11, a finding line needs no comment and no marker: `168 passed, 2 failed`
+- G12, a finding line needs a comment, a marker is not enough: `151 passed, 19 failed`
+- G13, a marker anywhere in the body counts: `169 passed, 1 failed`
+- G14, a root comment of any review is a finding lines own: `169 passed, 1 failed`
+- G15, a path is read in one backtick each side only: `168 passed, 2 failed`
+- G16, a path in a longer run is read with no space each side: `168 passed, 2 failed`
+- G17, the answers marker is read anywhere in a reply: `169 passed, 1 failed`
+- G18, an empty line after the answers marker hides it: `169 passed, 1 failed`
+- G19, a carriage return after the answers marker hides it: `169 passed, 1 failed`
+- G20, the lookup takes the line anywhere in an issue body: `169 passed, 1 failed`
+- G21, an empty line after the line hides an issue from the lookup: `167 passed, 3 failed`
+- G22, a carriage return after the line hides an issue from the lookup: `167 passed, 3 failed`
+- G23, place writes a path in one backtick each side: `169 passed, 1 failed`
+- G24, place never pads a path: `169 passed, 1 failed`
+- G25, place writes a run two longer than the longest: `169 passed, 1 failed`
+- G26, place writes a run as long as the count of backticks: `169 passed, 1 failed`
+- G27, place always pads a path: `169 passed, 1 failed`
+
+The shared pin was also seen red from the workflow's side: three mutations of `inCode` (T07, T08 and T11 of Task 4) each fail `posted value: the workflow writes each path of the shared fixture as the span place writes`.
+
+**The finding-line count, run again** (decision 13). The script as built and the script as Task 4 left it were each run, read-only, against the same 15 pull requests of this repository. Every pull request gives the same output from both, byte for byte once its keys are sorted: 383 finding lines, each with a comment of its own review or its marker, as the table in `shape.md` counted them. `last-round` and `last-human-review` give the same numbers from both.
+
+| PR | Finding lines, old reader | New reader | Output | With a comment | By its marker |
+|---|---|---|---|---|---|
+| #137 | 24 | 24 | identical | 23 | 1 |
+| #127 | 31 | 31 | identical | 29 | 2 |
+| #120 | 15 | 15 | identical | 15 | 0 |
+| #114 | 23 | 23 | identical | 20 | 3 |
+| #112 | 26 | 26 | identical | 25 | 1 |
+| #108 | 30 | 30 | identical | 28 | 2 |
+| #103 | 31 | 31 | identical | 29 | 2 |
+| #97 | 44 | 44 | identical | 31 | 13 |
+| #94 | 99 | 99 | identical | 16 | 83 |
+| #89 | 4 | 4 | identical | 4 | 0 |
+| #86 | 12 | 12 | identical | 12 | 0 |
+| #80 | 17 | 17 | identical | 17 | 0 |
+| #65 | 5 | 5 | identical | 5 | 0 |
+| #54 | 13 | 13 | identical | 13 | 0 |
+| #34 | 9 | 9 | identical | 9 | 0 |
+
+**For the tasks after this one.**
+
+- **Task 8.** `docs/running.md` has to say what each reader takes. README Known limits has to name: a finding whose inline comment was deleted by hand is not read back; the issue lookup reads a body's last line, so an issue someone added text below is not found; a title posted before 0.5.2 with a line break reads back cut at its first line.
+- **Task 9** runs Table B again on the script as built, with the same forged bodies.
 

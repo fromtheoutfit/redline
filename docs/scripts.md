@@ -26,9 +26,12 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #   issues-search <query>          open issues matching the query
 #   review-comments <n>            every inline review comment on the PR as JSON:
 #                                  [{id, path, line, side, body, in_reply_to_id, pull_request_review_id}]
-#   has-review <n> <round>         exit 0 if a review body starts "Redline round <round>", 1 if none, 2 on error
-#   last-round <n>                 the highest posted "Redline round N" as a JSON number, 0 when
-#                                  none; exit 2 on a gh error
+#   has-review <n> <round>         exit 0 if a review body starts "Redline round <round>", 1 if none, 2 on error.
+#                                  Only a body's first line is read (#88): the workflow writes
+#                                  that one, and any later line can be free text
+#   last-round <n>                 the highest posted "Redline round N" as a JSON number, read off
+#                                  the first line of each review body, 0 when none; exit 2 on a
+#                                  gh error
 #   prior-findings <n>             every finding Redline's posted rounds list, with its disposition,
 #                                  for the next run's known-finding check (#35): [{id, round,
 #                                  review_id, category, severity, confidence, file, line, title,
@@ -38,7 +41,18 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  <severity> · <confidence> · `<file>:<line>` · <title>", under
 #                                  whatever heading (an "Already tracked" line has no such fields
 #                                  and is not one, nor is a scope-declined line, whose id is not
-#                                  bold, #93); <confidence> is confirmed or unconfirmed, and likely
+#                                  bold, #93), read from where the workflow writes one (#88):
+#                                  after the body's first heading line ("### ...", so the summary
+#                                  before it is never one) and above the first "### Not placed
+#                                  inline" line after that, and only with its own comment, a root
+#                                  inline comment of that review opening **<id>** · , or its
+#                                  marker <!-- redline:<id> --> on a line of its own below "###
+#                                  Not placed inline". A line of that shape anywhere else, or with
+#                                  neither, is free text. `<file>:<line>` is in one backtick each
+#                                  side or, for a path that holds a backtick, in the longer run
+#                                  the workflow writes: one backtick more than the longest run in
+#                                  it, with a space each side when it begins or ends with one.
+#                                  <confidence> is confirmed or unconfirmed, and likely
 #                                  or unsure in a review posted before #93. " · needs a decision",
 #                                  " · first reported as R<n>-<k>" (carried_from) and a repository
 #                                  ask rule's tail (#49), " · left to <person> under rule <id>" or,
@@ -76,9 +90,11 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  Redline reply ("Redline round N:" or "Redline human review N:"),
 #                                  or is already answered by a Redline reply in its thread
 #                                  (thread_id is in_reply_to_id, else the comment's own id): a
-#                                  reply whose body carries <!-- redline:answers <ids> --> answers
-#                                  only the comments it names, and one without that line answers
-#                                  every comment before it. An id keeps that review's open comments
+#                                  reply whose last line is <!-- redline:answers <ids> --> (empty
+#                                  lines after it aside) answers only the comments it names, and
+#                                  one without that line answers every comment before it; the
+#                                  marker anywhere else in a reply is free text (#88). An id keeps
+#                                  that review's open comments
 #                                  and its body when not empty and not answered (an issue comment
 #                                  opening <!-- redline:H<n>-<k> --> whose next line is
 #                                  **H<n>-<k>** · from review <id> by @<login> answers that
@@ -93,14 +109,21 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  Exit 2 on a gh error or a selector of another shape
 #   last-human-review <n>          the highest "Redline human review N" among the PR's review
 #                                  comments and issue comments as a JSON number, 0 when none;
-#                                  exit 2 on a gh error
+#                                  exit 2 on a gh error. It is read off a comment's first line,
+#                                  or its fourth when the first opens <!-- redline: (a reply
+#                                  posted as an issue comment sits behind its marker, its header
+#                                  and an empty line); any other line can be free text (#88)
 #   files <n>                      the PR's changed file paths as a JSON array, every page of the
 #                                  files endpoint (gh pr view --json files stops at 100)
 #   login                          the gh login Redline posts as
 #   place <n> <json-file>          the post-review file as it would be posted: comments off the
 #                                  hunks of their file moved into the body under "Not placed
 #                                  inline", each behind a marker <!-- redline:<finding> --> (the
-#                                  id read from the comment body's leading **R1-2**), with a
+#                                  id read from the comment body's leading **R1-2**) and a line
+#                                  naming its `<path>:<line>` as code, in the run of backticks
+#                                  the workflow writes a value in (one more than the longest run
+#                                  in the path, a space each side when the path begins with a
+#                                  backtick, #88), with a
 #                                  `moved` list [{id, path, line, side}]. A file's hunks are its
 #                                  patch in the files listing or, when GitHub omits that from a
 #                                  text file (a patch over about 100 KiB), the file's section of
@@ -154,9 +177,11 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  the rest is the body, so no title crosses the command line. The
 #                                  record is a JSON object of the round's filed drafts, by finding
 #                                  id. issue: a finding the record holds as an issue is printed
-#                                  again and nothing is called; else an issue whose body carries
+#                                  again and nothing is called; else an issue whose body ends with
 #                                  the draft's last line (the pull request, round and finding it
-#                                  came from, text only that issue has) is looked up, recorded and
+#                                  came from, text only that issue has; it is the body's last
+#                                  line, empty lines aside, since a line above it can be free
+#                                  text, #88) is looked up, recorded and
 #                                  printed; else the issue is opened and recorded as {where:
 #                                  "issue", number, url, path}. Each entry is merged into the
 #                                  record as the file stands when it is written, so an entry
