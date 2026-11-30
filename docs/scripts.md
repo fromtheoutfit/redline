@@ -123,7 +123,8 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  naming its `<path>:<line>` as code, in the run of backticks
 #                                  the workflow writes a value in (one more than the longest run
 #                                  in the path, a space each side when the path begins with a
-#                                  backtick, #88), with a
+#                                  backtick, #88; a line break in it written as a space, #144,
+#                                  R1-4), with a
 #                                  `moved` list [{id, path, line, side}]. A file's hunks are its
 #                                  patch in the files listing or, when GitHub omits that from a
 #                                  text file (a patch over about 100 KiB), the file's section of

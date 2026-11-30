@@ -2942,6 +2942,21 @@ function samePrefix(name, first, second, n) {
     const aside = await go('posted value: a set-aside line and its note', { ...covArgs, scope: 'correctness' }, { reviews: [[f('R1-1', 'correctness'), f('R1-2', 'nit', { file: one, title: span })], []], commitIds: [['R1-1']], coverage: [listed, listed], coverageOut: [accounted, [{ index: 1, outcome: 'settled', ref: 'R1-1' }, accounted[1], accounted[2]]] })
     const asideBody = review(aside.calls, 'post r1').body
     check('posted value: a set-aside line, the note of one collapsed into it, and a line declined under the scope name the path the same way', asideBody.includes('\n- ``app/a`b.php:9`` · the summary `<b>x</b> @param` here · refuted: because\n') && asideBody.includes('\n- `app/z.php:4` · the same again · duplicate: candidate 2 (candidate 2, ``app/a`b.php:9``: refuted)\n') && asideBody.includes('\n- R1-2 · ``app/a`b.php:1`` · ' + span + '\n'), asideBody)
+    // A value with a line break (#144, R1-4): the workflow writes it on one line, each break a
+    // space, so a file value cannot start a line the readers in redline-gh.sh take. place is held
+    // to the same spans through tests/gh-fixtures/code-line-breaks.json in tests/gh-test.sh.
+    const lineBreaks = JSON.parse(fs.readFileSync(path.join(here, 'gh-fixtures', 'code-line-breaks.json'), 'utf8'))
+    const oneLineRun = await go('posted value: the paths with a line break', baseArgs, { reviews: [lineBreaks.map((s, i) => f(`R1-${i + 1}`, 'correctness', { file: s.path, line: s.line })), []], moved: ['R1-1'], commitIds: [lineBreaks.map((_, i) => `R1-${i + 1}`)] })
+    const oneLineBody = review(oneLineRun.calls, 'post r1').body
+    check('posted value: a value with a line break is written on one line, as the span place writes', lineBreaks.length === 4 && lineBreaks.every((s, i) => oneLineBody.includes(`\n- **R1-${i + 1}** · correctness · low · confirmed · ${s.span} · title R1-${i + 1}\n`)), oneLineBody)
+    const oneLineReply = replies(oneLineRun.calls, 'push and reply r1').find((r) => r.finding === 'R1-1') || {}
+    check('posted value: the reply to a finding in the body names its place on one line', oneLineReply.route === 'issue-comment' && (oneLineReply.body || '').split('\n')[1] === '**R1-1** · `app/x y.php:2` · from the Redline round 1 review body', oneLineReply)
+    const splitListed = 'Reviewed.\n\n```json\n' + JSON.stringify([{ file: 'app/x.php', line: 3, summary: 'the real one', failure_scenario: 'f' }, { file: 'app/s\r\nt.php', line: 9, summary: 'the split one', failure_scenario: 'f' }]) + '\n```\n'
+    const splitAccounted = [{ index: 1, outcome: 'verified', ref: 'R1-1' }, { index: 2, outcome: 'refuted', ref: 'because' }]
+    const splitRun = await go('posted value: a set-aside line whose file holds a line break', { ...covArgs, scope: 'correctness' }, { reviews: [[f('R1-1', 'correctness')], []], commitIds: [['R1-1']], coverage: [splitListed, splitListed], coverageOut: [splitAccounted, [{ index: 1, outcome: 'settled', ref: 'R1-1' }, splitAccounted[1]]] })
+    const splitBody = review(splitRun.calls, 'post r1').body
+    const splitBlock = splitBody.includes('### Candidates set aside') ? splitBody.slice(splitBody.indexOf('### Candidates set aside')) : ''
+    check('posted value: a set-aside line whose candidate\'s file holds a line break is one line', splitBlock !== '' && splitBody.includes('\n- `app/s t.php:9` · ') && !splitBlock.split('\n').some((l) => l.startsWith('- **')), splitBody)
   }
 
   // The texts a prompt hands an agent inside a fence or between delimiter lines (#88, decision 16;

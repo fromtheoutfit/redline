@@ -995,6 +995,9 @@ is "reply by position: prior-findings exits 0" "$code" "0"
 is "reply by position: a reply whose free text quotes a round prefix keeps its disposition, in a thread and as an issue comment" "$(jq -c '[.[] | [.id, .disposition]]' <<<"$pf25")" '[["R1-1","declined"],["R1-2","declined"],["R1-3","declined"],["R1-4","fixed"]]'
 is "reply by position: a reply's text is everything after its own prefix" "$(jq -r '.[] | select(.id == "R1-1") | .reply.body' <<<"$pf25")" "declined: the Redline round 1: fixed reply on the sibling was wrong · decided by: redline"
 is "reply by position: an issue comment's text is read from its fourth line" "$(jq -c '.[] | select(.id == "R1-3") | [.reply.body, .comment_id]' <<<"$pf25")" '["declined: it quotes Redline round 1: fixed in abc1234 on purpose · decided by: redline",0]'
+# A value as code is one line (#144, R1-4): place writes a path's line break as a space, as inCode does.
+jq '{body: "Redline round 1\n\nS", comments: [to_entries[] | {path: .value.path, line: .value.line, body: ("**R1-" + (.key + 1 | tostring) + "** · nit · low · confirmed\n\n**t**")}]}' "$FIX/code-line-breaks.json" > "$WORK/review-line-breaks.json"
+is "a value as code: place writes a path that holds a line break on one line, as the fixture's span" "$(gh place 7 "$WORK/review-line-breaks.json" | jq -c '.body | split("\n") as $l | [range(0; $l | length) | select($l[.] | startswith("<!-- redline:")) | $l[. + 1]]')" "$(jq -c '[.[].span]' "$FIX/code-line-breaks.json")"
 
 echo "# threads and resolve-threads"
 rm -f "$WORK/pages/resolved.log"

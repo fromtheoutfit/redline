@@ -1644,8 +1644,11 @@ function unfenced(line) {
 // space each side when the value begins or ends with a backtick. A value with no backtick is
 // posted with one backtick each side, as it always was. redline-gh.sh place writes a moved
 // comment's path line by the same rule, and prior-findings reads the longer run back.
+// A line break in the value is written as a space, so the span stays on its line: a file value is
+// a model's, and one that held a line break started a line the readers in redline-gh.sh take
+// (#144, R1-4).
 function inCode(value) {
-  const text = String(value)
+  const text = String(value).replace(/\r\n?|\n/g, ' ')
   const run = '`'.repeat(longestRun(text) + 1)
   const pad = /^`|`$/.test(text) ? ' ' : ''
   return `${run}${pad}${text}${pad}${run}`

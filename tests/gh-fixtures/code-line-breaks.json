@@ -1,0 +1,22 @@
+[
+  {
+    "path": "app/x\ny.php",
+    "line": 2,
+    "span": "`app/x y.php:2`"
+  },
+  {
+    "path": "app/a\r\nb.php",
+    "line": 3,
+    "span": "`app/a b.php:3`"
+  },
+  {
+    "path": "app/c\rd.php",
+    "line": 4,
+    "span": "`app/c d.php:4`"
+  },
+  {
+    "path": "app/e`f\ng.php",
+    "line": 5,
+    "span": "``app/e`f g.php:5``"
+  }
+]

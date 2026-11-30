@@ -113,7 +113,8 @@
 #                                  naming its `<path>:<line>` as code, in the run of backticks
 #                                  the workflow writes a value in (one more than the longest run
 #                                  in the path, a space each side when the path begins with a
-#                                  backtick, #88), with a
+#                                  backtick, #88; a line break in it written as a space, #144,
+#                                  R1-4), with a
 #                                  `moved` list [{id, path, line, side}]. A file's hunks are its
 #                                  patch in the files listing or, when GitHub omits that from a
 #                                  text file (a patch over about 100 KiB), the file's section of
@@ -507,8 +508,9 @@ place_comments() {
         # A path and its line as code, as inCode in the workflow writes a value (#88): a run of
         # backticks one longer than the longest run in it, with a space each side when it begins
         # with a backtick, so a path that holds one stays one code span. It never ends with one:
-        # it ends in the line number.
-        def in_code: ([match("`+"; "g").length] | max // 0) as $longest
+        # it ends in the line number. A line break in the path is written as a space, as inCode
+        # writes one, so the path line stays one line (#144, R1-4).
+        def in_code: gsub("\r\n?|\n"; " ") | ([match("`+"; "g").length] | max // 0) as $longest
             | (if startswith("`") then " " else "" end) as $pad
             | ("`" * ($longest + 1)) + $pad + . + $pad + ("`" * ($longest + 1));
         def block: (if id == "" then "" else "<!-- redline:" + id + " -->\n" end) + (.path + ":" + (.line | tostring) | in_code) + "\n\n" + .body;
