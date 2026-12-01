@@ -2775,6 +2775,10 @@ function samePrefix(name, first, second, n) {
       ['a tilde fence inside a blockquote the writer wrote is prose: its run is left as written and its lines escaped (#144, R3-1)', 'p\n> ~~~\n> ' + X + '\n> ~~~\nq', 'p\n> ~~~\n> ' + E + '\n> ~~~\nq'],
       ['a backtick fence inside a blockquote the writer wrote is prose: its runs are written as references, so it shows as lines of text (#144, R3-1)', 'p\n> ```\n> ' + X + '\n> ```\nq', 'p\n> &#96;&#96;&#96;\n> ' + E + '\n> &#96;&#96;&#96;\nq'],
       ['a tilde fence on a list item\'s marker line is prose: its run is left as written and the line after it escaped (#144, R3-1)', 'Steps:\n- ~~~\n  ' + X, 'Steps:\n- ~~~\n  ' + E],
+      // A text of one line that opens a fence is a fenced block given its closing line, as the
+      // spec's build defaults of Tasks 3 and 4 have it; the words after its run are its info string
+      // (#144, R3-3).
+      ['a one-line text that opens a fence with words after its run is given its closing line, its words left as the info string (#144, R3-3)', '~~~ is the separator the parser misses <b>', '~~~ is the separator the parser misses <b>\n~~~'],
     ]
     const ids = blocks.map((_, i) => `R1-${i + 1}`)
     const scan = await go('posted block: a description per clause of the scan', baseArgs, { reviews: [blocks.map(([, raw], i) => f(ids[i], 'correctness', { description: raw })), []], commitIds: [ids] })
@@ -2791,6 +2795,7 @@ function samePrefix(name, first, second, n) {
       ['a one-line fix', 'escape ' + X, 'Proposed fix: escape ' + E],
       ['a fix escaped whole starts its quote on a line of its own', 'do:\n- a\n  ```\n  ' + X, 'Proposed fix: \n\n> do:\n> - a\n>   ```\n>   ' + E + '\n>'],
       ['a first line that reads as a list marker still counts as one', '- a\n\n    ' + X, 'Proposed fix: - a\n\n    ' + E],
+      ['a one-line fix that opens a fence with words after its run starts a paragraph of its own and is given its closing line (#144, R3-3)', '```js use the guard', 'Proposed fix: \n\n```js use the guard\n```'],
     ]
     const fixIds = fixes.map((_, i) => `R1-${i + 1}`)
     const fixed = await go('posted block: a proposed fix per layout', baseArgs, { reviews: [fixes.map(([, raw], i) => f(fixIds[i], 'correctness', { proposedFix: raw })), []], commitIds: [fixIds] })
@@ -5144,6 +5149,10 @@ function samePrefix(name, first, second, n) {
   // A teammate's text that opens with Redline's own words (#144, R3-2, deferred): the readers tell
   // a line by its place and not by who posted it, which Known limits and docs/running.md say.
   check('statements: the README and docs/running.md say a teammate\'s text that opens with Redline\'s own words is read as Redline\'s', readme.split('\n').some((line) => line.startsWith('  - **A teammate\'s text that opens with Redline\'s own words** is read as Redline\'s.')) && postedDoc.includes('A reader tells one of the workflow\'s lines by its place, never by who posted the body'), 'README.md, Known limits; docs/running.md, What each reader takes')
+  // A text of one line that opens a fence (#144, R3-3): where the block rule reads it whole it is a
+  // fenced block given its closing line, so GitHub shows an empty code block and not its words,
+  // which docs/running.md and Known limits say.
+  check('statements: the docs say a one-line text the block rule reads whole that opens a fence is a fenced block, shown empty', postedDoc.includes('and its one line opens a fence, it is a fenced block like any other') && !postedDoc.includes('A text of one line is posted as a one-line field is. In a longer one') && readme.includes('is a fenced block given its closing line, so it shows as an empty code block'), 'docs/running.md, How the review is posted; README.md, Known limits')
   // Drafts to GitHub need the repository's Issues on (#97, R1-4): whatever gh does where they are
   // off, no issue can be opened there, so the docs that describe the setting say so.
   check('statements: the docs say drafts to GitHub need the repository\'s Issues turned on', read('docs', 'contract.md').includes('`github` needs GitHub Issues turned on in the repository') && read('docs', 'running.md').includes('`defer to github` needs GitHub Issues turned on in the repository'), 'docs/contract.md, redline.json; docs/running.md, Where a draft goes')
