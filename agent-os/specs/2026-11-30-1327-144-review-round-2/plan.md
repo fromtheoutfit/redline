@@ -436,3 +436,80 @@ Steps 10, 11, 12 and 13 stay as written:
   - that shellcheck was left to CI.
 
   Any deviation is recorded under Decisions in `shape.md`. Its files: `agent-os/specs/2026-11-30-1327-144-review-round-2/plan.md`, `agent-os/specs/2026-11-30-1327-144-review-round-2/shape.md`.
+
+## As built
+
+Built by the round 2 implementer on 2026-11-30 and 2026-12-01 from `f031620`. Every red run and every mutation ran under `jq-1.8.2` (`jq --version`). Every count below is the harness's own summary line, read off the gate's kept result, except where run 1 says otherwise.
+
+### Commits
+
+| Task | Finding | Commit | Subject |
+|---|---|---|---|
+| 1 | spec | `2b48517` | `redline: save review round 2 spec for PR #144 (#88)` |
+| 2 | R2-1 | `87edb7a` | `redline: R2-1 say how far a carried description's open fence reaches once its comment is moved into the review body (#88)` |
+| 3 | R2-2 | `0abd3c9` | `redline: R2-2 say what is read of a title or a summary posted before 0.5.2 that holds a line break, and pin it (#88)` |
+| 4 | R2-3 | `a9530fc` | `redline: R2-3 keep a path's own leading space in prior-findings, taking off only the padding both ends carry (#88)` |
+| 5, step 12 | standards | `7ff560c` | `redline: record the round 2 review lessons in the standards (#88)` |
+| 5, step 13 | as built | this commit | `redline: record the as-built state of review round 2 for PR #144 (#88)` |
+
+R2-4 (declined) has no task and no commit.
+
+### Gate runs
+
+Each run is `.claude/redline/checks.sh` with this round's snapshot. Counts are loop (`tests/loop-test.mjs`) and gh (`tests/gh-test.sh`). Every other check exited 0 in every run but run 5 (see there). The machine was slow from run 3 on: a run's steps (setup from run 3, then validate and guard too) ran for many minutes each, against about 2.5 minutes for the whole of runs 1 and 2.
+
+1. **Task 2 red** (HEAD `2b48517`): loop 2256 passed, 1 failed, (a). gh exited 0. Its summary line was not read: the gate's JSON leaves out a passing check's output, and the next run replaced the kept result.
+2. **Task 3 red, and Task 2 green** (HEAD `87edb7a`): loop 2257 passed, 1 failed, (d) only, so (a) passed. gh 311 passed, 0 failed: (b) and (c) hold before the change, as planned.
+3. **Task 3's mutation for (c)** (HEAD `87edb7a`, the `select` at 686 requiring `$root.path == $f.file`): gh 310 passed, 1 failed, (c) alone. It read `[["R1-1","app/a.php"],["R1-3","app/b.php"],["R2-1","app/c.php"],["R3-1","app/d.php"]]`, as the plan expected. No other case went red. Loop 2257 passed, 1 failed, (d). Undone, then `cmp` against the copy saved before the mutation: identical.
+4. **Task 3 green** (HEAD `87edb7a`, Task 3 not yet committed): all nine checks exit 0. Loop 2258 passed, 0 failed; gh 311 passed, 0 failed.
+5. **Task 4 red** (HEAD `0abd3c9`): gh 312 passed, 1 failed, (f), which read ``[["x.php",3],["a`b.php",4],["`x.php",7],["`x.php",8]]``, as the plan expected. (e) passed. Loop 2260 passed, 0 failed, so (g) passed. Both hold before the change, as planned. The background harness gave 37 passed, 2 failed: `a rerun's wait returns the new result, not the earlier one` (got 3, still running) and `a rerun's wait prints the new run's JSON`. That case's stub sleeps 2 s against a 240 s slice, so this was the machine's load. No file that harness reads changed this round, the baseline had no failure, and it passed in runs 6 and 7.
+6. **Task 4's mutations for (e) and (g), seen together** (HEAD `0abd3c9`, the change in place):
+   - With `sub("^ +"; "") |` before `gsub` in `in_code`: gh 312 passed, 1 failed, (e) alone. It read ``["`x.php:3`","``a`b.php:4``","`` `x.php:7 ``","`` `x.php:8 ``"]``. (f) passed with the change.
+   - With `String(value).trimStart()` in `inCode`: loop 2259 passed, 1 failed, (g) alone.
+   - Background 39 passed, 0 failed.
+   - Both mutations undone. `cmp` of `scripts/redline-gh.sh` and `workflows/redline-loop.js` against the copies saved before: identical.
+7. **After the standards commit** (HEAD `7ff560c`): `ok: true`, all nine checks exit 0. Loop 2260 passed, 0 failed; gh 313 passed, 0 failed; background 39 passed, 0 failed. `unexpected_files` and `uncommitted` are empty.
+
+### What each task records
+
+- **Task 2:** (a) was red before the change and green after (runs 1 and 2).
+- **Task 3:** (b) and (c) held before the change, as planned, and (c) was seen red under the mutation in run 3. (d) was red before and green after (runs 2 and 4).
+- **Task 4:** (e) and (g) held before the change, as planned, and each was seen red under its mutation in run 6. (f) was red before (run 5) and green with the change (runs 6 and 7).
+
+### Existing checks that followed a task
+
+None. No existing check changed its expectation, and none went red in any run of the built code. Run 5's two background failures were load, and that harness passed in runs 6 and 7.
+
+### Docs (gate step 10)
+
+| Task | File | Docs | Commit |
+|---|---|---|---|
+| 2 | none under `scripts/` or `workflows/` | `README.md`, Known limits, "Text posted before 0.5.2"; `docs/running.md`, "What is posted as read" | `87edb7a` |
+| 3 | `scripts/redline-gh.sh` | `docs/scripts.md`, `redline-gh.sh`'s quoted header, the same lines as the header's; `docs/running.md`, "How the review is posted", "What each reader takes (#88)"; `docs/upgrading.md`, "Two Redline versions on one pull request (0.5.2, #88)" | `0abd3c9` |
+| 4 | `scripts/redline-gh.sh` | no reader-facing change: the form a path is written in is unchanged, stated in the header and in `docs/running.md`, and the reader now reads it back exactly; `docs/scripts.md` unchanged, as the header is | `a9530fc` |
+
+### Version (gate step 11)
+
+`0.5.2`, unchanged in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` and `REDLINE_VERSION`. Nothing under `.claude-plugin/` or `workflows/` differs from `f031620`.
+
+### Standards retrospective (gate step 12)
+
+The four edits the standards approver approved, applied in `7ff560c`:
+- items 1 and 4 in `workflow/agents.md`, lines 50 and 48 (a period added after "(#88, Table C)" on line 50, as item 1 says);
+- item 2 in `testing/tests.md`, line 22;
+- item 3 in `process/docs-gate.md`, line 22.
+
+Items 5 and 6 are already in a standard and change nothing. Each edited line was read back in whole. `tests.md` line 22's parentheses close as before: 14 pairs before the edit, 16 after, the two added being the new citations. No edit carries part of a finding's fix, so the commit names no finding.
+
+### shellcheck
+
+Tasks 3 and 4 change `scripts/redline-gh.sh` and `tests/gh-test.sh`. shellcheck is not on the implementer's allowlist, so it is left to CI's shellcheck job on the push.
+
+### Deviations
+
+Each is recorded under Decisions in `shape.md`, "Build deviations".
+- **Task 2 and Task 4 were each committed before a green run of their own.** Task 2's green is run 2, Task 3's red run. Task 4's green is its mutation run (run 6, (f) with the change) and run 7, after the standards commit.
+- **Task 3's header re-wrap** (`scripts/redline-gh.sh` and its copy in `docs/scripts.md`): the new text takes five lines within the entry's 99 columns and rejoins the unchanged lines at "a root". So one line, "its own comment, a root", is short. Both files hold the same lines.
+- **Task 4's fixture** `tests/gh-fixtures/code-spans-leading-space.json` is laid out as `code-spans.json` is, one field a line, not one object a line as the plan's block shows. Its values are the plan's.
+- **Task 4's loop check (g)** runs with no `moved` knob. The `lineBreaks` run passes `moved: ['R1-1']` for its reply check, and (g) checks no reply.
+- **Run 3:** Task 3's `docs/upgrading.md` sentence was written while the run was past its loop step. The loop harness is the one harness that reads that file (`tests/gh-test.sh` names it only in a comment), so the run's counts are as they would have been without the edit.

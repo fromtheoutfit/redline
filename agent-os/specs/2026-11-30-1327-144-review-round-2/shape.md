@@ -159,6 +159,16 @@ Evidence: Unattended answer 9. The reviewer's own reproduction confirms the drop
 
 Decided by: redline
 
+### Build deviations
+
+Recorded by the round 2 implementer. Each is in `plan.md`, As built. None changes a finding's disposition or a check's expectation.
+
+- **Green runs.** Task 2 was committed before a green run of its own; Task 3's red run (run 2) is its green. Task 4 was committed after its mutation run (run 6), where (f) passed with the change; the gate run after the standards commit (run 7) is its green run.
+- **Task 3's header re-wrap.** The new text in `scripts/redline-gh.sh`'s `prior-findings` entry takes five lines within the entry's 99 columns and rejoins the unchanged lines at "a root". So the line "its own comment, a root" is short. `docs/scripts.md` holds the same lines.
+- **Task 4's fixture layout.** `tests/gh-fixtures/code-spans-leading-space.json` is laid out as `code-spans.json` is, one field a line. Its values are the plan's.
+- **Task 4's loop check (g)** runs with no `moved` knob, since it checks no reply; the `lineBreaks` run passes one for its reply check.
+- **A load failure in run 5.** The background harness's rerun case returned 3 (still running) against its 240 s slice, while the machine ran single gate steps for many minutes. No file it reads changed this round, and it passed in runs 6 and 7.
+
 ## Declined
 
 - **R2-4**: not worth doing: no release ever posted such a body, since `place` has written the marker before every moved comment since b649acd (2026-10-24), which the first release, 0.1.0 (2026-11-03), already held, so it needs a pull request still open after a round a pre-release checkout posted more than five weeks ago (this repository's, #5, #7, #12 and #34, are merged), and `docs/upgrading.md`'s list of what 0.5.2 reads differently covers what an older release posted, which stays true. No task.
