@@ -361,3 +361,51 @@ Steps 10, 11, 12 and 13 stay as written:
   - any existing check that followed a task, and why.
 
   Any deviation is recorded under Decisions in `shape.md`. Its files: `agent-os/specs/2026-11-30-1327-144-review-round-4/plan.md`, `agent-os/specs/2026-11-30-1327-144-review-round-4/shape.md`.
+
+## As built
+
+Built by the round 4 implementer on 2026-12-01 from `a6c4214`. Every count below is the harness's own summary line, read off the gate's printed output or its kept result, except where run 3 says otherwise.
+
+### Commits
+
+| Task | Finding | Commit | Subject |
+|---|---|---|---|
+| 1 | spec | `99599f0` | `redline: save review round 4 spec for PR #144 (#88)` |
+| 2 | R4-1 | `ad59101` | `redline: R4-1 list every reader that reads an older release's post differently in the upgrade section, with no count (#88)` |
+| 3 | R4-2 | `7bfc001` | `redline: R4-2 keep a composed sentence's parts beside the object that carries it, so a restatement in the same words is free text (#88)` |
+| 4, step 12 | standards | `3e807a3` | `redline: record the round 4 review lessons in the standards (#88)` |
+| 4, step 13 | as built | this commit | `redline: record the as-built state of review round 4 for PR #144 (#88)` |
+
+The standards commit names no finding: both approved edits are lessons, and no part of either finding's fix goes through them.
+
+### Gate runs
+
+Each run is `.claude/redline/checks.sh` with this round's snapshot. Counts are loop (`tests/loop-test.mjs`). Every other check exited 0 in every run.
+
+1. **Task 2 red** (HEAD `99599f0`, Task 2's case added, the doc unchanged): loop 2273 passed, 1 failed, Task 2's (a): `statements: docs/upgrading.md lists every reader that reads an older release's post differently, with no count`.
+2. **Task 2 green, Task 3 red** (HEAD `ad59101`, Task 3's cases added, the code unchanged): loop 2281 passed, 3 failed, exactly (b2), (b3) and (b4):
+   - `posted reply: a left finding's restatement in the words of the workflow's sentence is free text (#144, R4-2)`;
+   - `posted reply: a decision's restatement in the words of the workflow's sentence is free text (#144, R4-2)`;
+   - `posted handoff: the Left to line and the decision's line post such a restatement as free text, beside the workflow's sentence (#144, R4-2)`.
+
+   Task 2's (a) passed. (b1), (b5), (c), (d) and the five checks of (e) held before the change, as planned, so no scenario needed putting right. The run counts 2284 checks, ten more than run 1: Task 3's seven, and the run-record check the harness adds for each of its three scenarios that finishes (`tests/loop-test.mjs` 525).
+3. **Task 3 green** (HEAD `ad59101`, Task 3's change in the tree, before its commit): loop exited 0, `git.uncommitted` held `tests/loop-test.mjs` and `workflows/redline-loop.js` and nothing else, and `unexpected_files` was empty. Its summary line was not read: a passing check's output is not printed, and the next run replaced the kept result. Run 5, on the same test file and code, reads 2284 passed, 0 failed.
+4. **M1, M2 and M3 together** (HEAD `7bfc001`, after Task 3's commit): loop 2277 passed, 7 failed. The printed tail was cut before the summary line, so the count and the names are read off the kept result:
+   - M1 (`withOwner` returning `{ ...decision, decidedBy: decision.decidedBy === AUTOPILOT ? AUTOPILOT : personLabel }`), case (e), all five: `rules: the autopilot reply`; `posted reply: on autopilot the workflow's own sentence keeps its mention live, around a rule reason that is escaped`; `posted handoff: what Redline would have done is the shaper's text, escaped, before the outcome`; `posted handoff: after a recommendation of several lines the outcome starts a paragraph of the item, with no separator left before it`; `left: on autopilot nothing is filed and nothing is asked, and the Left to line names the recommended option`;
+   - M2 (`settleHeld`'s filed branch as `? { ...d.outcome, held: false, filed: filed[id] }`), case (c): `left: filed at the end, the late reply of a pick with no restatement keeps the workflow's mention live (#144, R4-2)`;
+   - M3 (`settleHeld`'s dropped branch as `{ ...d.outcome, held: false, dropped: true, dropNotes: (answer.notes || '').trim() }`), case (d): `left: dropped at the end, the late reply of a pick with no restatement keeps the workflow's mention live (#144, R4-2)`.
+
+   No other check went red, so no other check reads those lines. Put back together; `git diff --stat workflows/redline-loop.js` printed nothing.
+5. **After the standards commit** (HEAD `3e807a3`): `ok: true`, all nine checks exit 0. Loop 2284 passed, 0 failed, read off the kept result. `unexpected_files` and `uncommitted` are empty.
+
+### What each task records
+
+- **Task 2:** (a) was red before the change (run 1) and green after (run 2). The section reads back as one list of eight items, each opening `- `, with an empty line before and after it; the checks at 5141 and 5150 kept their strings and passed.
+- **Task 3:** (b2), (b3) and (b4) were red before the change (run 2) and green after (run 3). (b1), (b5), (c), (d) and (e) held before it, as planned, and each of (c), (d) and (e) was seen red under its mutation (run 4). After the change, `grep -n 'decisionSentence\|notesParts(outcome.notes)\|composedNotes = new Map' workflows/redline-loop.js` printed nothing.
+- **Existing checks:** none changed its expectation, and none went red outside the mutation run.
+- **Standards:** the two approved edits, `workflow/agents.md` line 18 and `process/docs-gate.md` line 22, read back whole: each closes every parenthesis it opens (three and two pairs).
+- **Version:** `0.5.2`, unchanged.
+
+### Deviations
+
+None. The gate's output form shaped two records, as runs 3 and 4 say: run 3's count is taken from run 5, and run 4's from the kept result.
