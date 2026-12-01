@@ -2769,6 +2769,12 @@ function samePrefix(name, first, second, n) {
       ['a math fence is shown as code: the joiner\'s reference stands before the word', 'p\n\n``` math\n' + X + '\n```\n\n~~~Math x\n' + X + '\n~~~', 'p\n\n``` ' + WJ + 'math\n' + X + '\n```\n\n~~~' + WJ + 'Math x\n' + X + '\n~~~'],
       ['a first word that could be math once GitHub decodes a reference in it is shown as code too, after a tab as well', '```&#109;ath\n' + X + '\n```\n\n~~~\tmath&#32;x\n' + X + '\n~~~', '```' + WJ + '&#109;ath\n' + X + '\n```\n\n~~~\t' + WJ + 'math&#32;x\n' + X + '\n~~~'],
       ['a fence whose info string only begins with math is as written', '```mathematica\n' + X + '\n```', '```mathematica\n' + X + '\n```'],
+      // A fence inside a blockquote the writer wrote, or on a list item's marker line, is prose to
+      // the scan (#144, R3-1): a backtick run there is written as references, a tilde run is left as
+      // written, and the lines are escaped.
+      ['a tilde fence inside a blockquote the writer wrote is prose: its run is left as written and its lines escaped (#144, R3-1)', 'p\n> ~~~\n> ' + X + '\n> ~~~\nq', 'p\n> ~~~\n> ' + E + '\n> ~~~\nq'],
+      ['a backtick fence inside a blockquote the writer wrote is prose: its runs are written as references, so it shows as lines of text (#144, R3-1)', 'p\n> ```\n> ' + X + '\n> ```\nq', 'p\n> &#96;&#96;&#96;\n> ' + E + '\n> &#96;&#96;&#96;\nq'],
+      ['a tilde fence on a list item\'s marker line is prose: its run is left as written and the line after it escaped (#144, R3-1)', 'Steps:\n- ~~~\n  ' + X, 'Steps:\n- ~~~\n  ' + E],
     ]
     const ids = blocks.map((_, i) => `R1-${i + 1}`)
     const scan = await go('posted block: a description per clause of the scan', baseArgs, { reviews: [blocks.map(([, raw], i) => f(ids[i], 'correctness', { description: raw })), []], commitIds: [ids] })
@@ -5131,6 +5137,10 @@ function samePrefix(name, first, second, n) {
   // marker, so the docs say so rather than that such lines are never read (the gh harness pins it
   // on PR 27).
   check('statements: the docs say what is read of a title or a summary posted before 0.5.2 that holds a line break', read('docs', 'upgrading.md').includes('that finding is then read twice') && postedDoc.includes('A summary posted from 0.5.2 on is one line before the first heading') && readme.includes('is read as one more line for that finding'), 'docs/upgrading.md; docs/running.md, What each reader takes; README.md, Known limits')
+  // A fence inside a blockquote the writer wrote (#144, R3-1): the scan reads it as prose, so a
+  // backtick fence shows as lines of text, and a tilde fence, whose run the rule leaves as written,
+  // is expected to show as code with its entities; traced, not rendered.
+  check('statements: the README says a backtick fence in a writer\'s blockquote shows as lines of text and a tilde fence is expected to show as code', readme.includes('a backtick fence there is shown as lines of text, and a tilde fence, there or on a list item\'s marker line, is expected to show as code with those entities') && !readme.includes('A fence inside a blockquote the writer wrote is shown as lines of text'), 'README.md, Known limits')
   // Drafts to GitHub need the repository's Issues on (#97, R1-4): whatever gh does where they are
   // off, no issue can be opened there, so the docs that describe the setting say so.
   check('statements: the docs say drafts to GitHub need the repository\'s Issues turned on', read('docs', 'contract.md').includes('`github` needs GitHub Issues turned on in the repository') && read('docs', 'running.md').includes('`defer to github` needs GitHub Issues turned on in the repository'), 'docs/contract.md, redline.json; docs/running.md, Where a draft goes')
