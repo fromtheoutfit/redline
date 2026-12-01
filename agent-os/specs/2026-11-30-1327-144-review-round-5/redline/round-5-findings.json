@@ -1,0 +1,10 @@
+{
+  "round": 5,
+  "reviewed": "final-nit-pass",
+  "range": {
+    "from": "a6c42141f24d63969f70ee4dfae055137813d1b5",
+    "to": "9ce7e42471aa361b38779b5e30eed3e0b580248f"
+  },
+  "summary": "The round 4 fixes keep a composed sentence's parts beside the decision or outcome that carries it, in a WeakMap, instead of finding them by the notes' words. Every copy that carries such a sentence passes the parts on through sameNotes: withOwner's copy of a decision, and the copies of a held outcome that settleHeld makes when its draft is filed or dropped. The places that compose a sentence (leftDecision, the left outcome in outcomesFor, droppedOutcome with no reason given) register it on the object they return. Traced through resolveWith, outcomesFor, record.held and settleHeld, no copy of a registered decision or outcome is made without its parts, so a restatement in the workflow's words is posted as free text and the workflow's own mentions stay live. The upgrade section's new list of readers is documentation only, and this pass introduced no correctness bug.",
+  "findings": []
+}

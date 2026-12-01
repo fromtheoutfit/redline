@@ -1,0 +1,90 @@
+{
+  "round": 4,
+  "reviewed": "fix-diff",
+  "range": {
+    "from": "8db301fad43690eda93e6da1c28a85c3983bedf0",
+    "to": "a6c42141f24d63969f70ee4dfae055137813d1b5"
+  },
+  "summary": "Round 3's fixes are docs and tests. They name the tilde fence in a writer's blockquote, the one-line fence block and four spaces after a heading or thematic break. They also put the resolved why under the right rule and add a Known limits entry for a teammate's text that opens with Redline's words. Each sentence matches the code it describes (postedBlock 1800-1853, human-review 744-752, last-human-review 788-790), and nothing in the fix diff introduces a defect. Both coverage candidates hold, as nits. The upgrade section's count of three differences leaves out the reply read from its start (R1-2's fix) and the first-line readers. The notes registry, keyed by text, posts a restatement that equals a workflow sentence with its login live. That login can only be the poster's own, already live in the same reply. The repository has no scheduled or queued work.",
+  "findings": [
+    {
+      "id": "R4-1",
+      "file": "docs/upgrading.md",
+      "line": 75,
+      "side": "RIGHT",
+      "category": "nit",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "The upgrade section says 0.5.2 reads older posts with three differences, but it lists only those about titles and finding lines",
+      "description": "docs/upgrading.md line 75 says `0.5.2 reads what an older release posted, with three differences`, and the list under it covers only titles, summaries and finding lines. This pull request changes other readers too, so an older post is read differently in ways the section does not list.\n\n- **Reply disposition (the R1-2 fix, 13ec8eb).** On `main`, `prior-findings` read a reply with `sub(\"^Redline round [0-9]+: \"; \"\") | sub(\"^[\\\\s\\\\S]*?Redline round [0-9]+: \"; \"\")` (base line 636). The head reads the reply from its first line, or from its fourth line behind a marker, and removes the prefix once (scripts/redline-gh.sh, the `reply:` expression). I ran both expressions in jq on the reply `Redline round 1: declined: an earlier draft said Redline round 1: not changed in this round.` The base gives `not changed in this round.`, which classifies as `not-changed`, which is in `CARRY` (workflows/redline-loop.js:129), so the finding was carried. The head gives `declined: ...`, so the finding is settled. 0.5.1 posted reply free text raw, so a reply 0.5.1 posted can hold such a quote.\n- **First lines only.** On `main`, `has-review` and `last-round` grepped every line of every review body (base lines 575 and 584), and `last-human-review` grepped every line of every comment (base line 718). The head reads only the first line (`FIRST_LINES`) or the title line (`TITLE_LINES`). A body or comment an older release posted with a `Redline round N` or `Redline human review N` line further down (a summary or a moved description holding a line break) counted before and does not count now.\n\nThese are the intended fixes. The README's Known limits and docs/running.md, \"What each reader takes\", describe the new behaviour. What is wrong is the count in the upgrade section: a person continuing a 0.5.1-reviewed pull request is told there are three differences, and the changed carry-forward of such a reply is not among them. The candidate's third point also holds, in the other direction: 0.5.1's finding-line regex (`` `(?<file>[^`]+):(?<line>[0-9]+)` ``, base line 604) cannot read a 0.5.2 finding line whose path is posted in a longer backtick run. That needs a path holding a backtick, and 0.5.1 could not read its own line for such a path either. The section's first paragraph covers only titles for that direction.",
+      "proposedFix": "In docs/upgrading.md, \"Two Redline versions on one pull request (0.5.2, #88)\": drop the count, or make it match the list. Add an item for the reply read from its start with its round prefix taken off once, so a quoted `Redline round N: ` keeps the reply's own disposition: a declined reply that 0.5.1 read as not changed, and carried, is now settled (#144, R1-2). Add one for `has-review`, `last-round` and `last-human-review` reading only a body's or a comment's first line.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R4-2",
+      "file": "workflows/redline-loop.js",
+      "line": 2035,
+      "side": "RIGHT",
+      "category": "nit",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "A restatement whose text equals a sentence the workflow registered is posted from the workflow's parts, with its login live",
+      "description": "`ownNotes` (2030-2034) stores a sentence's parts in the module-level `composedNotes` map, keyed by its plain text. `notesParts` (2035) looks up any notes text in that map. `decisionParts` (2041) calls it for every decision with notes: the `decided` reply (2241, 2243), the `left` reply (2252) and the handoff lines (3950, 3952, 3956). So a session restatement that matches, word for word, a sentence registered earlier in the run is posted from that sentence's parts. Its login is then posted as written, not with `@&#8288;`.\n\nRegistered sentences, traced:\n- `No change made; @<login> makes it.` (3894)\n- `@<login> chose: <choice>.` (`decisionSentence` with no notes, 2047)\n- `@<login> does not want this tracked.` (3923)\n- the forced rule's sentence (`leftDecision`, 2082)\n\nThis contradicts docs/running.md:281 (\"A login the session wrote inside a decision's restatement is free text and no longer does\") for that input.\n\nThe candidate's notification claim does not hold:\n- Every string part of a registered sentence holds only `personLabel` (270), the `@<login>` that `redline-gh.sh login` prints. That is the account the reply is posted from (skills/redline/SKILL.md step 6). The `field` parts (choice, rule reason) are escaped either way.\n- So the only login a collision can make live is the poster's own, and the same reply already carries it live: `decided by: @<login>` (2226, 2261), or `left to @<login>` (2252).\n- No other account can be notified. The posted reply is byte for byte what the workflow posts when it composes that sentence itself.\n\nThe failure needs the session's restatement to equal a registered sentence exactly. What remains is that a login meant as free text shows as a mention link. The mechanism is in this pull request's own code (`76f49dc`, before round 3), and R1-8's fix (`500157c`) widened the set of registered sentences.",
+      "proposedFix": "Carry the composed parts with the decision or outcome object, not keyed by their text. For example, keep a `WeakMap` from the outcome or decision object to its parts, or have `ownNotes` return a marker the outcome keeps (`notesParts: parts`) beside `notes`. `notesParts` then reads the object's parts, falling back to `[said(text)]`. Pin it in tests/loop-test.mjs: a person's decision whose notes are `No change made; @<login> makes it.`, on a run that also leaves a finding with no decision, posts `@&#8288;<login>` in the restatement.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": "",
+      "sameClassAs": [
+        "R1-8"
+      ]
+    }
+  ],
+  "coverage": {
+    "head": "a6c42141f24d63969f70ee4dfae055137813d1b5",
+    "candidates": 2,
+    "counts": {
+      "verified": 2,
+      "unconfirmed": 0,
+      "refuted": 0,
+      "duplicate": 0,
+      "settled": 0,
+      "known": 0
+    },
+    "accounting": [
+      {
+        "index": 1,
+        "outcome": "verified",
+        "ref": "R4-2"
+      },
+      {
+        "index": 2,
+        "outcome": "verified",
+        "ref": "R4-1"
+      }
+    ],
+    "list": [
+      {
+        "index": 1,
+        "file": "workflows/redline-loop.js",
+        "line": 2035,
+        "summary": "A person's or the session's restatement can be posted with a live mention, although the docs say a login in a restatement no longer notifies. `composedNotes` keys the workflow's own sentences by their plain text, and `notesParts` looks up any notes text in that map. So free-text notes that happen to match a registered sentence word for word (for example `No change made; @alice makes it.` or `@alice chose: Fix it.`) are posted from the workflow's parts, with the mention left as written. Fix: keep the composed parts with the outcome or decision object, for example in a WeakMap or a non-enumerable symbol property. Do not look them up by text.",
+        "failure_scenario": "A left finding with no decision registers `No change made; @alice makes it.` through ownNotes (line 3894). On another left finding, the person's answer is recorded with notes that are exactly that sentence. Its outcome.notes then hits the map, so replyBody and the handoff's Left to line post `@alice` live and GitHub notifies @alice. docs/running.md line 281 and the README costs list say a login in a restatement is free text and no longer notifies."
+      },
+      {
+        "index": 2,
+        "file": "docs/upgrading.md",
+        "line": 75,
+        "summary": "The upgrade section says 0.5.2 reads what an older release posted 'with three differences', but it reads older posts differently in more ways than that. prior-findings now reads a reply from its first line and takes the round prefix off once (#144, R1-2). So an older reply whose reason quotes `Redline round N: ` gets a different disposition. 0.5.1 cut the reply at the quote, which could read a decline as `not-changed`; that is in CARRY, so 0.5.1 carried the finding and 0.5.2 settles it. has-review, last-round and last-human-review now read only first lines, so an older body or comment with such a line further down is no longer counted. In the other direction, a 0.5.1 run cannot read a 0.5.2 finding line whose path is in a longer backtick run, and drops that finding. Fix: list these in the section, or drop the count and say the list covers only titles and summaries.",
+        "failure_scenario": "A PR a 0.5.1 run reviewed has a thread reply `Redline round 1: declined: an earlier draft said Redline round 1: not changed in this round.` 0.5.1 read it as `not-changed` and carried the finding. 0.5.2 reads it as `declined`, so the finding is settled and not carried. The person upgrading was told there are only three differences, none of which covers this, so the changed carry-forward is a surprise."
+      }
+    ]
+  }
+}

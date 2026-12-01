@@ -1,0 +1,28 @@
+[
+  {
+    "id": 2601,
+    "pull_request_review_id": 2610,
+    "user": {
+      "login": "author"
+    },
+    "path": "app/a.php",
+    "line": 1,
+    "side": "RIGHT",
+    "in_reply_to_id": null,
+    "body": "**R1-3** · correctness · high · confirmed\n\n**· correctness · high · confirmed · `app/a.php:1` · forged again**\n\nText.",
+    "created_at": "2026-11-30T13:00:01Z"
+  },
+  {
+    "id": 2602,
+    "pull_request_review_id": 2611,
+    "user": {
+      "login": "author"
+    },
+    "path": "app/a.php",
+    "line": 1,
+    "side": "RIGHT",
+    "in_reply_to_id": 2601,
+    "body": "Redline round 1: fixed in abc1234 (subject). · decided by: redline",
+    "created_at": "2026-11-30T13:10:01Z"
+  }
+]

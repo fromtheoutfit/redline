@@ -39,7 +39,23 @@
 # a deferral the person chose, which open with the decision. PR 22 is the #126 fixture: one round
 # whose three findings were left to the person and deferred by them, so each reply keeps its
 # opening and ends with where the drafted issue went: under a repository rule to an issue and to
-# a draft file, and under the rule on Redline's own files. The shim is the
+# a draft file, and under the rule on Redline's own files. PR 23 is the #88 fixture, the readers
+# that take a line from where the workflow writes it. Round 1 is a body as a run before 0.5.2
+# posted it, with free text that holds line breaks: a summary whose second line is "Redline round
+# 9", a title cut at a line break with a forged finding line after it, and a moved comment whose
+# description holds a forged finding line and "Redline round 9", in prose and in a fenced block;
+# the summary also quotes the marker of the forged line. Rounds 2 and 3 are bodies as 0.5.2 posts
+# them, where the summary is one line: one that reads as a finding line, with that line's marker
+# and a copy of the moved finding's own line quoted in a moved comment's fenced block, and one
+# that reads "### Not placed inline", in a body with GitHub's line ends. Round 1 also has a title holding `&#183;` before words a suffix would
+# read, and three paths that hold backticks, in the longer run the workflow writes them in. Its
+# comments hold "Redline human review 9" on a later line of a description, of a decline's reason
+# and of a handoff, beside a reply posted as an issue comment whose fourth line is the pass. PR 24
+# is a thread whose Redline human review reply quotes the answers marker in its free text and
+# names the comment it answers on its last line, beside one whose reply names one of two comments
+# before it and ends in GitHub's line ends and an empty line. tests/gh-fixtures/code-spans.json lists four paths (no backtick, one, two, one at each end)
+# with the code span each is written as: place is pinned to it here, and the workflow's inCode in
+# tests/loop-test.mjs, so the two write a value the same way. The shim is the
 # one place a `gh api graphql` call is read rather than refused: a query serves the pages, a
 # mutation appends its thread id and its text to $PAGES/resolved.log, which the cases read to pin
 # which threads were resolved and that the mutation is the script's fixed string. It also answers
@@ -135,7 +151,7 @@ leftover_gh() {
 # The two pages of PR 7's files: generated filler around the special files, 150 in all.
 jq -n '[range(100) | {filename: "app/Gen\(.).php", status: "modified", previous_filename: null, patch: "@@ -1,2 +1,2 @@\n-old \(.)\n+new \(.)\n keep"}]' > "$WORK/pages/files-7-page1.json"
 jq -n --slurpfile special "$FIX/files-7-special.json" '[range(100; 144) | {filename: "app/Gen\(.).php", status: "modified", previous_filename: null, patch: "@@ -1,2 +1,2 @@\n-old \(.)\n+new \(.)\n keep"}] + $special[0]' > "$WORK/pages/files-7-page2.json"
-cp "$FIX/reviews-7.json" "$FIX/reviews-8.json" "$FIX/reviews-10.json" "$FIX/comments-10.json" "$FIX/issue-comments-10.json" "$FIX/reviews-11.json" "$FIX/comments-11.json" "$FIX/issue-comments-11.json" "$FIX/reviews-12.json" "$FIX/comments-12.json" "$FIX/issue-comments-12.json" "$FIX/threads-13-page1.json" "$FIX/threads-13-page2.json" "$FIX/reviews-14.json" "$FIX/comments-14.json" "$FIX/issue-comments-14.json" "$FIX/reviews-15.json" "$FIX/comments-15.json" "$FIX/issue-comments-15.json" "$FIX/reviews-16.json" "$FIX/comments-16.json" "$FIX/issue-comments-16.json" "$FIX/reviews-17.json" "$FIX/comments-17.json" "$FIX/issue-comments-17.json" "$FIX/reviews-18.json" "$FIX/comments-18.json" "$FIX/issue-comments-18.json" "$FIX/reviews-19.json" "$FIX/comments-19.json" "$FIX/issue-comments-19.json" "$FIX/reviews-22.json" "$FIX/comments-22.json" "$FIX/issue-comments-22.json" "$WORK/pages/"
+cp "$FIX/reviews-7.json" "$FIX/reviews-8.json" "$FIX/reviews-10.json" "$FIX/comments-10.json" "$FIX/issue-comments-10.json" "$FIX/reviews-11.json" "$FIX/comments-11.json" "$FIX/issue-comments-11.json" "$FIX/reviews-12.json" "$FIX/comments-12.json" "$FIX/issue-comments-12.json" "$FIX/threads-13-page1.json" "$FIX/threads-13-page2.json" "$FIX/reviews-14.json" "$FIX/comments-14.json" "$FIX/issue-comments-14.json" "$FIX/reviews-15.json" "$FIX/comments-15.json" "$FIX/issue-comments-15.json" "$FIX/reviews-16.json" "$FIX/comments-16.json" "$FIX/issue-comments-16.json" "$FIX/reviews-17.json" "$FIX/comments-17.json" "$FIX/issue-comments-17.json" "$FIX/reviews-18.json" "$FIX/comments-18.json" "$FIX/issue-comments-18.json" "$FIX/reviews-19.json" "$FIX/comments-19.json" "$FIX/issue-comments-19.json" "$FIX/reviews-22.json" "$FIX/comments-22.json" "$FIX/issue-comments-22.json" "$FIX/reviews-23.json" "$FIX/comments-23.json" "$FIX/issue-comments-23.json" "$FIX/reviews-24.json" "$FIX/comments-24.json" "$FIX/issue-comments-24.json" "$FIX/reviews-25.json" "$FIX/comments-25.json" "$FIX/issue-comments-25.json" "$FIX/reviews-26.json" "$FIX/comments-26.json" "$FIX/issue-comments-26.json" "$FIX/reviews-27.json" "$FIX/comments-27.json" "$FIX/issue-comments-27.json" "$WORK/pages/"
 # PR 8 has no inline comment and one plain issue comment; the fake gh's user is the author.
 echo '[]' > "$WORK/pages/comments-8.json"
 echo '[{"id": 1, "user": {"login": "marcamos"}, "body": "Looks fine."}]' > "$WORK/pages/issue-comments-8.json"
@@ -439,6 +455,21 @@ case "$endpoint" in
     "repos/{owner}/{repo}/pulls/22/reviews") pages=("$PAGES/reviews-22.json") ;;
     "repos/{owner}/{repo}/pulls/22/comments") pages=("$PAGES/comments-22.json") ;;
     "repos/{owner}/{repo}/issues/22/comments") pages=("$PAGES/issue-comments-22.json") ;;
+    "repos/{owner}/{repo}/pulls/23/reviews") pages=("$PAGES/reviews-23.json") ;;
+    "repos/{owner}/{repo}/pulls/23/comments") pages=("$PAGES/comments-23.json") ;;
+    "repos/{owner}/{repo}/issues/23/comments") pages=("$PAGES/issue-comments-23.json") ;;
+    "repos/{owner}/{repo}/pulls/24/reviews") pages=("$PAGES/reviews-24.json") ;;
+    "repos/{owner}/{repo}/pulls/24/comments") pages=("$PAGES/comments-24.json") ;;
+    "repos/{owner}/{repo}/issues/24/comments") pages=("$PAGES/issue-comments-24.json") ;;
+    "repos/{owner}/{repo}/pulls/25/reviews") pages=("$PAGES/reviews-25.json") ;;
+    "repos/{owner}/{repo}/pulls/25/comments") pages=("$PAGES/comments-25.json") ;;
+    "repos/{owner}/{repo}/issues/25/comments") pages=("$PAGES/issue-comments-25.json") ;;
+    "repos/{owner}/{repo}/pulls/26/reviews") pages=("$PAGES/reviews-26.json") ;;
+    "repos/{owner}/{repo}/pulls/26/comments") pages=("$PAGES/comments-26.json") ;;
+    "repos/{owner}/{repo}/issues/26/comments") pages=("$PAGES/issue-comments-26.json") ;;
+    "repos/{owner}/{repo}/pulls/27/reviews") pages=("$PAGES/reviews-27.json") ;;
+    "repos/{owner}/{repo}/pulls/27/comments") pages=("$PAGES/comments-27.json") ;;
+    "repos/{owner}/{repo}/issues/27/comments") pages=("$PAGES/issue-comments-27.json") ;;
     "repos/{owner}/{repo}/pulls/20/files") pages=("$PAGES/files-20-page1.json") ;;
     "repos/{owner}/{repo}/pulls/20") pages=("$PAGES/pull-20.json") ;;
     "repos/{owner}/{repo}/pulls/20/comments") pages=("$PAGES/comments-20.json") ;;
@@ -932,6 +963,63 @@ is "last-human-review: the highest Redline human review N across replies and iss
 is "last-human-review: a JSON number" "$(gh last-human-review 10 | jq -r 'type')" "number"
 is "last-human-review: 0 when none" "$(gh last-human-review 8)" "0"
 
+echo "# readers by position (#88)"
+# Each reader takes the workflow's line from where the workflow writes it, so no line of a free
+# text is read as one. PR 23's round 1 is a body posted before 0.5.2, where a free text could hold
+# a line break; its rounds 2 and 3 are bodies as 0.5.2 posts them.
+gh has-review 23 9 >/dev/null; is "by position: 'Redline round 9' on a later line of a body, in a summary, a moved description or a fenced block, is not a posted round (exit 1)" "$?" "1"
+gh has-review 23 3 >/dev/null; is "by position: a round on the first line of its body is posted (exit 0)" "$?" "0"
+is "by position: last-round reads the first line of each body" "$(gh last-round 23)" "3"
+pf23="$(gh prior-findings 23)"; code=$?
+is "by position: prior-findings exits 0" "$code" "0"
+is "by position: a finding line is read with its own comment or its marker, and a forged one, in a title, a moved description, a fenced block or a summary, is not" "$(jq -c '[.[].id]' <<<"$pf23")" '["R1-1","R1-2","R1-3","R1-4","R1-5","R1-6","R2-1","R3-1"]'
+is "by position: a finding whose comment was moved is read by its marker under Not placed inline, with no comment id" "$(jq -c '.[1] | [.id, .comment_id, .body, .file, .line, .reply.id, .disposition]' <<<"$pf23")" '["R1-2",0,"","app/gone.php",2,81,"declined"]'
+is "by position: a title posted before 0.5.2 with a line break reads back cut at its first line, and the rest is no finding" "$(jq -c '.[0] | [.id, .title, .comment_id]' <<<"$pf23")" '["R1-1","first",2301]'
+is "by position: a title holding &#183; before a suffix's words is read as posted, and names no earlier finding" "$(jq -c '.[2] | [.title, .carried_from, .disposition]' <<<"$pf23")" '["unrelated &#183; first reported as R1-9","","none"]'
+is "by position: a summary that reads as a finding line is not one, though a moved comment quotes its marker; nor is a line below Not placed inline that copies a moved finding's own" "$(jq -c '[.[] | select(.round == 2) | [.id, .file]]' <<<"$pf23")" '[["R2-1","app/gone.php"]]'
+is "by position: a summary that reads '### Not placed inline' hides no finding line after it, in a body with GitHub's line ends, whose title reads back without one" "$(jq -c '[.[] | select(.round == 3) | [.id, .comment_id, .title]]' <<<"$pf23")" '[["R3-1",2331,"Read after a summary that reads as the heading"]]'
+# The same finding line with its comment under another review's id: it has neither then.
+jq '[.[] | if .id == 2331 then .pull_request_review_id = 70 else . end]' "$FIX/comments-23.json" > "$WORK/pages/comments-23.json"
+is "by position: a root comment that belongs to another review is not a finding line's own" "$(gh prior-findings 23 | jq -c '[.[] | select(.round == 3) | .id]')" '[]'
+cp "$FIX/comments-23.json" "$WORK/pages/comments-23.json"
+is "by position: last-human-review reads a comment's first line, or its fourth behind a marker, never a later line of a description, a reason or a handoff" "$(gh last-human-review 23)" "2"
+# The answers marker (PR 24): the reply's last line names the comment it answers; the same marker
+# quoted in its free text names nothing.
+hr24="$(gh human-review 24 @marcamos)"
+is "by position: a reply answers the comment its last line names, not the one a marker in its text names" "$(jq -c '[.comments[].id | select(. < 950)]' <<<"$hr24")" '[905]'
+is "by position: a marker followed by GitHub's line ends and an empty line is still read, so the comment it does not name stays open" "$(jq -c '[.comments[].id | select(. > 950)]' <<<"$hr24")" '[962]'
+# A value as code: place writes a moved comment's path line as the workflow's inCode writes a
+# value, and prior-findings reads each form back off a finding line. The four paths and their
+# spans are the fixture tests/loop-test.mjs pins inCode to.
+jq '{body: "Redline round 1\n\nS", comments: [to_entries[] | {path: .value.path, line: .value.line, body: ("**R1-" + (.key + 1 | tostring) + "** · nit · low · confirmed\n\n**t**")}]}' "$FIX/code-spans.json" > "$WORK/review-spans.json"
+is "a value as code: place writes each path line as the fixture's span, the workflow's own form" "$(gh place 7 "$WORK/review-spans.json" | jq -c '.body | split("\n") as $l | [range(0; $l | length) | select($l[.] | startswith("<!-- redline:")) | $l[. + 1]]')" "$(jq -c '[.[].span]' "$FIX/code-spans.json")"
+is "a value as code: prior-findings reads each path back off a finding line written in that form" "$(jq -c --slurpfile spans "$FIX/code-spans.json" '[$spans[0][] | . as $s | any($pf[]; .file == $s.path and .line == $s.line)]' --argjson pf "$pf23" -n)" '[true,true,true,true]'
+is "a value as code: the fixture's finding lines hold the fixture's spans" "$(jq -r --slurpfile spans "$FIX/code-spans.json" '.[0].body as $b | [$spans[0][] | .span as $s | ($b | contains(" · " + $s + " · "))] | all' "$FIX/reviews-23.json")" "true"
+# A reply's text by its place (#144, R1-2): a reason that quotes a round prefix keeps its words and its disposition.
+pf25="$(gh prior-findings 25)"; code=$?
+is "reply by position: prior-findings exits 0" "$code" "0"
+is "reply by position: a reply whose free text quotes a round prefix keeps its disposition, in a thread and as an issue comment" "$(jq -c '[.[] | [.id, .disposition]]' <<<"$pf25")" '[["R1-1","declined"],["R1-2","declined"],["R1-3","declined"],["R1-4","fixed"]]'
+is "reply by position: a reply's text is everything after its own prefix" "$(jq -r '.[] | select(.id == "R1-1") | .reply.body' <<<"$pf25")" "declined: the Redline round 1: fixed reply on the sibling was wrong · decided by: redline"
+is "reply by position: an issue comment's text is read from its fourth line" "$(jq -c '.[] | select(.id == "R1-3") | [.reply.body, .comment_id]' <<<"$pf25")" '["declined: it quotes Redline round 1: fixed in abc1234 on purpose · decided by: redline",0]'
+# A value as code is one line (#144, R1-4): place writes a path's line break as a space, as inCode does.
+jq '{body: "Redline round 1\n\nS", comments: [to_entries[] | {path: .value.path, line: .value.line, body: ("**R1-" + (.key + 1 | tostring) + "** · nit · low · confirmed\n\n**t**")}]}' "$FIX/code-line-breaks.json" > "$WORK/review-line-breaks.json"
+is "a value as code: place writes a path that holds a line break on one line, as the fixture's span" "$(gh place 7 "$WORK/review-line-breaks.json" | jq -c '.body | split("\n") as $l | [range(0; $l | length) | select($l[.] | startswith("<!-- redline:")) | $l[. + 1]]')" "$(jq -c '[.[].span]' "$FIX/code-line-breaks.json")"
+# A marker quoted in code proves nothing (#144, R1-1): a Resolved and an Already tracked line in the form the workflow posts are no finding lines.
+pf26="$(gh prior-findings 26)"; code=$?
+is "marker in code: prior-findings exits 0" "$code" "0"
+is "marker in code: a Resolved and an Already tracked line posted with their dots as references are no finding lines, though a moved comment quotes their markers in a fence" "$(jq -c '[.[] | [.id, .round, .disposition]]' <<<"$pf26")" '[["R1-3",1,"fixed"],["R2-1",2,"none"]]'
+# Text posted before 0.5.2 (#144, R2-2): a later line of a title, or of a summary after its own heading line, that reads as a finding line for a finding of the same review with its own comment is read as one more line for it, as docs/upgrading.md says; a summary as 0.5.2 posts it is one line and is not read.
+pf27="$(gh prior-findings 27)"; code=$?
+is "pre-0.5.2 text: prior-findings exits 0" "$code" "0"
+is "pre-0.5.2 text: a later line of a title, or of a summary after its own heading line, is read as one more line for a finding with its own comment, and a summary posted from 0.5.2 on is not" "$(jq -c '[.[] | [.id, .file]]' <<<"$pf27")" '[["R1-1","app/a.php"],["R1-3","app/forged.php"],["R1-3","app/b.php"],["R2-1","app/forged.php"],["R2-1","app/c.php"],["R3-1","app/d.php"]]'
+# A path that begins with a space keeps it (#144, R2-3): place writes it as inCode does, and prior-findings takes off only the padding both ends carry.
+jq '{body: "Redline round 1\n\nS", comments: [to_entries[] | {path: .value.path, line: .value.line, body: ("**R1-" + (.key + 1 | tostring) + "** · nit · low · confirmed\n\n**t**")}]}' "$FIX/code-spans-leading-space.json" > "$WORK/review-leading-space.json"
+is "a value as code: place writes a path that begins with a space as the fixture's span" "$(gh place 7 "$WORK/review-leading-space.json" | jq -c '.body | split("\n") as $l | [range(0; $l | length) | select($l[.] | startswith("<!-- redline:")) | $l[. + 1]]')" "$(jq -c '[.[].span]' "$FIX/code-spans-leading-space.json")"
+jq '[{id: 70, user: {login: "author"}, state: "COMMENTED", body: ("Redline round 1\n\nS\n\n### Correctness (" + (length | tostring) + ")\n\n" + ([to_entries[] | "- **R1-" + (.key + 1 | tostring) + "** · correctness · low · confirmed · " + .value.span + " · t"] | join("\n")))}]' "$FIX/code-spans-leading-space.json" > "$WORK/pages/reviews-23.json"
+jq '[to_entries[] | {id: (2400 + .key + 1), pull_request_review_id: 70, in_reply_to_id: null, user: {login: "author"}, path: .value.path, line: .value.line, side: "RIGHT", body: ("**R1-" + (.key + 1 | tostring) + "** · correctness · low · confirmed\n\n**t**")}]' "$FIX/code-spans-leading-space.json" > "$WORK/pages/comments-23.json"
+is "a value as code: prior-findings reads a path that begins with a space back with it, and takes the padding off only when both ends carry it" "$(gh prior-findings 23 | jq -c '[.[] | [.file, .line]]')" "$(jq -c '[.[] | [.path, .line]]' "$FIX/code-spans-leading-space.json")"
+cp "$FIX/reviews-23.json" "$FIX/comments-23.json" "$WORK/pages/"
+
 echo "# threads and resolve-threads"
 rm -f "$WORK/pages/resolved.log"
 th="$(gh threads 13)"; code=$?
@@ -986,8 +1074,8 @@ is "defer draft: the record holds the path" "$(jq -c . "$D/round-2-drafts.json")
 is "defer draft: GitHub is not called" "$([[ -e "$LOG" ]] && echo yes || echo no)" "no"
 is "defer issue over a recorded draft: the issue is opened and replaces the entry" "$(gh defer issue R2-7 "$D/issue-R2-3.md" "$D/round-2-drafts.json" | jq -c '[.where, .number, .reused]') $(jq -r '.["R2-7"].where' "$D/round-2-drafts.json")" '["issue",123,false] issue'
 rm -f "$LOG"
-# The record is gone and the issue is not: the draft's last line finds it, as a whole line of the
-# body (GitHub's line ends included), never inside another line.
+# The record is gone and the issue is not: the draft's last line finds it, as the last line of the
+# body (GitHub's line ends and an empty line after it included), never inside another line.
 jq -n --arg last "$LAST" '[{number: 78, url: "https://github.com/o/r/issues/78", body: ("It quotes the line: " + $last + " and goes on")}, {number: 77, url: "https://github.com/o/r/issues/77", body: ("The job retries at once.\r\n\r\n" + $last + "\r\n")}]' > "$WORK/pages/issues-list.json"
 out="$(gh defer issue R2-3 "$D/issue-R2-3.md" "$D/lost.json")"
 is "defer issue, no record but the issue exists: found by the draft's last line, and reused" "$(jq -c '[.number, .url, .reused]' <<<"$out")" '[77,"https://github.com/o/r/issues/77",true]'
@@ -996,6 +1084,11 @@ is "defer issue, no record but the issue exists: nothing is created" "$(cut -f1 
 rm -f "$LOG"
 jq -n --arg last "$LAST" '[{number: 78, url: "https://github.com/o/r/issues/78", body: ("It quotes the line: " + $last + " and goes on")}]' > "$WORK/pages/issues-list.json"
 is "defer issue: a body that only quotes the line inside another is no match, so the issue is opened" "$(gh defer issue R2-3 "$D/issue-R2-3.md" "$D/quoted.json" | jq -c '[.number, .reused]') $(cut -f1 "$LOG" | tr '\n' ' ')" '[123,false] list create '
+rm -f "$LOG"
+# The line on a line of its own above the body's last (#88): the body of another finding's issue,
+# whose free text quoted this one's line and which ends with its own. It is no match.
+jq -n --arg last "$LAST" '[{number: 79, url: "https://github.com/o/r/issues/79", body: ("The job retries at once.\n" + $last + "\n\n- **Where:** `app/Jobs/SyncOrders.php:88`\n\nDeferred from pull request #94 by Redline (round 2, finding R2-2).\n")}]' > "$WORK/pages/issues-list.json"
+is "defer issue: a body that holds the line above its own last line is another finding's, so the issue is opened" "$(gh defer issue R2-3 "$D/issue-R2-3.md" "$D/above.json" | jq -c '[.number, .reused]') $(cut -f1 "$LOG" | tr '\n' ' ')" '[123,false] list create '
 rm -f "$LOG" "$WORK/pages/issues-list.json"
 GH_FAKE_CREATE_FAIL=1 gh defer issue R2-8 "$D/issue-R2-3.md" "$D/failed.json" >/dev/null 2>"$WORK/err"; code=$?
 is "defer issue, a failed create: exits 1 with gh's error, then the call that failed" "$code $(cat "$WORK/err")" "1 HTTP 403: Resource not accessible by integration"$'\n''redline-gh.sh: the create on GitHub failed'

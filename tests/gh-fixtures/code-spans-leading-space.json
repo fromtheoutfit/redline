@@ -1,0 +1,22 @@
+[
+  {
+    "path": " x.php",
+    "line": 3,
+    "span": "` x.php:3`"
+  },
+  {
+    "path": " a`b.php",
+    "line": 4,
+    "span": "`` a`b.php:4``"
+  },
+  {
+    "path": " `x.php",
+    "line": 7,
+    "span": "`` `x.php:7``"
+  },
+  {
+    "path": "`x.php",
+    "line": 8,
+    "span": "`` `x.php:8 ``"
+  }
+]

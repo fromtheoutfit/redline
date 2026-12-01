@@ -1,0 +1,22 @@
+[
+  {
+    "path": "app/x.php",
+    "line": 1,
+    "span": "`app/x.php:1`"
+  },
+  {
+    "path": "app/a`b.php",
+    "line": 4,
+    "span": "``app/a`b.php:4``"
+  },
+  {
+    "path": "app/a`b`c.php",
+    "line": 6,
+    "span": "``app/a`b`c.php:6``"
+  },
+  {
+    "path": "`gen`",
+    "line": 5,
+    "span": "`` `gen`:5 ``"
+  }
+]

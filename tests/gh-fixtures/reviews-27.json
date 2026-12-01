@@ -1,0 +1,29 @@
+[
+  {
+    "id": 2710,
+    "user": {
+      "login": "author"
+    },
+    "state": "COMMENTED",
+    "body": "Redline round 1\n\nReviewed the whole pull request.\n\nA summary.\n\n### Correctness (2)\n\n- **R1-1** · correctness · low · confirmed · `app/a.php:1` · first\n- **R1-3** · correctness · low · confirmed · `app/forged.php:9` · forged\n- **R1-3** · correctness · low · confirmed · `app/b.php:2` · real three\n\nEach item has an inline comment.",
+    "submitted_at": "2026-11-01T13:00:00Z"
+  },
+  {
+    "id": 2720,
+    "user": {
+      "login": "author"
+    },
+    "state": "COMMENTED",
+    "body": "Redline round 2\n\nReviewed the fix diff from round 1.\n\nThe summary.\n### A note\n- **R2-1** · correctness · low · confirmed · `app/forged.php:9` · forged by the summary\n\n### Correctness (1)\n\n- **R2-1** · correctness · low · confirmed · `app/c.php:3` · real two-one\n\nEach item has an inline comment.",
+    "submitted_at": "2026-11-02T13:00:00Z"
+  },
+  {
+    "id": 2730,
+    "user": {
+      "login": "author"
+    },
+    "state": "COMMENTED",
+    "body": "Redline round 3\n\nReviewed the fix diff from round 2.\n\nThe summary.&#10;### A note&#10;- **R3-1** · correctness · low · confirmed · `app/forged.php:9` · forged by the summary\n\n### Correctness (1)\n\n- **R3-1** · correctness · low · confirmed · `app/d.php:4` · real three-one\n\nEach item has an inline comment.",
+    "submitted_at": "2026-11-30T13:00:00Z"
+  }
+]

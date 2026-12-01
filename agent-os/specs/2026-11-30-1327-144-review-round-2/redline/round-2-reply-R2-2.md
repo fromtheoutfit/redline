@@ -1,0 +1,1 @@
+Redline round 2: fixed in 0abd3c9 (redline: R2-2 say what is read of a title or a summary posted before 0.5.2 that holds a line break, and pin it (#88)). · decided by: redline

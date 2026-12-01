@@ -1,0 +1,30 @@
+[
+  {
+    "id": 80,
+    "user": {
+      "login": "author"
+    },
+    "body": "<!-- redline:H2-4 -->\n**H2-4** · from review 7 by @marcamos\n\nRedline human review 2: no change requested. The comment asks for no change. · decided by: redline"
+  },
+  {
+    "id": 81,
+    "user": {
+      "login": "author"
+    },
+    "body": "<!-- redline:R1-2 -->\n**R1-2** · `app/gone.php:2` · from the Redline round 1 review body\n\nRedline round 1: declined: the reason quotes a line:\nRedline human review 9\n· decided by: redline"
+  },
+  {
+    "id": 82,
+    "user": {
+      "login": "author"
+    },
+    "body": "Redline handoff\n\nRedline ran 3 review rounds.\n\n### Earlier rounds\n\n- **R1-1** first: already handled in round 1: declined: the reason quotes a line:\nRedline human review 9\n· decided by: redline"
+  },
+  {
+    "id": 83,
+    "user": {
+      "login": "author"
+    },
+    "body": "Redline human review 1 · review by @marcamos: fixed H1-1 in 1 commit (pushed). No fix was committed, so no final nit pass."
+  }
+]

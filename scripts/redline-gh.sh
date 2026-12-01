@@ -16,9 +16,12 @@
 #   issues-search <query>          open issues matching the query
 #   review-comments <n>            every inline review comment on the PR as JSON:
 #                                  [{id, path, line, side, body, in_reply_to_id, pull_request_review_id}]
-#   has-review <n> <round>         exit 0 if a review body starts "Redline round <round>", 1 if none, 2 on error
-#   last-round <n>                 the highest posted "Redline round N" as a JSON number, 0 when
-#                                  none; exit 2 on a gh error
+#   has-review <n> <round>         exit 0 if a review body starts "Redline round <round>", 1 if none, 2 on error.
+#                                  Only a body's first line is read (#88): the workflow writes
+#                                  that one, and any later line can be free text
+#   last-round <n>                 the highest posted "Redline round N" as a JSON number, read off
+#                                  the first line of each review body, 0 when none; exit 2 on a
+#                                  gh error
 #   prior-findings <n>             every finding Redline's posted rounds list, with its disposition,
 #                                  for the next run's known-finding check (#35): [{id, round,
 #                                  review_id, category, severity, confidence, file, line, title,
@@ -28,7 +31,20 @@
 #                                  <severity> · <confidence> · `<file>:<line>` · <title>", under
 #                                  whatever heading (an "Already tracked" line has no such fields
 #                                  and is not one, nor is a scope-declined line, whose id is not
-#                                  bold, #93); <confidence> is confirmed or unconfirmed, and likely
+#                                  bold, #93), read from where the workflow writes one (#88):
+#                                  after the body's first heading line ("### ...", so a summary
+#                                  posted from 0.5.2 on, one line before it, is never one; one
+#                                  posted before 0.5.2 can hold such a line, #144, R2-2) and above
+#                                  the first "### Not placed inline" line after that, and only with
+#                                  its own comment, a root
+#                                  inline comment of that review opening **<id>** · , or its
+#                                  marker <!-- redline:<id> --> on a line of its own below "###
+#                                  Not placed inline". A line of that shape anywhere else, or with
+#                                  neither, is free text. `<file>:<line>` is in one backtick each
+#                                  side or, for a path that holds a backtick, in the longer run
+#                                  the workflow writes: one backtick more than the longest run in
+#                                  it, with a space each side when it begins or ends with one.
+#                                  <confidence> is confirmed or unconfirmed, and likely
 #                                  or unsure in a review posted before #93. " · needs a decision",
 #                                  " · first reported as R<n>-<k>" (carried_from) and a repository
 #                                  ask rule's tail (#49), " · left to <person> under rule <id>" or,
@@ -66,9 +82,11 @@
 #                                  Redline reply ("Redline round N:" or "Redline human review N:"),
 #                                  or is already answered by a Redline reply in its thread
 #                                  (thread_id is in_reply_to_id, else the comment's own id): a
-#                                  reply whose body carries <!-- redline:answers <ids> --> answers
-#                                  only the comments it names, and one without that line answers
-#                                  every comment before it. An id keeps that review's open comments
+#                                  reply whose last line is <!-- redline:answers <ids> --> (empty
+#                                  lines after it aside) answers only the comments it names, and
+#                                  one without that line answers every comment before it; the
+#                                  marker anywhere else in a reply is free text (#88). An id keeps
+#                                  that review's open comments
 #                                  and its body when not empty and not answered (an issue comment
 #                                  opening <!-- redline:H<n>-<k> --> whose next line is
 #                                  **H<n>-<k>** · from review <id> by @<login> answers that
@@ -83,14 +101,22 @@
 #                                  Exit 2 on a gh error or a selector of another shape
 #   last-human-review <n>          the highest "Redline human review N" among the PR's review
 #                                  comments and issue comments as a JSON number, 0 when none;
-#                                  exit 2 on a gh error
+#                                  exit 2 on a gh error. It is read off a comment's first line,
+#                                  or its fourth when the first opens <!-- redline: (a reply
+#                                  posted as an issue comment sits behind its marker, its header
+#                                  and an empty line); any other line can be free text (#88)
 #   files <n>                      the PR's changed file paths as a JSON array, every page of the
 #                                  files endpoint (gh pr view --json files stops at 100)
 #   login                          the gh login Redline posts as
 #   place <n> <json-file>          the post-review file as it would be posted: comments off the
 #                                  hunks of their file moved into the body under "Not placed
 #                                  inline", each behind a marker <!-- redline:<finding> --> (the
-#                                  id read from the comment body's leading **R1-2**), with a
+#                                  id read from the comment body's leading **R1-2**) and a line
+#                                  naming its `<path>:<line>` as code, in the run of backticks
+#                                  the workflow writes a value in (one more than the longest run
+#                                  in the path, a space each side when the path begins with a
+#                                  backtick, #88; a line break in it written as a space, #144,
+#                                  R1-4), with a
 #                                  `moved` list [{id, path, line, side}]. A file's hunks are its
 #                                  patch in the files listing or, when GitHub omits that from a
 #                                  text file (a patch over about 100 KiB), the file's section of
@@ -144,9 +170,11 @@
 #                                  the rest is the body, so no title crosses the command line. The
 #                                  record is a JSON object of the round's filed drafts, by finding
 #                                  id. issue: a finding the record holds as an issue is printed
-#                                  again and nothing is called; else an issue whose body carries
+#                                  again and nothing is called; else an issue whose body ends with
 #                                  the draft's last line (the pull request, round and finding it
-#                                  came from, text only that issue has) is looked up, recorded and
+#                                  came from, text only that issue has; it is the body's last
+#                                  line, empty lines aside, since a line above it can be free
+#                                  text, #88) is looked up, recorded and
 #                                  printed; else the issue is opened and recorded as {where:
 #                                  "issue", number, url, path}. Each entry is merged into the
 #                                  record as the file stands when it is written, so an entry
@@ -186,6 +214,12 @@ set -euo pipefail
 # endCursor; threadId), never built from an argument. --paginate follows pageInfo through $endCursor.
 THREADS_QUERY='query($owner: String!, $name: String!, $number: Int!, $endCursor: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviewThreads(first: 100, after: $endCursor) { pageInfo { hasNextPage endCursor } nodes { id isResolved path line comments(first: 100) { nodes { databaseId author { login } } } } } } } }'
 RESOLVE_MUTATION='mutation($threadId: ID!) { resolveReviewThread(input: {threadId: $threadId}) { thread { id isResolved } } }'
+# The lines a reader takes by where the workflow writes them (#88), as jq over a page of reviews or
+# comments: the first line of each body, and the line a pass's title is written on, which is the
+# first, or the fourth of a body that opens with a finding's marker (a reply posted as an issue
+# comment: its marker, its header, an empty line, the reply).
+FIRST_LINES='.[] | (.body // "") | split("\n")[0] // ""'
+TITLE_LINES='.[] | (.body // "") | split("\n") | (if (.[0] // "") | startswith("<!-- redline:") then .[3] else .[0] end) // ""'
 
 usage() { sed -n '2,/^$/p' "$0" >&2; exit 2; }
 
@@ -473,7 +507,15 @@ place_comments() {
         def id: (.body | capture("^\\*\\*(?<id>R[0-9]+-[0-9]+)\\*\\*") | .id) // "";
         def placed: $kind[(.path // "")] == "hunks" and $ok[key] == true;
         def cause: ($kind[(.path // "")] // "absent") as $k | if $k == "hunks" then "offhunk" else $k end;
-        def block: (if id == "" then "" else "<!-- redline:" + id + " -->\n" end) + "`" + .path + ":" + (.line | tostring) + "`\n\n" + .body;
+        # A path and its line as code, as inCode in the workflow writes a value (#88): a run of
+        # backticks one longer than the longest run in it, with a space each side when it begins
+        # with a backtick, so a path that holds one stays one code span. It never ends with one:
+        # it ends in the line number. A line break in the path is written as a space, as inCode
+        # writes one, so the path line stays one line (#144, R1-4).
+        def in_code: gsub("\r\n?|\n"; " ") | ([match("`+"; "g").length] | max // 0) as $longest
+            | (if startswith("`") then " " else "" end) as $pad
+            | ("`" * ($longest + 1)) + $pad + . + $pad + ("`" * ($longest + 1));
+        def block: (if id == "" then "" else "<!-- redline:" + id + " -->\n" end) + (.path + ":" + (.line | tostring) | in_code) + "\n\n" + .body;
         (.comments | map(select(placed))) as $placed
         | (.comments | map(select(placed | not))) as $moved
         | {
@@ -571,7 +613,9 @@ case "$cmd" in
         [[ $# -eq 2 ]] || usage
         need_int "$1" "pr number"
         need_int "$2" "round"
-        reviews="$(gh api --paginate "repos/{owner}/{repo}/pulls/$1/reviews" --jq '.[].body')" || exit 2
+        # The first line of each review body, where the workflow writes the round (#88). A later
+        # line can be free text: a comment moved into the body, or a summary posted before 0.5.2.
+        reviews="$(gh api --paginate "repos/{owner}/{repo}/pulls/$1/reviews" --jq "$FIRST_LINES")" || exit 2
         if grep -q "^Redline round $2\b" <<<"$reviews"; then
             exit 0
         fi
@@ -581,7 +625,7 @@ case "$cmd" in
     last-round)
         [[ $# -eq 1 ]] || usage
         need_int "$1" "pr number"
-        reviews="$(gh api --paginate "repos/{owner}/{repo}/pulls/$1/reviews" --jq '.[].body')" || exit 2
+        reviews="$(gh api --paginate "repos/{owner}/{repo}/pulls/$1/reviews" --jq "$FIRST_LINES")" || exit 2
         { grep -o '^Redline round [0-9][0-9]*' <<<"$reviews" || true; } | awk '{ if ($3 + 0 > last) last = $3 + 0 } END { print last + 0 }'
         ;;
 
@@ -599,9 +643,27 @@ case "$cmd" in
         jq -n --slurpfile reviews "$reviews_file" --slurpfile comments "$comments_file" --slurpfile issues "$issues_file" '
             def redline_review: (.body // "") | test("^Redline round [0-9]+");
             def round_of: (.body // "") | capture("^Redline round (?<n>[0-9]+)") | .n | tonumber;
-            # The finding lines of a review body, whatever heading they sit under (reviewBody in the workflow).
-            def finding_lines: [(.body // "") | split("\n")[]
-                | capture("^- \\*\\*(?<id>R[0-9]+-[0-9]+)\\*\\* · (?<category>correctness|nit) · (?<severity>high|medium|low) · (?<confidence>confirmed|unconfirmed|likely|unsure) · `(?<file>[^`]+):(?<line>[0-9]+)` · (?<tail>.*)$")];
+            # The lines of a review body by where the workflow writes them (reviewBody in the workflow;
+            # #88): `listed` are the lines after the first heading and above the first "### Not
+            # placed inline" after it, where the finding lists are, and `moved` the lines below
+            # that one, where place puts each moved comment behind its marker. A summary posted
+            # from 0.5.2 on is one line before the first heading, so no line of it is listed,
+            # whatever it reads; one posted before 0.5.2 can hold a heading line, and its lines
+            # after that one are listed (#144, R2-2).
+            def body_lines: ((.body // "") | split("\n") | map(sub("\r$"; ""))) as $l
+                | ($l | map(startswith("### ")) | index(true)) as $from
+                | if $from == null then {listed: [], moved: []} else
+                    ([range($from + 1; $l | length) | select($l[.] == "### Not placed inline")] | first) as $cut
+                    | {listed: $l[$from + 1:($cut // ($l | length))], moved: (if $cut == null then [] else $l[$cut + 1:] end)}
+                  end;
+            # The finding lines among them, whatever heading they sit under. The path is in one
+            # backtick each side, or in the longer run the workflow writes for one that holds a
+            # backtick, with a space each side when it begins or ends with one. The two spaces are
+            # taken off only together: the value ends in its line number, so a span that ends in a
+            # space was padded at both ends, and the leading space of a path is kept (#144, R2-3).
+            def finding_lines: [.[]
+                | capture("^- \\*\\*(?<id>R[0-9]+-[0-9]+)\\*\\* · (?<category>correctness|nit) · (?<severity>high|medium|low) · (?<confidence>confirmed|unconfirmed|likely|unsure) · (?<run>`+)(?<span>.+?)\\k<run> · (?<tail>.*)$")
+                | . + (.span | if startswith(" ") and endswith(" ") then .[1:-1] else . end | capture("^(?<file>.+):(?<line>[0-9]+)$"))];
             # The disposition a reply states, by the fixed wording replyBody in the workflow writes.
             # A decline opens "declined: " (#93); a reply that only mentions one is decided. The
             # person a repository rule leaves a finding to is named by login since #93, or as "the
@@ -622,18 +684,23 @@ case "$cmd" in
                 else "decided" end;
             ($comments[0]) as $all
             | ($issues[0]) as $issue_comments
-            | [$reviews[0][] | select(redline_review) | . as $r | round_of as $n
-                | finding_lines[] | . as $f
+            | [$reviews[0][] | select(redline_review) | . as $r | round_of as $n | body_lines as $b
+                | ($b.listed | finding_lines)[] | . as $f
                 | ($f.tail | capture("^(?<title>.*?)(?<decision> · needs a decision)?(?<carried> · first reported as (?<from>R[0-9]+-[0-9]+))?(?<rule> · (yours|left to (@[A-Za-z0-9_-]+|the person running Redline|the author)) under rule [a-z][a-z0-9-]*)?$")) as $t
-                | ($all | map(select(.in_reply_to_id == null and ((.body // "") | startswith("**" + $f.id + "** · ")))) | first) as $root
+                | ($all | map(select(.in_reply_to_id == null and .pull_request_review_id == $r.id and ((.body // "") | startswith("**" + $f.id + "** · ")))) | first) as $root
+                # A finding has its own comment (#88): that root comment of its review, or its
+                # marker among the lines place moved. A line with neither is free text.
+                | select($root != null or ($b.moved | index("<!-- redline:" + $f.id + " -->") != null))
                 | ($root.id // 0) as $cid
                 | (if $cid > 0
                    then ($all | map(select(.in_reply_to_id == $cid and ((.body // "") | test("^Redline round [0-9]+: ")))) | sort_by(.id) | last)
                    else ($issue_comments | map(select((.body // "") | test("^<!-- redline:" + $f.id + " -->\n\\*\\*" + $f.id + "\\*\\* · [^\n]*from the Redline round " + ($n | tostring) + " review body\n"))) | sort_by(.id) | last)
                    end) as $reply
+                # A reply is read by its place (#144, R1-2): from its first line, or from its fourth
+                # behind a marker (an issue comment), with its round prefix taken off there once.
                 | {id: $f.id, round: $n, review_id: $r.id, category: $f.category, severity: $f.severity, confidence: $f.confidence,
                    file: $f.file, line: ($f.line | tonumber), title: $t.title, comment_id: $cid, body: ($root.body // ""),
-                   reply: (if $reply == null then null else {id: $reply.id, body: ($reply.body | sub("^Redline round [0-9]+: "; "") | sub("^[\\s\\S]*?Redline round [0-9]+: "; ""))} end),
+                   reply: (if $reply == null then null else {id: $reply.id, body: ($reply.body | split("\n") | (if (.[0] // "") | startswith("<!-- redline:") then .[3:] else . end) | join("\n") | sub("^Redline round [0-9]+: "; ""))} end),
                    carried_from: ($t.from // ""), carried_to: "", disposition: ""}] as $list
             | $list | map(. as $p
                 | ($list | map(select(.carried_from == $p.id)) | first) as $later
@@ -669,7 +736,10 @@ case "$cmd" in
         jq -n --slurpfile reviews "$reviews_file" --slurpfile comments "$comments_file" --slurpfile issues "$issues_file" --arg selector "$selector" --arg me "$me" '
             def redline_review: (.body // "") | test("^Redline round [0-9]+");
             def redline_reply: (.body // "") | test("^Redline (round|human review) [0-9]+");
-            def answers: ([(.body // "") | match("<!-- redline:answers ([0-9 ]+) -->") | .captures[0].string] | first) as $s
+            # The comments a reply names, read off its last line (empty lines after it aside),
+            # where the workflow writes the marker (#88): one earlier in the reply is free text.
+            def answers: ((.body // "") | split("\n") | map(sub("\r$"; "") | select(test("^[ \t]*$") | not)) | last // "") as $last
+                | ([$last | capture("^<!-- redline:answers (?<ids>[0-9 ]+) -->$") | .ids] | first) as $s
                 | if $s == null then null else [$s | splits(" +") | select(. != "") | tonumber] end;
             ($reviews[0] | map(select(redline_review) | .id)) as $redline_ids
             | ([$issues[0][] | (.body // "") | capture("^<!-- redline:H[0-9]+-[0-9]+ -->\\s+\\*\\*H[0-9]+-[0-9]+\\*\\* · from review (?<id>[0-9]+) by @") | .id | tonumber] | unique) as $answered_bodies
@@ -713,8 +783,10 @@ case "$cmd" in
     last-human-review)
         [[ $# -eq 1 ]] || usage
         need_int "$1" "pr number"
-        replies="$(gh api --paginate "repos/{owner}/{repo}/pulls/$1/comments" --jq '.[].body')" || exit 2
-        comments="$(gh api --paginate "repos/{owner}/{repo}/issues/$1/comments" --jq '.[].body')" || exit 2
+        # The line the workflow writes the pass on (#88): a comment's first, or its fourth when it
+        # is a reply posted as an issue comment, behind its marker, its header and an empty line.
+        replies="$(gh api --paginate "repos/{owner}/{repo}/pulls/$1/comments" --jq "$TITLE_LINES")" || exit 2
+        comments="$(gh api --paginate "repos/{owner}/{repo}/issues/$1/comments" --jq "$TITLE_LINES")" || exit 2
         { grep -o '^Redline human review [0-9][0-9]*' <<<"$replies"$'\n'"$comments" || true; } | awk '{ if ($4 + 0 > last) last = $4 + 0 } END { print last + 0 }'
         ;;
 
@@ -873,12 +945,13 @@ case "$cmd" in
             exit 0
         fi
         # The second layer under the record: an issue opened by a run that died before it wrote
-        # the record is found by the draft's last line, matched as a whole line of the body, never
-        # by the search's own idea of a match. GitHub's search can lag by seconds, so this is best
+        # the record is found by the draft's last line, matched as the last line of the body
+        # (empty lines after it aside), never by the search's own idea of a match and never by a
+        # line above it, which can be free text (#88). GitHub's search can lag by seconds, so this is best
         # effort; the record is what makes a repeat safe. A failed call exits 1, as the header says,
         # whatever status gh gave it: 4 when it needs a login (#97, R4-1).
         found="$(gh issue list --state all --search "\"$marker\" in:body" --json number,url,body --limit 20)" || { echo 'redline-gh.sh: the lookup on GitHub failed' >&2; exit 1; }
-        match="$(jq -c --arg m "$marker" '[.[] | select((.body // "") | split("\n") | map(sub("\r$"; "")) | index($m) != null)] | sort_by(.number) | first // null' <<<"$found")"
+        match="$(jq -c --arg m "$marker" '[.[] | select(((.body // "") | split("\n") | map(sub("\r$"; "") | select(test("^[[:space:]]*$") | not)) | last) == $m)] | sort_by(.number) | first // null' <<<"$found")"
         if [[ "$match" != "null" ]]; then
             entry="$(jq -c --arg path "$path" '{where: "issue", number: .number, url: .url, path: $path}' <<<"$match")"
             defer_record "$record" "$finding" "$entry"

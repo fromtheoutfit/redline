@@ -1,0 +1,1 @@
+Redline round 2: fixed in a9530fc (redline: R2-3 keep a path's own leading space in prior-findings, taking off only the padding both ends carry (#88)). · decided by: redline

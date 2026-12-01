@@ -1,0 +1,267 @@
+{
+  "round": 1,
+  "reviewed": "pr",
+  "range": {
+    "from": "2e69cb9326d7c3ed527f014d5bd3e061b420f814",
+    "to": "2e69cb9326d7c3ed527f014d5bd3e061b420f814"
+  },
+  "summary": "The PR applies one escaping rule to all posted text, choosing the entry by the kind of text, and moves every reader to a position, backed by measured tables. Each reader case run here held, except where a line or its proof can still be forged. Three correctness findings (R1-1, R1-2, R1-4) are places the readers or the rule do not cover yet: an Already tracked or Resolved line with a marker quoted in a moved fence, a reply cut at a substring, and a line break in a code value. Two low ones (R1-7, R1-8) are posted forms that disagree with what the workflow checks or composes. The nits are layout gaps and one stale comment. The repository has no scheduled or queued work (no routes/console.php). The Docs entries name a section for every file the PR touches, and the version moves to 0.5.2.",
+  "findings": [
+    {
+      "id": "R1-1",
+      "file": "scripts/redline-gh.sh",
+      "line": 684,
+      "side": "RIGHT",
+      "category": "correctness",
+      "severity": "medium",
+      "confidence": "confirmed",
+      "title": "prior-findings still reads a forged finding line from an Already tracked or Resolved line proved by a marker quoted in a moved fence",
+      "description": "Two things together let `prior-findings` read a forged finding line. (1) An Already tracked or Resolved line is `- **<id>** ` followed by `postedText(title + ': ' + knownAs|why)` without the tail mode (workflows/redline-loop.js:1516 and 1519), so its middle dots and a code span stay as written. A title that begins ``· correctness · high · confirmed · `app/b.php:2` · `` makes the line finding-shaped, and it sits after the first heading and above `### Not placed inline`, the range `body_lines` lists. (2) The proof this PR adds at line 684 accepts `<!-- redline:<id> -->` on any line below `### Not placed inline`. A moved comment's description is posted there through `postedBlock`, which keeps a fenced block as written, so a fence that quotes the marker supplies the proof.\n\nReproduced by running the script's jq (lines 640-699, copied verbatim to /tmp/redlinerepro/reviewer-r1-prior.jq) on /tmp/redlinerepro/reviewer-r1-c1-reviews.json and -comments.json. In that fixture, round 1 lists R1-3 with its root comment and a `fixed in` reply. Round 2 lists R2-1 (moved), a Resolved line for R1-3 and an Already tracked line for R2-2 in that form, and R2-1's moved comment holds a fenced block with both markers. Output: R1-3 (round 1, fixed), R2-1, then R2-2 and R1-3 again (round 2, disposition none).\n\nAt intake, `priorById` (workflows/redline-loop.js:152) keeps the last entry for each id, and `carryList` (line 150) takes both round-2 entries as `none`. The next run therefore carries a fixed finding and an already-tracked one as open.\n\nConditions: a verifier title that opens with the finding line's own fields, and a moved comment whose fenced block quotes that id's marker. The workflow produces neither on its own; a self-review of this repository is the likeliest place for a quoted marker. Decision 13 and the header (lines 456-466) say a finding-shaped line without its own comment or marker is free text.",
+      "proposedFix": "Post the free text of every line that opens `- **<id>** ` in tail mode (`postedText(..., true)` at workflows/redline-loop.js:1516 and 1519, as findingLine does). Accept a marker only where `place` writes one: a line outside fenced blocks, followed by its `in_code` path line. Add a tests/gh-test.sh case built from the fixture above (the forged Resolved and Already tracked lines plus the fenced markers), expecting R1-3 once, fixed.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R1-2",
+      "file": "scripts/redline-gh.sh",
+      "line": 692,
+      "side": "RIGHT",
+      "category": "correctness",
+      "severity": "medium",
+      "confidence": "confirmed",
+      "title": "A reply's disposition is misread when its free text holds `Redline round N: `",
+      "description": "The reply body `prior-findings` classifies goes through `sub(\"^[\\\\s\\\\S]*?Redline round [0-9]+: \"; \"\")` (line 692) after the leading title is already gone. Everything up to the first `Redline round N: ` anywhere in the free text (a decline reason, a restatement, a why, a commit subject) is cut before `classify` reads it.\n\nReproduced with the script's jq (/tmp/redlinerepro/reviewer-r1-prior.jq on /tmp/redlinerepro/reviewer-r1-c2-*.json):\n- The reply `Redline round 1: declined: the Redline round 1: fixed reply on the sibling was wrong · decided by: redline` is read as `fixed reply on the sibling was wrong ...` and classified decided.\n- The reply `Redline round 1: declined: an earlier draft said Redline round 1: not changed in this round. That was before the guard landed. ...` is classified not-changed. That is in CARRY (workflows/redline-loop.js:129), so the declined finding is carried and re-verified in the next run.\n\nThe reviewer's prompt lists the cut text (workflows/redline-loop.js:2318), and the handoff's Earlier rounds line reposts it as read (line 6254).\n\nThe line is unchanged by this PR. After the PR, every reply's free text still reaches this reader, since `postedSentence` escapes nothing in `Redline round 1: `. The spec's Table B row B6 says replies are read from the start of a body; this sub reads past the start. #82 (a `resolved` reply read as fixed) and decision 15 (a reply's opening words, left to #82) are different causes; neither tracks this cut.",
+      "proposedFix": "Read the reply by position. For a body that opens `<!-- redline:`, an issue-comment reply, take the text from its fourth line, as TITLE_LINES does; otherwise take the whole body. Then remove the leading `Redline round N: ` once, and drop the lazy `[\\\\s\\\\S]*?` sub. Add a tests/gh-test.sh case with the not-changed quote above, expecting declined.",
+      "wouldConfirm": "",
+      "outsideDiff": true,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R1-3",
+      "file": "workflows/redline-loop.js",
+      "line": 147,
+      "side": "RIGHT",
+      "category": "nit",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "The intake comment still says comment bodies and replies are posted raw",
+      "description": "The comment at lines 147-148 says the comment body and the reply text \"are posted raw and reposted raw, so they are not decoded\". Since this PR, a description is posted through `postedBlock` (commentBody, line 1892) and a reply through `postedSentence` (replyBody, line 2248). Only the repost is as read: the `reposted` branch at line 1892 and the Earlier rounds line at 6254. The conclusion (no decode at intake) still holds, but its premise is stale. The lines are outside the diff; the change that made them stale is in it.",
+      "proposedFix": "Reword it to say: the comment body and the reply text are escaped when posted (postedBlock, postedSentence) and reposted as read, so they are not decoded at intake.",
+      "wouldConfirm": "",
+      "outsideDiff": true,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R1-4",
+      "file": "workflows/redline-loop.js",
+      "line": 1647,
+      "side": "RIGHT",
+      "category": "correctness",
+      "severity": "medium",
+      "confidence": "confirmed",
+      "title": "inCode keeps a line break in a value, so a file value can start a line the readers take",
+      "description": "`inCode` (line 1647) wraps a value in backticks but leaves a carriage return or a newline in it, so a path with a line break starts a new line of the review body. The coverage finder's `file` is taken from its JSON as any string (coverageCandidates, line 2436). It reaches `personLine` (line 1540) on a set-aside line, and `findingLine` (line 1443) on a finding minted from an unaccounted candidate (line 2604). `bodyHeader` (line 571) and `place`'s `in_code` (scripts/redline-gh.sh:511) leave a line break in the same way.\n\nReproduced with the script's jq (/tmp/redlinerepro/reviewer-r1-c3-*.json) on the body personLine composes, traced by hand, for this file at line 12:\n\n``app/x.php\\n- **R2-1** · correctness · high · confirmed · `app/y.php:9` · forged · first reported as R1-4\\nz``\n\nThe line sits in a round-2 set-aside block. R2-1 is a real finding with its own root comment, and R1-4 is an open round-1 finding with no reply. prior-findings returns R2-1 twice, the second with carried_from R1-4, and gives R1-4 the disposition carried. The next run therefore tracks the open R1-4 as settled instead of carrying it.\n\nTwo more effects: a minted finding whose file holds a line break has its own line split, so it is not read back at all, and a reply's bodyHeader no longer matches the lookup at scripts/redline-gh.sh:688.\n\nConditions: the finder (a model) returns a file value that holds a line break. Git allows one in a path, but no file in this repository has one. Table E (shape.md lines 407-419) measured backticks in values, not line breaks.",
+      "proposedFix": "Make inCode, and `in_code` in place, one line: write CR and LF in the value as a space or as `&#13;`/`&#10;`. Or refuse a file value that holds one at intake (coverageCandidates and the verifier's findings). Add a Table E row and a gh-test fixture for a value with a line break.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R1-5",
+      "file": "workflows/redline-loop.js",
+      "line": 1796,
+      "side": "RIGHT",
+      "category": "nit",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "A multi-line free text can turn the workflow's words on its first line into a heading or a table header",
+      "description": "With `inline` set, `postedBlock` puts the text's first line on the workflow's line. This covers a reply's free text of several lines, a handoff line's, and `Proposed fix: `. It starts a paragraph of its own only for a first line that opens a fence (`own`, line 1796) or for a quoted text.\n\nA second line of `===` or `---` is posted as written: it is no trigger and no delimiter row. The workflow's words and the first line then form one setext heading. For example, the decline reason `the guard already covers it\\n===\\nsee the test` posts `Redline round 2: declined: the guard already covers it\\n===\\nsee the test\\n\\n· decided by: redline`, which CommonMark renders as an h1 holding `Redline round 2: declined: ...`. A delimiter row in the first paragraph makes the same line a table's header, since `inert` keeps pipes and hyphens.\n\nTraced through postedSentence (line 2007) and postedBlock (lines 1831-1840). The rendering follows CommonMark's setext-heading rule and GFM's table rule; it was not measured through GitHub's endpoint here. Display only: the readers take the raw text, and nothing is live.",
+      "proposedFix": "When `inline` or `item` is set, also start the text in a paragraph of its own when its second line is a setext underline (`/^ {0,3}(=+|-+)[ \\\\t]*$/`) or its first paragraph holds a delimiter row, as `own` already does for a first-line fence.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R1-6",
+      "file": "workflows/redline-loop.js",
+      "line": 1940,
+      "side": "RIGHT",
+      "category": "nit",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "A drafted issue's found that ends in a list takes the Where, Why and Proposed fix items into it",
+      "description": "issueDraft (line 1940) writes `postedBlock(found)`, one empty line, and then the workflow's `- **Where:**`, `- **Why it is not fixed in #N:**` and `- **Proposed fix:**` items. In CommonMark, items with the same bullet separated by blank lines form one loose list. So a `found` that ends in a `-` list runs straight into the workflow's items: found = ``Two callers miss the guard:\\n\\n- `a.php`\\n- `b.php` `` is filed as one five-item list (a.php, b.php, Where, Why, Proposed fix). This PR removes DRAFT_FORM (the sentence asking for each field as one paragraph, the old line 1096), so a field holding a list is now expected. Display only: `defer` reads the last line, which this does not change.",
+      "proposedFix": "Close found's block before the workflow's list, for example with an `<!-- -->` line between the two, or put the workflow's items under a heading of their own.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R1-7",
+      "file": "workflows/redline-loop.js",
+      "line": 2007,
+      "side": "RIGHT",
+      "category": "correctness",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "postedSentence tests the trimmed free text but posts the untrimmed one, losing its code spans",
+      "description": "postedSentence's one-line branch (line 2007) tests the trimmed text for a line break but posts the untrimmed `part.said`. If a `said` text's only line break is leading or trailing white space, that break goes into postedText, and a line break is a trigger: the whole text is escaped, its code spans' backticks are written `&#96;`, and the break is written `&#10;`.\n\nThis is reachable through leftToYou (line 6015). `forced.recommendation` is the shaper's call recommendation as returned (line 4522 from `call.recommendation`, and line 4441), never trimmed, and `.replace(/\\\\.$/, '')` does not fire before a trailing newline. A recommendation ``Guard `run()` here.\\n`` posts `open: Guard &#96;run()&#96; here.&#10;; ` on the handoff's Left to line, so the code shows as plain backticks. The trimmed text would keep `run()` as a code span.\n\nThe other `said` callers trim first (reasons at line 3859, why at 3766, dropped at 6621). Traced only: the reviewer's guard refuses node, so the workflow could not be run.",
+      "proposedFix": "In the one-line branch post `postedText(text)` (the trimmed text) instead of `postedText(part.said)`. A loop-test case: a scenario whose left call's recommendation ends in a newline, pinning that the Left to line keeps the span.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R1-8",
+      "file": "workflows/redline-loop.js",
+      "line": 2025,
+      "side": "RIGHT",
+      "category": "correctness",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "A left finding's notes the workflow writes as a plain string post its own mention escaped",
+      "description": "`notesParts` (line 2025) treats a notes string as the workflow's own words only when `ownNotes` registered it; any other notes string is free text and gets escaped. Two of the workflow's own sentences reach a left finding's notes as plain strings:\n- The no-decision branch at line 3881 builds `No change made; ${personLabel} makes it.`.\n- A decision with no notes goes through `decisionSentence` (line 2033), which returns `@login chose: X.` from `plainSentence` without registering it.\n\nreplyBody's `left` case (line 2239) and outcomeParts' (line 3943) then post `@&#8288;login`, so that mention does not link. leftDecision (line 2069) posts the same sentence through ownNotes, with a live mention.\n\nThe same comment still mentions the person live in `left to @login under ...` and in `decided by: @login`, so nobody misses a notification. The text shows one mention as plain text beside two links. The PR description says the workflow's own mentions stay live. Line 3881 is outside the diff; the rule that escapes it is in it.",
+      "proposedFix": "Build the line 3881 notes with `ownNotes(...)`, and have decisionSentence register its no-notes fallback the same way (or return the parts to the caller). Pin it in the loop test with a left finding with no decision, expecting a live `@login` in its reply. Alternatively, say in docs/running.md that these notes are escaped.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    }
+  ],
+  "coverage": {
+    "head": "2e69cb9326d7c3ed527f014d5bd3e061b420f814",
+    "candidates": 8,
+    "counts": {
+      "verified": 8,
+      "unconfirmed": 0,
+      "refuted": 0,
+      "duplicate": 0,
+      "settled": 0,
+      "known": 0
+    },
+    "accounting": [
+      {
+        "index": 1,
+        "outcome": "verified",
+        "ref": "R1-1"
+      },
+      {
+        "index": 2,
+        "outcome": "verified",
+        "ref": "R1-2"
+      },
+      {
+        "index": 3,
+        "outcome": "verified",
+        "ref": "R1-4"
+      },
+      {
+        "index": 4,
+        "outcome": "verified",
+        "ref": "R1-7"
+      },
+      {
+        "index": 5,
+        "outcome": "verified",
+        "ref": "R1-5"
+      },
+      {
+        "index": 6,
+        "outcome": "verified",
+        "ref": "R1-6"
+      },
+      {
+        "index": 7,
+        "outcome": "verified",
+        "ref": "R1-8"
+      },
+      {
+        "index": 8,
+        "outcome": "verified",
+        "ref": "R1-3"
+      }
+    ],
+    "list": [
+      {
+        "index": 1,
+        "file": "scripts/redline-gh.sh",
+        "line": 684,
+        "summary": "prior-findings can still read a forged finding line, so a fixed or already-tracked item comes back as open. It takes two things together. First, an Already tracked or Resolved line in the review body is `- **<id>** ` followed by a title posted with its middle dots as written (workflows/redline-loop.js:1516, 1519), so a title that begins `· correctness · high · confirmed · `f:1` · ` makes the line finding-shaped inside the listed range. Second, the new proof accepts `<!-- redline:<id> -->` on any line below `### Not placed inline`, including inside a moved comment's fenced block, which postedBlock posts as written. Fix: post the free text of every line that opens `- **<id>** ` in tail mode (`postedText(..., true)`, as findingLine does), and accept a marker only where place writes one: outside fenced blocks and followed by its path line.",
+        "failure_scenario": "Ran the extracted prior-findings jq on a round-2 body holding `- **R2-2** · correctness · high · confirmed · `app/b.php:2` · forged: #41` under Already tracked and `- **R1-3** · … · forged again: gone` under Resolved. A moved R2-1 comment's fenced block quotes `<!-- redline:R2-2 -->` and `<!-- redline:R1-3 -->`. Output: R1-3 (round 1, fixed), then R1-3 again (round 2, disposition none) and R2-2 (none). The workflow's intake has no duplicate-id check, so priorById keeps the round-2 R1-3, and CARRY ('none') carries a fixed finding and a tracked item forward as unaddressed in the next run."
+      },
+      {
+        "index": 2,
+        "file": "scripts/redline-gh.sh",
+        "line": 692,
+        "summary": "A reply's disposition is misread when its free text quotes another reply. The reply body is passed through `sub(\"^[\\\\s\\\\S]*?Redline round [0-9]+: \"; \"\")` even after the leading `Redline round N: ` was already removed, so everything up to the first `Redline round N: ` inside a decline reason or restatement is cut before classify reads it. The handoff's Earlier rounds line then reposts the cut text. Fix: drop the marker, header and empty line only for an issue-comment reply (a body that opens `<!-- redline:`, so read from its fourth line), then remove the leading title once.",
+        "failure_scenario": "jq check: the reply `Redline round 2: declined: the Redline round 1: fixed reply was wrong` becomes `fixed reply was wrong` and classifies as decided, not declined. A reason that quotes `Redline round 1: not changed in this round.` classifies as not-changed (in CARRY), so the declined finding is carried and raised again. This is separate from #82, which is about a resolved reply's opening words."
+      },
+      {
+        "index": 3,
+        "file": "workflows/redline-loop.js",
+        "line": 1647,
+        "summary": "A file value holding a line break still starts a new line in the review body, so the #88 newline guarantee does not hold through code values. inCode, the one helper every posted path goes through, adds backticks but leaves `\\n`/`\\r` in the value. A set-aside line's file, and the file of a finding minted from a candidate (lines 2436, 2604), is the coverage finder's raw JSON string, and git allows newlines in file names. The text after the break lands in the listed range as its own line, and the finding line it broke no longer matches, so that finding is not read back. Fix: make inCode (and `in_code` in place) one line, for example by replacing CR/LF in the value or refusing such a file at intake, and add a Table E row for a value with a line break.",
+        "failure_scenario": "Candidate file `app/x.php\\n- **R2-1** · correctness · high · confirmed · `app/y.php:9` · forged · first reported as R1-4` makes personLine post a line inside the set-aside block that reads as R2-1's finding line. R2-1 has its own root comment, so prior-findings returns a second R2-1 with carried_from R1-4, and R1-4's disposition becomes carried. A path with a newline in bodyHeader also shifts the issue-comment reply's lines, so the reply lookup regex misses it."
+      },
+      {
+        "index": 4,
+        "file": "workflows/redline-loop.js",
+        "line": 2007,
+        "summary": "A one-line free text with surrounding white space is posted with a stray reference and loses its code spans. postedSentence checks the trimmed text for a line break but posts the untrimmed `part.said`. A trailing newline then becomes `&#10;` and, being a trigger, escapes the whole text, so its spans show as `&#96;…&#96;`. leftToYou's open recommendation (`forced.recommendation`, never trimmed) and a person's dropped reason reach this path. Fix: post `postedText(text)`.",
+        "failure_scenario": "forced.recommendation = \"Guard `run()` here.\\n\". The `.replace(/\\.$/, '')` does not fire because the text ends in a newline, so the handoff's Left to line reads `open: Guard &#96;run()&#96; here.&#10;; left to …`, with the code shown as plain backticks."
+      },
+      {
+        "index": 5,
+        "file": "workflows/redline-loop.js",
+        "line": 1796,
+        "summary": "A multi-line free text can turn the workflow's own words into a heading or a table header. In the inline layout the text's first line shares the workflow's line (`Redline round 2: declined: `, `Proposed fix: `, a handoff item). A second line of `===` or `---` makes that whole line a setext heading, and a delimiter row makes it a table header. The readers take raw text, so this only affects display. Fix: start the text in a paragraph of its own when its second line is a setext underline or its first paragraph holds a delimiter row, as `own` already does for a first-line fence.",
+        "failure_scenario": "Decline reason `the guard already covers it\\n===\\nsee the test` renders as `<h1>Redline round 2: declined: the guard already covers it</h1>` (checked with a CommonMark renderer)."
+      },
+      {
+        "index": 6,
+        "file": "workflows/redline-loop.js",
+        "line": 1940,
+        "summary": "A drafted issue whose `found` ends in a `-` list pulls the workflow's Where, Why and Proposed fix lines into that list. Only an empty line separates the two lists, which keeps them as one loose list. Now that DRAFT_FORM is gone, multi-line fields with lists are expected. Fix: close the found block before the workflow's list, for example with an `<!-- -->` line, or put the workflow's lines under a heading.",
+        "failure_scenario": "found = \"Two callers miss the guard:\\n\\n- `a.php`\\n- `b.php`\" renders as one five-item list: a.php, b.php, Where, Why, Proposed fix."
+      },
+      {
+        "index": 7,
+        "file": "workflows/redline-loop.js",
+        "line": 3881,
+        "summary": "The same workflow sentence keeps a live mention in one path and loses it in the other. leftDecision builds `No change made; @login makes it.` through ownNotes, so the mention stays live. The no-decision branch here builds the same sentence as a plain string (and a no-notes decision as plain `@login chose: X.`), so notesParts misses it and posts it as `said`, which neutralises the `@login`. The docs say what the workflow writes itself is posted as written. Fix: build these notes with ownNotes, or document that they are escaped.",
+        "failure_scenario": "A non-autopilot finding left under a rule with no decision: the reply reads `… No change made; @&#8288;login makes it. · decided by: @login`. That sentence notifies nobody, while the autopilot path posts the same sentence with a live mention."
+      },
+      {
+        "index": 8,
+        "file": "workflows/redline-loop.js",
+        "line": 147,
+        "summary": "The intake comment is now stale. It says the comment body and the reply text are 'posted raw and reposted raw', but since this change both are posted through postedBlock or postedSentence, and only the repost is as read. Fix: reword it to say they are escaped when posted and reposted as read, so they are not decoded at intake.",
+        "failure_scenario": "A maintainer reading this comment takes replies and descriptions to be posted raw and either escapes them a second time or decodes them at intake."
+      }
+    ]
+  }
+}

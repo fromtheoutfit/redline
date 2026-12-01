@@ -1,0 +1,1 @@
+Redline round 3: fixed in 1db1335 (redline: R3-5 say the Earlier rounds line posts a resolved why as part of a one-line field (#88)). · decided by: redline

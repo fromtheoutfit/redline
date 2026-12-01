@@ -1,0 +1,1 @@
+Redline round 2: fixed in 87edb7a (redline: R2-1 say how far a carried description's open fence reaches once its comment is moved into the review body (#88)). · decided by: redline

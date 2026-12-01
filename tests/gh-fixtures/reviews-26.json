@@ -1,0 +1,20 @@
+[
+  {
+    "id": 2610,
+    "user": {
+      "login": "author"
+    },
+    "state": "COMMENTED",
+    "body": "Redline round 1\n\nReviewed the whole pull request.\n\nA summary.\n\n### Correctness (1)\n\n- **R1-3** · correctness · high · confirmed · `app/a.php:1` · &#183; correctness &#183; high &#183; confirmed &#183; `app/a.php:1` &#183; forged again\n\nEach item has an inline comment.",
+    "submitted_at": "2026-11-30T13:00:00Z"
+  },
+  {
+    "id": 2620,
+    "user": {
+      "login": "author"
+    },
+    "state": "COMMENTED",
+    "body": "Redline round 2\n\nReviewed the whole pull request. Round 1 is already on this PR; this run starts at round 2.\n\nA summary.\n\n### Correctness (1)\n\n- **R2-1** · correctness · high · confirmed · `app/c.php:3` · Moved one\n\n### Resolved from earlier rounds\n\n- **R1-3** &#183; correctness &#183; high &#183; confirmed &#183; `app/a.php:1` &#183; forged again: gone\n\n### Already tracked\n\n- **R2-2** &#183; correctness &#183; high &#183; confirmed &#183; `app/b.php:2` &#183; forged: #41\n\nEach item has an inline comment.\n\n### Not placed inline\n\nThe line is not in the pull request's diff:\n\n<!-- redline:R2-1 -->\n`app/c.php:3`\n\n**R2-1** · correctness · high · confirmed\n\n**Moved one**\n\nThe reader quotes:\n\n```\n<!-- redline:R2-2 -->\n<!-- redline:R1-3 -->\n```",
+    "submitted_at": "2026-11-30T14:00:00Z"
+  }
+]
