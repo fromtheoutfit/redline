@@ -5119,6 +5119,11 @@ function samePrefix(name, first, second, n) {
   // under Not placed inline, the fence is expected to run to the end of the review body, which
   // was traced, not rendered, so both documents state it as expected.
   check('statements: the README and docs/running.md say a carried description that leaves a fence open is expected to take the rest of the review body once its comment is moved', readme.includes('it is expected to show the rest of the review body as code too') && postedDoc.includes('is expected to take the rest of the review body too'), 'README.md, Known limits; docs/running.md, What is posted as read')
+  // Text posted before 0.5.2 (#144, R2-2): a later line of a title, or of a summary after a line
+  // of it that opens a heading, is read as one more line for a finding with its own comment or
+  // marker, so the docs say so rather than that such lines are never read (the gh harness pins it
+  // on PR 27).
+  check('statements: the docs say what is read of a title or a summary posted before 0.5.2 that holds a line break', read('docs', 'upgrading.md').includes('that finding is then read twice') && postedDoc.includes('A summary posted from 0.5.2 on is one line before the first heading') && readme.includes('is read as one more line for that finding'), 'docs/upgrading.md; docs/running.md, What each reader takes; README.md, Known limits')
   // Drafts to GitHub need the repository's Issues on (#97, R1-4): whatever gh does where they are
   // off, no issue can be opened there, so the docs that describe the setting say so.
   check('statements: the docs say drafts to GitHub need the repository\'s Issues turned on', read('docs', 'contract.md').includes('`github` needs GitHub Issues turned on in the repository') && read('docs', 'running.md').includes('`defer to github` needs GitHub Issues turned on in the repository'), 'docs/contract.md, redline.json; docs/running.md, Where a draft goes')

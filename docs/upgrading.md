@@ -74,7 +74,7 @@ From 0.5.2 a posted title can hold four character references that a release befo
 
 0.5.2 reads what an older release posted, with three differences:
 
-- A title posted before 0.5.2 with a line break in it reads back cut at its first line, as it did before. Its later lines are no longer read as finding lines.
+- A title posted before 0.5.2 with a line break in it reads back cut at its first line, as it did before. A later line of it that reads as a finding line is read as one only when it names a finding of the same review that has its own inline comment or marker: that finding is then read twice, once with the later line's file, line and title, and a later run that carries the finding forward with no account from the reviewer can post it with those (#144, R2-2). A summary posted before 0.5.2 that holds a line opening `### ` is read the same way after that line, since the finding lines are read from the body's first such line.
 - A title posted before 0.5.2 that holds `&#10;` or `&#13;` as the finder typed it inside a code span reads back with a line break in its place.
 - A finding line is read only with its own inline comment, or its marker under Not placed inline. A finding whose comment someone deleted by hand is no longer read back; before 0.5.2 it read as a finding with no reply and was carried.
 

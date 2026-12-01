@@ -42,9 +42,11 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  whatever heading (an "Already tracked" line has no such fields
 #                                  and is not one, nor is a scope-declined line, whose id is not
 #                                  bold, #93), read from where the workflow writes one (#88):
-#                                  after the body's first heading line ("### ...", so the summary
-#                                  before it is never one) and above the first "### Not placed
-#                                  inline" line after that, and only with its own comment, a root
+#                                  after the body's first heading line ("### ...", so a summary
+#                                  posted from 0.5.2 on, one line before it, is never one; one
+#                                  posted before 0.5.2 can hold such a line, #144, R2-2) and above
+#                                  the first "### Not placed inline" line after that, and only with
+#                                  its own comment, a root
 #                                  inline comment of that review opening **<id>** · , or its
 #                                  marker <!-- redline:<id> --> on a line of its own below "###
 #                                  Not placed inline". A line of that shape anywhere else, or with
