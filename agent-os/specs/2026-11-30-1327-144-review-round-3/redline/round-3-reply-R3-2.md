@@ -1,0 +1,1 @@
+Redline round 3: deferred to #146. Mitigated in be51917 (redline: R3-2 say in Known limits that a teammate's text opening with Redline's own words is read as Redline's (#88)). · decided by: redline

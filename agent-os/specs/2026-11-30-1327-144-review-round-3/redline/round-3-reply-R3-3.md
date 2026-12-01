@@ -1,0 +1,1 @@
+Redline round 3: fixed in 51c0dda (redline: R3-3 say a one-line text the block rule reads whole that opens a fence is a fenced block shown empty, and pin it (#88)). · decided by: redline

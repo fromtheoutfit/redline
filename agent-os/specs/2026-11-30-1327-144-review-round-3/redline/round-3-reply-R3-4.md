@@ -1,0 +1,1 @@
+Redline round 3: fixed in dc174bc (redline: R3-4 say four spaces right after a heading or a thematic break show as code with their entities, and pin them (#88)). · decided by: redline

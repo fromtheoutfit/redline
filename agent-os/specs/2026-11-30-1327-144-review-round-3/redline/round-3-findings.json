@@ -1,0 +1,189 @@
+{
+  "round": 3,
+  "reviewed": "fix-diff",
+  "range": {
+    "from": "f031620ad627a99e1d795a68aec86e6779e4ecf2",
+    "to": "8db301fad43690eda93e6da1c28a85c3983bedf0"
+  },
+  "summary": "The round 2 fixes hold at this head and introduce no defect. The finding-line pattern now takes the padding spaces off only when both ends have one: a path's own leading space is kept, which the shared fixture checks in both harnesses. The docs now say what is read of a title or summary posted before 0.5.2 and how far a reposted open fence reaches, and PR 27 pins the first. Every coverage candidate is true, and all are in the pull request's own code, not the fixes:\n- the readers take a teammate's text that opens with Redline's words as Redline's;\n- a one-line text that opens a fence is posted as an empty code block;\n- three are display or doc mismatches in the block rule.\n\nThis repository has no scheduled or queued work.",
+  "findings": [
+    {
+      "id": "R3-1",
+      "file": "README.md",
+      "line": 123,
+      "side": "RIGHT",
+      "category": "nit",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "Known limits say a fence in a writer's blockquote shows as text, but a tilde fence there still opens a code block",
+      "description": "README.md:123 says \"A fence inside a blockquote the writer wrote is shown as lines of text\". That holds only for a backtick fence.\n\nTraced for the text `Intro:\\n> ~~~\\n> a <b> @x\\n> ~~~\\nafter` through postedBlock (workflows/redline-loop.js:1800-1852):\n- No line opens a fence by `fenceOpening` (line 1858), since each quoted line starts with `>`. So all five lines are one prose paragraph (lines 1841-1844).\n- No line holds a trigger, a delimiter row or an open backtick run, so `whole` is false (line 1849). Each line goes through `postedText` (line 1850).\n- `inert` (line 1633) escapes `&`, `<` and `@`, and writes backticks as `&#96;`, but leaves tildes. So `> ~~~` is posted as written, while `> ` followed by three backticks becomes `> &#96;&#96;&#96;`, which is text.\n\nThe posted text is `Intro:\\n> ~~~\\n> a &lt;b> @&#8288;x\\n> ~~~\\nafter`. Under CommonMark, the `~~~` inside the quote opens a fenced code block, so the writer's code shows `a &lt;b> @&#8288;x` with the entities, not as lines of text and not as written. `unfenced` (line 1641) already writes such a tilde run as references, but only for the summary.\n\nNothing goes live: the block ends where the quote ends, and the workflow's later words start a paragraph of their own. The same untouched tilde run follows a list marker (`- ~~~`), with the same result inside the item. Traced against CommonMark; not rendered through GitHub's endpoint.",
+      "proposedFix": "Either write a run of three or more tildes after a quote or list marker in a prose row as `&#126;`, as `unfenced` does for the summary, so a quoted tilde fence shows as text like a backtick one. Or reword README.md Known limits (the bullet on text of several lines with a fence the scan cannot place) to say a tilde fence in a blockquote the writer wrote is shown as code with `&lt;`, `&amp;` and `@&#8288;x`. Pin either choice in tests/loop-test.mjs.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R3-2",
+      "file": "scripts/redline-gh.sh",
+      "line": 618,
+      "side": "RIGHT",
+      "category": "correctness",
+      "severity": "medium",
+      "confidence": "confirmed",
+      "title": "The readers take a teammate's review or comment whose first line reads like Redline's as Redline's",
+      "description": "No reader checks who wrote a body.\n- `has-review` and `last-round` (lines 618-619, 628-629) grep `^Redline round N` over the first line of every review on the pull request.\n- `last-human-review` (lines 788-790) does the same over every comment's title line.\n- `human-review`'s `redline_review` and `redline_reply` (lines 737-738) treat any review or inline comment whose body opens `Redline round N` or `Redline human review N` as Redline's.\n\nTraced:\n- A teammate's review whose body begins `Redline round 2 flagged the wrong line, but...`, submitted before Redline posts round 2, makes `has-review <pr> 2` exit 0. The GitHub agent's post-review step (agents/redline-github.md:22; workflows/redline-loop.js:2630) then posts nothing and reports `already posted`, and the round's findings get no threads.\n- The same opening on a teammate's inline reply makes it a Redline reply in `human-review`. It is dropped from `$open` (line 751). With no answers marker it answers every earlier comment in its thread (line 752), so those comments are never taken as findings.\n\nConditions: a teammate's text that opens with Redline's exact words and number.\n\nThis is not new with this pull request. The base read every line of every review body with no author check (origin/main scripts/redline-gh.sh:574-575, 584, 716-718), and this pull request narrowed that to the first line but added no author check. Redline posts from the person's own account, so an author check can tell a teammate apart from Redline but not the person's own hand-written review.",
+      "proposedFix": "In each of these readers, also require the author to be the account Redline posts as (`.user.login` equal to `gh api user --jq .login`, which `human-review` already reads for `latest`). Add tests/gh-test.sh cases: a teammate's review opening `Redline round 2` (has-review exits 1, last-round ignores it), and a teammate's inline reply opening `Redline round 1` (its thread's comments stay open in human-review).",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R3-3",
+      "file": "workflows/redline-loop.js",
+      "line": 1819,
+      "side": "RIGHT",
+      "category": "correctness",
+      "severity": "medium",
+      "confidence": "confirmed",
+      "title": "A one-line description or proposed fix that starts with a fence run is posted as an empty code block, hiding its words",
+      "description": "docs/running.md:267 says \"A text of one line is posted as a one-line field is.\" postedBlock does not do that when the one line opens a fence. Its own comment (lines 1791-1794) expects that case.\n\nTraced for the description `~~~ is the separator the parser misses <b>`, posted from commentBody (line 1902):\n- `fenceOpening` (line 1858) matches, with info string ` is the separator...`. A tilde fence's info string may hold anything.\n- Line 1824 builds the closing pattern and finds no closing line.\n- Line 1831 pushes the line unchanged and adds the closing `~~~`.\n\nThe comment holds `~~~ is the separator the parser misses <b>\\n~~~`. Under the GFM spec an info string is not content: it becomes the code block's language, and the block is empty. So none of the description is shown.\n\nThe proposed fix `` ```js use the guard`` (line 1904, `inline`) is worse off. `own` (line 1806) is set, so it is posted as `Proposed fix: ` followed by an empty paragraph-of-its-own code block. The same happens to a one-line drafted issue field (lines 1950, 1953-1954).\n\npostedSentence routes a one-line free text to `postedText` (line 2017), so a reply's reason is posted as the docs say. Only the direct postedBlock callers are affected.\n\nConditions: a free text whose only line starts with three or more backticks or tildes, up to three spaces in, followed by words (and, for backticks, no backtick in them). Traced against the GFM spec's fenced-code rule; not rendered through GitHub's endpoint.",
+      "proposedFix": "In postedBlock, when the text is one line, return `unfenced(postedText(text))`, so a backtick run is written `&#96;` and a tilde run `&#126;`, and the words show, as docs/running.md:267 says. Keep the fence handling for texts of several lines. Pin it in tests/loop-test.mjs with a one-line description `~~~ words <b>` and a one-line proposed fix starting with three backticks and `js`, expecting the words on screen and no fence line.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R3-4",
+      "file": "workflows/redline-loop.js",
+      "line": 1835,
+      "side": "RIGHT",
+      "category": "nit",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "An indented block directly after an ATX heading or a thematic break is escaped as prose, so its code shows entities",
+      "description": "postedBlock recognises an indented block only after an empty line (line 1835). GitHub, following CommonMark, also starts an indented code block on the line directly after an ATX heading or a thematic break, since neither leaves a paragraph open.\n\nTraced for `# Steps\\n    run(<b>, @x)`:\n- Neither line opens a fence, and the second is not after an empty line. So both lines are one prose paragraph (lines 1841-1844).\n- `whole` is false (line 1849), and each line goes through `postedText` (line 1850).\n\nThe posted text is `# Steps\\n    run(&lt;b>, @&#8288;x)`. It renders as a heading and then an indented code block showing `run(&lt;b>, @&#8288;x)`, so the writer's code does not read as written. The same happens after a `---` line that follows an empty line (`---` is no delimiter row, line 1870).\n\nREADME.md:123 names only the lines directly after a closing fence as indented code shown with entities. docs/running.md:269 says an indented block is one that follows an empty line. Neither names these two cases.\n\nThe cost runs toward escaping: nothing goes live. Traced against CommonMark; not rendered through GitHub's endpoint.",
+      "proposedFix": "Accept a previous line that is an ATX heading (`/^ {0,3}#{1,6}(?:[ \\t]|$)/`) or a thematic break as well as an empty one in the INDENTED check at line 1835, outside a container. Or add both cases to the README.md Known limits bullet (lines of four spaces directly after a closing fence line). Pin the choice in tests/loop-test.mjs.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R3-5",
+      "file": "workflows/redline-loop.js",
+      "line": 6262,
+      "side": "RIGHT",
+      "category": "nit",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "The handoff's Earlier rounds line posts a resolved finding's why through the one-line rule, not the block rule the docs name",
+      "description": "docs/running.md:263 lists \"why an earlier finding is resolved\" among the texts that go through the block rule \"after the title on the handoff or cap-comment line that gives a finding's outcome\".\n\nThe resolved reply in the thread does that: resolvedReplies (line 4571) passes `said(r.why)`. The handoff does not:\n- earlierRoundsLines puts the why in `words` (line 6262).\n- Line 6268 posts `field(`${p.title}: ${words}`)`, and postedSentence sends a field through `postedText` (line 2012).\n\nTraced for a why of `The guard moved:` then a fenced php block. It is posted as one escaped line, `...: resolved: The guard moved:&#10;&#96;&#96;&#96;php&#10;if ($x) {}&#10;&#96;&#96;&#96;`. The code is not shown as code, while the thread reply keeps the block.\n\nThe base already posted it this way, `postedText` over the title and `resolved: ${resolved.why}` together. This pull request kept that and wrote the docs sentence. Nothing goes live: the one-line rule is inert.",
+      "proposedFix": "Compose the resolved branch as `[`resolved: `, said(resolved.why), decidedBy(REDLINE)]` after the title field (`field(`${p.title}: `)`), so the why goes through the block rule as in the thread. Or narrow docs/running.md:263 so the resolved why goes through the block rule in a reply only. Pin the choice with a loop-test scenario whose resolved why holds a fenced block.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    }
+  ],
+  "coverage": {
+    "head": "8db301fad43690eda93e6da1c28a85c3983bedf0",
+    "candidates": 6,
+    "counts": {
+      "verified": 5,
+      "unconfirmed": 0,
+      "refuted": 0,
+      "duplicate": 1,
+      "settled": 0,
+      "known": 0
+    },
+    "accounting": [
+      {
+        "index": 1,
+        "outcome": "verified",
+        "ref": "R3-2"
+      },
+      {
+        "index": 2,
+        "outcome": "verified",
+        "ref": "R3-3"
+      },
+      {
+        "index": 3,
+        "outcome": "verified",
+        "ref": "R3-1"
+      },
+      {
+        "index": 4,
+        "outcome": "verified",
+        "ref": "R3-4"
+      },
+      {
+        "index": 5,
+        "outcome": "verified",
+        "ref": "R3-5"
+      },
+      {
+        "index": 6,
+        "outcome": "duplicate",
+        "ref": "2 (R3-3): the same cause. postedBlock treats a one-line text that opens a fence as a fence, so docs/running.md:267's 'posted as a one-line field is' does not hold, and R3-3's fix makes the sentence true."
+      }
+    ],
+    "list": [
+      {
+        "index": 1,
+        "file": "scripts/redline-gh.sh",
+        "line": 618,
+        "summary": "A comment or review someone else wrote can count as one of Redline's lines when its first line reads like Redline's: none of the readers checks the author. `has-review` and `last-round` (618, 628) read the first line of every review, `last-human-review` (788-789) does the same for every comment, and `human-review`'s `redline_review` / `redline_reply` (737-738) treat any body opening `Redline round N` or `Redline human review N` as Redline's. Fix: also require the author to be the Redline login (`redline-gh.sh login`, `.user.login`) in each of these readers.",
+        "failure_scenario": "A teammate submits a review whose body begins \"Redline round 2 flagged the wrong line, but…\" before Redline posts round 2. has-review 2 then exits 0, the GitHub agent posts nothing and reports \"already posted\", and the round's findings get no threads. In human-review, the same opening line on a teammate's inline reply counts as a Redline reply that answers every earlier comment in that thread, so those comments are never taken as findings."
+      },
+      {
+        "index": 2,
+        "file": "workflows/redline-loop.js",
+        "line": 1806,
+        "summary": "A one-line description, proposed fix or reason that starts with a fence run (``` or ~~~ plus words) is posted as an empty code block. Its words become the info string, which GitHub does not show, so none of the text appears. postedBlock treats the single line as a fence opening and adds a closing line (1819-1834), and for an inline text `own` gives it a paragraph of its own. docs/running.md:267 says a one-line text is posted as a one-line field is. Fix: when the text is one line, return postedText(text), passed through unfenced when the text starts a line, so its backticks become `&#96;` and its tildes `&#126;`, as the summary already gets.",
+        "failure_scenario": "A verifier description of exactly \"~~~ is the separator the parser misses <b>\" is posted as \"~~~ is the separator…\\n~~~\". It renders as `<pre><code class=\"language-is\"></code></pre>` (checked with micromark), so the description is blank. A one-line \"Proposed fix: ```js use the guard\" comes out the same way."
+      },
+      {
+        "index": 3,
+        "file": "README.md",
+        "line": 123,
+        "summary": "Known limits says a fence inside a blockquote the writer wrote is shown as lines of text. That holds only for backtick fences: the one-line rule writes backticks as `&#96;` but leaves tildes, so `> ~~~` still opens a code block inside the quote. That block shows the prose escapes as literal entities. Fix: in postedBlock's prose rows, write a run of three or more tildes after a quote marker as `&#126;` (as unfenced does), or correct the sentence.",
+        "failure_scenario": "A description \"Intro:\\n> ~~~\\n> a <b> @x\\n> ~~~\\nafter\" renders as a blockquote holding `<pre><code>a &amp;lt;b&gt; @&amp;#8288;x</code></pre>`. The writer's code shows `&lt;b>` and `@&#8288;x`, not lines of text and not the code as written."
+      },
+      {
+        "index": 4,
+        "file": "workflows/redline-loop.js",
+        "line": 1835,
+        "summary": "An indented block is recognised as code only right after an empty line. GitHub also starts an indented code block directly after an ATX heading or a thematic break, so those lines are escaped as prose and their code shows entities. README.md:123 lists only the case of lines right after a closing fence. Fix: also accept a previous line that is an ATX heading or a thematic break in the INDENTED check, or add these cases to Known limits.",
+        "failure_scenario": "A description \"# Steps\\n    run(<b>, @x)\" is posted as \"# Steps\\n    run(&lt;b>, @&#8288;x)\". It renders as `<h1>Steps</h1><pre><code>run(&amp;lt;b&gt;, @&amp;#8288;x)</code></pre>`, so the code shows `&lt;b>` and `@&#8288;x`, not as written. The same happens after a `---` line."
+      },
+      {
+        "index": 5,
+        "file": "workflows/redline-loop.js",
+        "line": 6262,
+        "summary": "On the handoff's Earlier rounds line, the reason an earlier finding is resolved (and a carrier's knownAs) is put inside the one-line title field, `field(`${p.title}: ${words}`)`, so it goes through the one-line rule. docs/running.md:263 says that reason goes through the block rule after the title on a handoff line, and resolvedReplies does post it that way in the thread. Fix: compose `resolved.why` as `said(...)` after the title field, or narrow the docs sentence to replies.",
+        "failure_scenario": "A reviewer's resolved why \"The guard moved:\\n```php\\nif ($x) {}\\n```\" reads correctly in the thread reply. On the handoff's Earlier rounds line it is one escaped line, `…resolved: The guard moved:&#10;&#96;&#96;&#96;php&#10;if ($x) {}…`, and the code is not shown as code."
+      },
+      {
+        "index": 6,
+        "file": "docs/running.md",
+        "line": 267,
+        "summary": "\"A text of one line is posted as a one-line field is\" is not true for a one-line text that opens a fence: postedBlock makes it a fenced block with an added closing line, not an escaped one-line field. That is the case in the second finding above. Fix: say a one-line text that opens a fence is posted as an empty code block, or make postedBlock match the sentence (see that finding).",
+        "failure_scenario": "Someone reading the docs expects a one-line proposed fix \"```js keep it\" to show its words with escaped backticks. It shows as an empty code block in a paragraph of its own."
+      }
+    ]
+  }
+}
