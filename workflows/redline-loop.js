@@ -2022,29 +2022,29 @@ function postedSentence(parts, item) {
   return out
 }
 
-// A sentence of the workflow's that is carried on as a decision's notes, with the parts it was
-// composed from kept beside it (never on the decision, which the record and the result hold), so
-// the notes are posted as they were composed: the workflow's words as written, a field escaped.
-// Notes that are not such a sentence are the person's restatement, one free text.
-const composedNotes = new Map()
-function ownNotes(...parts) {
-  const text = plainSentence(parts)
-  composedNotes.set(text, parts)
-  return text
+// A sentence of the workflow's that is carried on as a decision's or an outcome's notes, with the
+// parts it was composed from kept beside the object that carries it (never on it, since the record
+// and the result hold the decision), so the notes are posted as they were composed: the workflow's
+// words as written, a field escaped. The parts follow the object, never the words: notes with none
+// kept beside their object are the person's restatement, one free text, even when they read word
+// for word like a sentence the workflow composed (#144, R4-2). Until R4-2 the parts were found by
+// the notes' text, so such a restatement was posted from the workflow's parts, its login live. A
+// copy of a decision or an outcome takes the parts on through sameNotes.
+const composedNotes = new WeakMap()
+function ownNotes(holder, parts) {
+  composedNotes.set(holder, parts)
+  return holder
 }
-const notesParts = (text) => composedNotes.get(text) || [said(text)]
+function sameNotes(copy, from) {
+  return composedNotes.has(from) ? ownNotes(copy, composedNotes.get(from)) : copy
+}
+const notesParts = (holder) => composedNotes.get(holder) || [said((holder.notes || '').trim())]
 
 // A decision as it reaches GitHub: the session's one-sentence restatement (choice and reasoning),
-// never the person's chat. The choice label stands in only when a decision carries no notes.
+// never the person's chat. The choice label stands in only when a decision carries no notes, with
+// the workflow's own words around it, so its mention of the person stays live (#144, R1-8).
 function decisionParts(decision, human) {
-  const notes = (decision.notes || '').trim()
-  return notes !== '' ? notesParts(notes) : [`${human ? 'The author' : personLabelStart} chose: `, field(decision.choice), '.']
-}
-// A decision with no notes stands in with the workflow's own words around the choice, registered
-// with ownNotes, so a left finding's notes post its mention of the person live (#144, R1-8).
-function decisionSentence(decision, human) {
-  const parts = decisionParts(decision, human)
-  return (decision.notes || '').trim() !== '' ? plainSentence(parts) : ownNotes(...parts)
+  return (decision.notes || '').trim() !== '' ? notesParts(decision) : [`${human ? 'The author' : personLabelStart} chose: `, field(decision.choice), '.']
 }
 
 // Every decision names its owner, in the spec, in the thread and in the handoff comment.
@@ -2053,9 +2053,10 @@ function decidedBy(owner) {
 }
 
 // A person's decision as the run records it: the workflow owns the attribution, so a decision
-// from args carries the login whatever the session wrote, except an autopilot one.
+// from args carries the login whatever the session wrote, except an autopilot one. The copy keeps
+// the parts of a sentence the workflow composed as the decision's notes (#144, R4-2).
 function withOwner(decision) {
-  return { ...decision, decidedBy: decision.decidedBy === AUTOPILOT ? AUTOPILOT : personLabel }
+  return sameNotes({ ...decision, decidedBy: decision.decidedBy === AUTOPILOT ? AUTOPILOT : personLabel }, decision)
 }
 
 // autopilot: the shaper's recommendation becomes the decision, attributed to the autopilot. It
@@ -2077,14 +2078,15 @@ function autopilotDecision(call) {
 // autopilot on a finding a repository ask rule covers (#49), or one on Redline's own files (#94,
 // R8-4): nothing is applied; the finding is left to the person, with the rule as the reason.
 function leftDecision(forced, human) {
-  return {
+  const parts = [`${forced.own ? "Redline's own files" : `Repository rule ${forced.rule}`}: `, field(forced.reason), `. No change made; ${human ? 'the person' : personLabel} makes it.`]
+  return ownNotes({
     choice: 'Left to the person',
-    notes: ownNotes(`${forced.own ? "Redline's own files" : `Repository rule ${forced.rule}`}: `, field(forced.reason), `. No change made; ${human ? 'the person' : personLabel} makes it.`),
+    notes: plainSentence(parts),
     date: launchDate,
     decidedBy: AUTOPILOT,
     rule: forced.rule,
     ...(forced.own ? { own: true } : {}),
-  }
+  }, parts)
 }
 
 // "a", "a and b", "a, b and c".
@@ -2249,7 +2251,7 @@ function replyBody(pass, outcome) {
         // A left finding the person deferred closes with where its drafted issue went (#126). The
         // reply still opens "left to ... under", so redline-gh.sh prior-findings reads it back as
         // left under a repository rule, and as decided on Redline's own files, as before.
-        return [`left to ${pass.human ? 'the author' : personLabel} under ${leftUnder(outcome)} (`, field(outcome.reason), '). ', notesParts(outcome.notes), draftCloseParts(outcome)]
+        return [`left to ${pass.human ? 'the author' : personLabel} under ${leftUnder(outcome)} (`, field(outcome.reason), '). ', notesParts(outcome), draftCloseParts(outcome)]
       case 'dropped':
         return ['not acted on in this run. ', said(outcome.reason)]
       case 'none':
@@ -3891,7 +3893,13 @@ function outcomesFor(pass, inScope, shaped, deferred, roundDecisions, commits, f
       // When the person deferred it (#126), its entry is among the round's deferrals, and the
       // outcome says what became of the drafted issue, as a deferral the person chose at any
       // call does: filed, dropped with their reason, or held for the end of the run.
-      outcomes[f.id] = { kind: 'left', rule: left.rule, ...(left.own ? { own: true } : {}), reason: left.reason, notes: decision ? decisionSentence(decision, pass.human) : ownNotes(`No change made; ${pass.human ? 'the person' : personLabel} makes it.`), commits: [], decidedBy: decision ? decision.decidedBy || personLabel : personLabel, filed: (deferredItem && filed[f.id]) || null, dropped: Boolean(deferredItem && dropped[f.id]), dropNotes: ((deferredItem && dropped[f.id] && dropped[f.id].notes) || '').trim(), held: Boolean(deferredItem) && held.has(f.id) }
+      // Its notes are the decision's restatement, or the workflow's words around the choice when
+      // the decision carries none (#144, R1-8), or with no decision the workflow's sentence that
+      // the person makes the change. The parts they were composed from are kept beside the outcome,
+      // so the workflow's words keep their mention live and a restatement stays free text whatever
+      // its words (#144, R4-2).
+      const leftParts = decision ? decisionParts(decision, pass.human) : [`No change made; ${pass.human ? 'the person' : personLabel} makes it.`]
+      outcomes[f.id] = ownNotes({ kind: 'left', rule: left.rule, ...(left.own ? { own: true } : {}), reason: left.reason, notes: plainSentence(leftParts), commits: [], decidedBy: decision ? decision.decidedBy || personLabel : personLabel, filed: (deferredItem && filed[f.id]) || null, dropped: Boolean(deferredItem && dropped[f.id]), dropNotes: ((deferredItem && dropped[f.id] && dropped[f.id].notes) || '').trim(), held: Boolean(deferredItem) && held.has(f.id) }, leftParts)
     } else if (decision) {
       // A deferral the person chose is their decision, and says where its drafted issue went, or
       // that they dropped it, with the drop's own reason (#97, R4-3), or that it waits for the end
@@ -3920,7 +3928,8 @@ function outcomesFor(pass, inScope, shaped, deferred, roundDecisions, commits, f
 // The outcome of a deferral Redline made whose draft the person dropped (#95): their decision,
 // with their restated reason; the mitigation's commits, when one shipped, stay with it.
 function droppedOutcome(answer, commits) {
-  return { kind: 'decided', draftDropped: true, choice: 'drop', notes: answer.notes || ownNotes(`${personLabelStart} does not want this tracked.`), commits, decidedBy: personLabel }
+  const outcome = { kind: 'decided', draftDropped: true, choice: 'drop', notes: answer.notes || `${personLabelStart} does not want this tracked.`, commits, decidedBy: personLabel }
+  return answer.notes ? outcome : ownNotes(outcome, [outcome.notes])
 }
 // What an item whose draft waits for the end of the run says until then (#95): the round records
 // it from the setting alone, so no answer given later can change what a later round is shown.
@@ -3953,7 +3962,7 @@ function outcomeParts(outcome, human) {
     case 'declined':
       return ['declined: ', said(outcome.reason), owner]
     case 'left':
-      return [`left to ${human ? 'the author' : personLabel} under ${leftUnder(outcome)}: `, notesParts(outcome.notes), draftCloseParts(outcome), owner]
+      return [`left to ${human ? 'the author' : personLabel} under ${leftUnder(outcome)}: `, notesParts(outcome), draftCloseParts(outcome), owner]
     case 'dropped':
       return ['not acted on in this run: ', said(outcome.reason), owner]
     case 'none':
@@ -4720,9 +4729,11 @@ async function settleHeld() {
     for (const d of held) {
       const id = d.item.id
       const answer = deferrals[id]
+      // A copy of a held outcome keeps the parts of a sentence the workflow composed as its notes
+      // (#144, R4-2).
       const outcome = answer.action !== 'drop'
-        ? { ...d.outcome, held: false, filed: filed[id] }
-        : d.outcome.kind === 'decided' || d.outcome.kind === 'left' ? { ...d.outcome, held: false, dropped: true, dropNotes: (answer.notes || '').trim() } : droppedOutcome(answer, d.outcome.commits)
+        ? sameNotes({ ...d.outcome, held: false, filed: filed[id] }, d.outcome)
+        : d.outcome.kind === 'decided' || d.outcome.kind === 'left' ? sameNotes({ ...d.outcome, held: false, dropped: true, dropNotes: (answer.notes || '').trim() }, d.outcome) : droppedOutcome(answer, d.outcome.commits)
       outcomes[id] = outcome
       const text = recordOutcome(record, id, outcome, pass.human)
       record.outcomeKinds[id] = outcome.kind
