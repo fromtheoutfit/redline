@@ -5163,6 +5163,10 @@ function samePrefix(name, first, second, n) {
   // block there and the scan escapes the lines as prose, so the docs name the class, the heading
   // and the thematic break as expected.
   check('statements: the docs say four spaces right after a heading or a thematic break are expected to show as code with their entities', readme.includes('and so, expected, are lines of four spaces directly after a heading or a thematic break') && postedDoc.includes('GitHub also starts one directly after a line that leaves no paragraph open'), 'README.md, Known limits; docs/running.md, How the review is posted')
+  // A resolved why (#144, R3-5): the reply in its earlier thread posts it through the block rule,
+  // and the handoff's Earlier rounds line through the one-line rule with the title, as Table A of
+  // the #88 spec has it (A19, A25); the behaviour is pinned by the Earlier rounds check above.
+  check('statements: docs/running.md puts a resolved why under the block rule in its reply alone, and under the one-line rule on the Earlier rounds line', postedDoc.includes('and, in the reply in its earlier thread only, why an earlier finding is resolved') && !postedDoc.includes('and why an earlier finding is resolved;') && postedDoc.includes('  - the `knownAs` and the why on Earlier rounds lines;'), 'docs/running.md, How the review is posted')
   // Drafts to GitHub need the repository's Issues on (#97, R1-4): whatever gh does where they are
   // off, no issue can be opened there, so the docs that describe the setting say so.
   check('statements: the docs say drafts to GitHub need the repository\'s Issues turned on', read('docs', 'contract.md').includes('`github` needs GitHub Issues turned on in the repository') && read('docs', 'running.md').includes('`defer to github` needs GitHub Issues turned on in the repository'), 'docs/contract.md, redline.json; docs/running.md, Where a draft goes')
