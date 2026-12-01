@@ -2971,6 +2971,13 @@ function samePrefix(name, first, second, n) {
     check('posted value: a value with a line break is written on one line, as the span place writes', lineBreaks.length === 4 && lineBreaks.every((s, i) => oneLineBody.includes(`\n- **R1-${i + 1}** · correctness · low · confirmed · ${s.span} · title R1-${i + 1}\n`)), oneLineBody)
     const oneLineReply = replies(oneLineRun.calls, 'push and reply r1').find((r) => r.finding === 'R1-1') || {}
     check('posted value: the reply to a finding in the body names its place on one line', oneLineReply.route === 'issue-comment' && (oneLineReply.body || '').split('\n')[1] === '**R1-1** · `app/x y.php:2` · from the Redline round 1 review body', oneLineReply)
+    // A path that begins with a space keeps it (#144, R2-3): the workflow writes it as the span
+    // place writes, padded only when it begins with a backtick, and prior-findings reads it back
+    // with its space. tests/gh-fixtures/code-spans-leading-space.json holds both harnesses to it.
+    const leadSpaces = JSON.parse(fs.readFileSync(path.join(here, 'gh-fixtures', 'code-spans-leading-space.json'), 'utf8'))
+    const leadRun = await go('posted value: the paths that begin with a space', baseArgs, { reviews: [leadSpaces.map((s, i) => f(`R1-${i + 1}`, 'correctness', { file: s.path, line: s.line })), []], commitIds: [leadSpaces.map((_, i) => `R1-${i + 1}`)] })
+    const leadBody = review(leadRun.calls, 'post r1').body
+    check('posted value: a path that begins with a space keeps it, as the span place writes', leadSpaces.length === 4 && leadSpaces.every((s, i) => leadBody.includes(`\n- **R1-${i + 1}** · correctness · low · confirmed · ${s.span} · title R1-${i + 1}\n`)), leadBody)
     const splitListed = 'Reviewed.\n\n```json\n' + JSON.stringify([{ file: 'app/x.php', line: 3, summary: 'the real one', failure_scenario: 'f' }, { file: 'app/s\r\nt.php', line: 9, summary: 'the split one', failure_scenario: 'f' }]) + '\n```\n'
     const splitAccounted = [{ index: 1, outcome: 'verified', ref: 'R1-1' }, { index: 2, outcome: 'refuted', ref: 'because' }]
     const splitRun = await go('posted value: a set-aside line whose file holds a line break', { ...covArgs, scope: 'correctness' }, { reviews: [[f('R1-1', 'correctness')], []], commitIds: [['R1-1']], coverage: [splitListed, splitListed], coverageOut: [splitAccounted, [{ index: 1, outcome: 'settled', ref: 'R1-1' }, splitAccounted[1]]] })

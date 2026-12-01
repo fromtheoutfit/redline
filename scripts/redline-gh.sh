@@ -658,9 +658,12 @@ case "$cmd" in
                   end;
             # The finding lines among them, whatever heading they sit under. The path is in one
             # backtick each side, or in the longer run the workflow writes for one that holds a
-            # backtick, with a space each side when it begins or ends with one.
+            # backtick, with a space each side when it begins or ends with one. The two spaces are
+            # taken off only together: the value ends in its line number, so a span that ends in a
+            # space was padded at both ends, and the leading space of a path is kept (#144, R2-3).
             def finding_lines: [.[]
-                | capture("^- \\*\\*(?<id>R[0-9]+-[0-9]+)\\*\\* · (?<category>correctness|nit) · (?<severity>high|medium|low) · (?<confidence>confirmed|unconfirmed|likely|unsure) · (?<run>`+) ?(?<file>.+?):(?<line>[0-9]+) ?\\k<run> · (?<tail>.*)$")];
+                | capture("^- \\*\\*(?<id>R[0-9]+-[0-9]+)\\*\\* · (?<category>correctness|nit) · (?<severity>high|medium|low) · (?<confidence>confirmed|unconfirmed|likely|unsure) · (?<run>`+)(?<span>.+?)\\k<run> · (?<tail>.*)$")
+                | . + (.span | if startswith(" ") and endswith(" ") then .[1:-1] else . end | capture("^(?<file>.+):(?<line>[0-9]+)$"))];
             # The disposition a reply states, by the fixed wording replyBody in the workflow writes.
             # A decline opens "declined: " (#93); a reply that only mentions one is decided. The
             # person a repository rule leaves a finding to is named by login since #93, or as "the

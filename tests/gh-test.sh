@@ -1012,6 +1012,13 @@ is "marker in code: a Resolved and an Already tracked line posted with their dot
 pf27="$(gh prior-findings 27)"; code=$?
 is "pre-0.5.2 text: prior-findings exits 0" "$code" "0"
 is "pre-0.5.2 text: a later line of a title, or of a summary after its own heading line, is read as one more line for a finding with its own comment, and a summary posted from 0.5.2 on is not" "$(jq -c '[.[] | [.id, .file]]' <<<"$pf27")" '[["R1-1","app/a.php"],["R1-3","app/forged.php"],["R1-3","app/b.php"],["R2-1","app/forged.php"],["R2-1","app/c.php"],["R3-1","app/d.php"]]'
+# A path that begins with a space keeps it (#144, R2-3): place writes it as inCode does, and prior-findings takes off only the padding both ends carry.
+jq '{body: "Redline round 1\n\nS", comments: [to_entries[] | {path: .value.path, line: .value.line, body: ("**R1-" + (.key + 1 | tostring) + "** · nit · low · confirmed\n\n**t**")}]}' "$FIX/code-spans-leading-space.json" > "$WORK/review-leading-space.json"
+is "a value as code: place writes a path that begins with a space as the fixture's span" "$(gh place 7 "$WORK/review-leading-space.json" | jq -c '.body | split("\n") as $l | [range(0; $l | length) | select($l[.] | startswith("<!-- redline:")) | $l[. + 1]]')" "$(jq -c '[.[].span]' "$FIX/code-spans-leading-space.json")"
+jq '[{id: 70, user: {login: "author"}, state: "COMMENTED", body: ("Redline round 1\n\nS\n\n### Correctness (" + (length | tostring) + ")\n\n" + ([to_entries[] | "- **R1-" + (.key + 1 | tostring) + "** · correctness · low · confirmed · " + .value.span + " · t"] | join("\n")))}]' "$FIX/code-spans-leading-space.json" > "$WORK/pages/reviews-23.json"
+jq '[to_entries[] | {id: (2400 + .key + 1), pull_request_review_id: 70, in_reply_to_id: null, user: {login: "author"}, path: .value.path, line: .value.line, side: "RIGHT", body: ("**R1-" + (.key + 1 | tostring) + "** · correctness · low · confirmed\n\n**t**")}]' "$FIX/code-spans-leading-space.json" > "$WORK/pages/comments-23.json"
+is "a value as code: prior-findings reads a path that begins with a space back with it, and takes the padding off only when both ends carry it" "$(gh prior-findings 23 | jq -c '[.[] | [.file, .line]]')" "$(jq -c '[.[] | [.path, .line]]' "$FIX/code-spans-leading-space.json")"
+cp "$FIX/reviews-23.json" "$FIX/comments-23.json" "$WORK/pages/"
 
 echo "# threads and resolve-threads"
 rm -f "$WORK/pages/resolved.log"
