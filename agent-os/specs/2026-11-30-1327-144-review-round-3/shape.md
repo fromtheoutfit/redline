@@ -215,6 +215,14 @@ Decided by: redline
 
 Decided by: redline
 
+### Build deviations
+
+Recorded by the round 3 implementer. Each is in `plan.md`, As built. None changes a finding's disposition or a check's expectation.
+
+- **Green runs.** Tasks 2 to 6 were each committed before a green run of their own, as the plan allows: each task's green is the next task's red run, and Task 6's green is Task 4's mutation run and the gate run after the standards commit.
+- **Mutations run apart.** The mutations of Tasks 2, 4 and 5 were made one at a time, each put back before the next, with `git diff --stat workflows/redline-loop.js` printing nothing after each.
+- **No count for Task 2's mutation run.** The gate's kept result holds the last 200 lines of the loop harness's output, and the harness prints its summary line before the FAIL list, so under that mutation the line fell outside. The run is recorded by the FAIL names the tail holds, which take in every new case of Tasks 2, 4 and 5.
+
 ## Declined
 
 None.

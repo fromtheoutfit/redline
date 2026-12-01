@@ -420,3 +420,90 @@ Steps 10, 11, 12 and 13 stay as written:
   - any existing check that followed a task, and why.
 
   Any deviation is recorded under Decisions in `shape.md`. Its files: `agent-os/specs/2026-11-30-1327-144-review-round-3/plan.md`, `agent-os/specs/2026-11-30-1327-144-review-round-3/shape.md`.
+
+## As built
+
+Built by the round 3 implementer on 2026-12-01 from `8db301f`. Every count below is the harness's own summary line, read off the gate's output or its kept result, except where run 6 says otherwise.
+
+### Commits
+
+| Task | Finding | Commit | Subject |
+|---|---|---|---|
+| 1 | spec | `ef15480` | `redline: save review round 3 spec for PR #144 (#88)` |
+| 2 | R3-1 | `83a3d58` | `redline: R3-1 say a tilde fence in a writer's blockquote is expected to show as code, and pin both fence characters (#88)` |
+| 3 | R3-2 (deferred) | `be51917` | `redline: R3-2 say in Known limits that a teammate's text opening with Redline's own words is read as Redline's (#88)` |
+| 4 | R3-3 | `51c0dda` | `redline: R3-3 say a one-line text the block rule reads whole that opens a fence is a fenced block shown empty, and pin it (#88)` |
+| 5 | R3-4 | `dc174bc` | `redline: R3-4 say four spaces right after a heading or a thematic break show as code with their entities, and pin them (#88)` |
+| 6 | R3-5 | `1db1335` | `redline: R3-5 say the Earlier rounds line posts a resolved why as part of a one-line field (#88)` |
+| 7, step 12 | standards | `00806a7` | `redline: record the round 3 review lessons in the standards (#88)` |
+| 7, step 13 | as built | this commit | `redline: record the as-built state of review round 3 for PR #144 (#88)` |
+
+R3-2's commit is its mitigation alone; its drafted issue, under Deferred in `shape.md`, is filed by the run.
+
+### Gate runs
+
+Each run is `.claude/redline/checks.sh` with this round's snapshot. Counts are loop (`tests/loop-test.mjs`). Every other check exited 0 in every run.
+
+1. **Task 2 red** (HEAD `ef15480`): loop 2263 passed, 1 failed, Task 2's (a).
+2. **Task 2 green, Task 3 red** (HEAD `83a3d58`): loop 2264 passed, 1 failed, Task 3's (a) only. So Task 2's (a) passed, and its (b), (c) and (d) held.
+3. **Task 3 green, Task 4 red** (HEAD `be51917`): loop 2267 passed, 1 failed, Task 4's (a) only. Task 4's (b) and (c) held before the change, as planned.
+4. **Task 4 green, Task 5 red** (HEAD `51c0dda`): loop 2271 passed, 1 failed, Task 5's (a) only. Task 5's (b), (c) and (d) held before the change, as planned.
+5. **Task 5 green, Task 6 red** (HEAD `dc174bc`): loop 2272 passed, 1 failed, Task 6's (a) only.
+6. **Task 2's mutation** (HEAD `1db1335`, `inert` at 1633 made `escaped(text).replace(/~/g, '&#126;')`): loop exited 1. Its summary line was not read: the kept result holds the last 200 lines of the harness's output, and the harness prints the summary line before the FAIL list, so with this many failures and their details it fell outside. The FAIL names in that tail, in the harness's order:
+   - `newline rule: the handoff's set-aside line is one line too`;
+   - `posted block:` `a one-line text with a backtick left open keeps the span before it and writes that backtick as a reference, as the one-line rule does`, `a one-line text with a trigger is escaped whole, its backticks written as references, as the one-line rule does`, `a backtick run whose info string holds a backtick opens no fence`, `several lines with a backtick left open on one are escaped whole, their backticks written as references`, `several lines with a link on one are escaped whole`, `the rows of a table are escaped whole`, `the rows of a table in a blockquote are escaped whole`;
+   - Task 2's (b), (c) and (d): `posted block: a tilde fence inside a blockquote the writer wrote is prose: ...`, `posted block: a backtick fence inside a blockquote the writer wrote is prose: ...`, `posted block: a tilde fence on a list item's marker line is prose: ...`;
+   - `posted block: a summary that begins with a backtick fence run and a line break opens no code block`, `posted handoff: a title that leaves a backtick open cannot take a span of the reason after it`, `posted reply: a commit subject that leaves a backtick open cannot take a span of the next subject, in a list of three`, `posted text: a finding line whose title leaves a backtick open cannot take a span of its Would confirm line`, `posted handoff: Earlier rounds posts this run's outcome from its parts, and an earlier reply as read, its later lines indented into the item`.
+
+   The tail starts before the block table's fourth case, so every new case of Tasks 4 and 5, all checked after Task 2's, is inside it, and none of them went red. Put back; `git diff --stat workflows/redline-loop.js` printed nothing.
+7. **Task 4's mutation** (HEAD `1db1335`, `if (lines.length === 1) { return unfenced(postedText(text)) }` after the line that builds `lines` at 1804): loop 2268 passed, 5 failed:
+   - Task 4's (b) and (c): `posted block: a one-line text that opens a fence with words after its run is given its closing line, its words left as the info string (#144, R3-3)` and `posted block: the proposed fix, a one-line fix that opens a fence with words after its run starts a paragraph of its own and is given its closing line (#144, R3-3)`;
+   - the existing `posted block: a one-line text that opens a fence is given its closing line`;
+   - the two checks of the scenario `left: a decision of several lines, then a dropped draft whose reason begins with a fence run`: `left: after a restatement of several lines the drop's reason begins a paragraph and is read as a block, and the workflow's words after it start their own` and `left: the handoff posts the same parts inside the finding's item, every later line indented two`.
+
+   As the plan expected. No other new case went red, and Task 6's (a) passed: this run is Task 6's green. Put back; `git diff --stat workflows/redline-loop.js` printed nothing.
+8. **Task 5's mutation** (HEAD `1db1335`, the prose run at 1850 posting a row of four spaces as written): loop 2264 passed, 9 failed:
+   - Task 5's (b), (c) and (d): `posted block: four spaces right after a heading are prose (#144, R3-4)`, `... a heading's underline are prose (#144, R3-4)`, `... a thematic break are prose (#144, R3-4)`;
+   - the existing `posted block:` `four spaces right after a closing fence line are prose`, `four spaces right after a paragraph line are prose`, `after a list marker an indented line is prose`, `after a footnote label an indented line is prose`, `a line of other white space is not a blank line`, and `posted block: the proposed fix, a first line that reads as a list marker still counts as one`.
+
+   As the plan expected. No other new case went red. Put back; `git diff --stat workflows/redline-loop.js` printed nothing.
+9. **After the standards commit** (HEAD `00806a7`): `ok: true`, all nine checks exit 0. Loop 2273 passed, 0 failed. `unexpected_files` and `uncommitted` are empty.
+
+### What each task records
+
+- **Task 2:** (a) was red before the change (run 1) and green after (run 2). (b), (c) and (d) held before the change, as planned, and each was seen red under its mutation (run 6).
+- **Task 3:** (a) was red before the change (run 2) and green after (run 3).
+- **Task 4:** (a) was red before (run 3) and green after (run 4). (b) and (c) held before, as planned, and each was seen red under the reviewer's proposed code (run 7).
+- **Task 5:** (a) was red before (run 4) and green after (run 5). (b), (c) and (d) held before, as planned, and each was seen red under its mutation (run 8).
+- **Task 6:** (a) was red before (run 5) and green after (runs 7 and 9).
+
+### Existing checks that followed a task
+
+None. No existing check changed its expectation, and none went red outside a mutation run.
+
+### Docs (gate step 10)
+
+No task changes a file under `scripts/`, `skills/`, `agents/`, `templates/`, `workflows/`, `hooks/` or `.claude-plugin/`, and none adds a config key, subcommand, allow rule or exit code, so there is no Docs entry. Every change is to `README.md`, `docs/running.md` and `tests/loop-test.mjs`, besides the standards and this folder. `git diff --stat 8db301f HEAD -- .claude-plugin workflows scripts` prints nothing.
+
+### Version (gate step 11)
+
+`0.5.2`, unchanged in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` and `REDLINE_VERSION`.
+
+### Standards retrospective (gate step 12)
+
+The two edits the standards approver approved, applied in `00806a7`:
+- item 1 in `workflow/agents.md`, line 44;
+- item 2 in `process/docs-gate.md`, line 17.
+
+Item 3 (R3-2) changes nothing. Each edited line was read back in whole. Line 44's parentheses close as before: the list that opens "(a comment's description and proposed fix;" still closes after "a drafted issue's fields", and the new citation "(#144, R3-5)" closes on itself. No finding lists a standards file among its fix's files, so each edit is a lesson and the commit names no finding, as Task 7 gives it.
+
+### shellcheck
+
+No `.sh` file changes this round.
+
+### Deviations
+
+Each is recorded under Decisions in `shape.md`, "Build deviations".
+- **Every finding task was committed before a green run of its own**, as the plan allows: each task's green is the next task's red run (runs 2 to 5), and Task 6's green is run 7, Task 4's mutation run, and run 9.
+- **The three mutations were run apart** (runs 6, 7 and 8), each put back before the next, which the plan allows.
+- **Run 6 records no count.** Its summary line fell outside the kept result's 200-line tail, so the run is recorded by the FAIL names the tail holds, not by an invented count.
