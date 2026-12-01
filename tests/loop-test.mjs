@@ -2779,6 +2779,12 @@ function samePrefix(name, first, second, n) {
       // spec's build defaults of Tasks 3 and 4 have it; the words after its run are its info string
       // (#144, R3-3).
       ['a one-line text that opens a fence with words after its run is given its closing line, its words left as the info string (#144, R3-3)', '~~~ is the separator the parser misses <b>', '~~~ is the separator the parser misses <b>\n~~~'],
+      // Four spaces directly after a line that leaves no paragraph open are prose to the scan, which
+      // reads an indented block only after an empty line; GitHub starts one there, so the code shows
+      // its entities (#144, R3-4).
+      ['four spaces right after a heading are prose (#144, R3-4)', '# Steps\n    ' + X, '# Steps\n    ' + E],
+      ['four spaces right after a heading\'s underline are prose (#144, R3-4)', 'Steps\n===\n    ' + X, 'Steps\n===\n    ' + E],
+      ['four spaces right after a thematic break are prose (#144, R3-4)', 'p\n\n---\n    ' + X, 'p\n\n---\n    ' + E],
     ]
     const ids = blocks.map((_, i) => `R1-${i + 1}`)
     const scan = await go('posted block: a description per clause of the scan', baseArgs, { reviews: [blocks.map(([, raw], i) => f(ids[i], 'correctness', { description: raw })), []], commitIds: [ids] })
@@ -5153,6 +5159,10 @@ function samePrefix(name, first, second, n) {
   // fenced block given its closing line, so GitHub shows an empty code block and not its words,
   // which docs/running.md and Known limits say.
   check('statements: the docs say a one-line text the block rule reads whole that opens a fence is a fenced block, shown empty', postedDoc.includes('and its one line opens a fence, it is a fenced block like any other') && !postedDoc.includes('A text of one line is posted as a one-line field is. In a longer one') && readme.includes('is a fenced block given its closing line, so it shows as an empty code block'), 'docs/running.md, How the review is posted; README.md, Known limits')
+  // Four spaces right after a heading or a thematic break (#144, R3-4): GitHub reads an indented
+  // block there and the scan escapes the lines as prose, so the docs name the class, the heading
+  // and the thematic break as expected.
+  check('statements: the docs say four spaces right after a heading or a thematic break are expected to show as code with their entities', readme.includes('and so, expected, are lines of four spaces directly after a heading or a thematic break') && postedDoc.includes('GitHub also starts one directly after a line that leaves no paragraph open'), 'README.md, Known limits; docs/running.md, How the review is posted')
   // Drafts to GitHub need the repository's Issues on (#97, R1-4): whatever gh does where they are
   // off, no issue can be opened there, so the docs that describe the setting say so.
   check('statements: the docs say drafts to GitHub need the repository\'s Issues turned on', read('docs', 'contract.md').includes('`github` needs GitHub Issues turned on in the repository') && read('docs', 'running.md').includes('`defer to github` needs GitHub Issues turned on in the repository'), 'docs/contract.md, redline.json; docs/running.md, Where a draft goes')
