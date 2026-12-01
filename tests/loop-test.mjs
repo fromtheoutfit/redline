@@ -5141,6 +5141,9 @@ function samePrefix(name, first, second, n) {
   // backtick fence shows as lines of text, and a tilde fence, whose run the rule leaves as written,
   // is expected to show as code with its entities; traced, not rendered.
   check('statements: the README says a backtick fence in a writer\'s blockquote shows as lines of text and a tilde fence is expected to show as code', readme.includes('a backtick fence there is shown as lines of text, and a tilde fence, there or on a list item\'s marker line, is expected to show as code with those entities') && !readme.includes('A fence inside a blockquote the writer wrote is shown as lines of text'), 'README.md, Known limits')
+  // A teammate's text that opens with Redline's own words (#144, R3-2, deferred): the readers tell
+  // a line by its place and not by who posted it, which Known limits and docs/running.md say.
+  check('statements: the README and docs/running.md say a teammate\'s text that opens with Redline\'s own words is read as Redline\'s', readme.split('\n').some((line) => line.startsWith('  - **A teammate\'s text that opens with Redline\'s own words** is read as Redline\'s.')) && postedDoc.includes('A reader tells one of the workflow\'s lines by its place, never by who posted the body'), 'README.md, Known limits; docs/running.md, What each reader takes')
   // Drafts to GitHub need the repository's Issues on (#97, R1-4): whatever gh does where they are
   // off, no issue can be opened there, so the docs that describe the setting say so.
   check('statements: the docs say drafts to GitHub need the repository\'s Issues turned on', read('docs', 'contract.md').includes('`github` needs GitHub Issues turned on in the repository') && read('docs', 'running.md').includes('`defer to github` needs GitHub Issues turned on in the repository'), 'docs/contract.md, redline.json; docs/running.md, Where a draft goes')
