@@ -6,7 +6,7 @@ Every script starts `set -euo pipefail`, writes progress to stderr and exits 2 o
 
 ## `redline-gh.sh`
 
-The only door to GitHub. The reviewer, the shaper and the plan approver run its read subcommands (the guard group `gh-read`); the GitHub agent runs every subcommand (`gh-all`); `/redline:redline` runs `pr`, `files`, `login`, `last-round` and `prior-findings` in its precheck. `tests/gh-test.sh` pins the read subcommands, `post-review`, `resolve-threads` and `defer` against a fake `gh` that serves `tests/gh-fixtures/`; for `post-review` the fake takes PR 20's review or refuses it with the 422 bodies GitHub gave the #96 measurement, so the cases pin every review the script sends after a refusal. `defer` is the one subcommand that opens an issue (#95): it files a deferred finding's drafted issue from a file, keeps a record of what it filed beside the draft, and is safe to repeat.
+The only door to GitHub. The reviewer, the shaper and the plan approver run its read subcommands (the guard group `gh-read`); the GitHub agent runs every subcommand (`gh-all`); `/redline:redline` runs `pr`, `files`, `login`, `last-round` and `prior-findings` in its precheck. `tests/gh-test.sh` pins the read subcommands, `post-review`, `reply`, `comment`, `resolve-threads` and `defer` against a fake `gh` that serves `tests/gh-fixtures/`; for `post-review` the fake takes PR 20's review or refuses it with the 422 bodies GitHub gave the #96 measurement, so the cases pin every review the script sends after a refusal. `defer` is the one subcommand that opens an issue (#95): it files a deferred finding's drafted issue from a file, keeps a record of what it filed beside the draft, and is safe to repeat. Every review, reply, comment and issue it posts carries one hidden line that only this script writes, `<!-- redline:<kind> -->`, directly under the workflow's opening line (#146): the header's second paragraph says which first line opens which kind, and a file that opens with none of them is posted as written, with one line on stderr.
 
 ```text
 #
@@ -14,6 +14,19 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 # Authenticated as whoever ran `gh auth login`. Any gh failure prints gh's own
 # error to stderr and exits non-zero; nothing here retries a call that failed.
 # post-review alone posts again, a different review, in the two cases its entry names.
+#
+# Every review, reply, comment and issue this script posts carries one hidden line that only it
+# writes (#146): <!-- redline:<kind> -->, directly under the workflow's opening line. The kind is
+# read off the file's own first line. "Redline round <n>", whole, opens a review (post-review);
+# "Redline round <n>: " or "Redline human review <n>:" a reply in a thread (reply); "Redline
+# handoff", "Redline stopped at the round cap" and "Redline human review <n> · review by
+# @<login>: " the handoff, the cap-hit comment and the summary (comment): each carries its marker
+# on line 2 (review, reply, handoff, cap, summary). A finding's marker <!-- redline:<id> -->, its
+# header **<id>** · and an empty third line open a reply posted as a PR comment (comment), which
+# carries <!-- redline:reply --> in place of that empty line, so the reply stays line 4. An issue
+# (defer) carries <!-- redline:issue --> on line 1. A file that opens with none of them is posted
+# as written, with one line on stderr; a body that already holds its marker on that line is not
+# marked twice. An inline comment carries none: it is Redline's when its review is.
 #
 # Read-only:
 #   pr <n>                         PR facts as JSON
@@ -139,7 +152,9 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  pull request, the line is not in its diff, the file is binary,
 #                                  it was renamed with nothing changed, or its patch could not be
 #                                  had. A file GitHub takes no comment on is known only to
-#                                  post-review, which learns it by posting. Nothing is posted
+#                                  post-review, which learns it by posting. Nothing is posted,
+#                                  and the body is the placement alone: post-review adds the
+#                                  review's marker after it (#146)
 #   threads <n>                    every review thread on the PR (GraphQL reviewThreads, every
 #                                  page) as JSON [{id, resolved, path, line, comments: [{id, user}]}]:
 #                                  id is the thread's node id (what resolveReviewThread takes),
@@ -152,7 +167,8 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 # Writes (GitHub agent only):
 #   post-review <n> <json-file>    {body, comments:[{path,line,side,body}]} posted with event COMMENT
 #                                  after `place` (a comment GitHub could not anchor would fail the
-#                                  whole post with a 422 that names no line); prints
+#                                  whole post with a 422 that names no line), the body with
+#                                  <!-- redline:review --> on its second line (#146); prints
 #                                  {review_id, html_url, comments:[{id,path,line,side,body}], moved}.
 #                                  A refused post posts nothing, and two refusals are answered
 #                                  with a different review, never the same one again (#96). A
@@ -171,8 +187,11 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  Comments the placement cannot read (its jq fails on one), or
 #                                  a step of the placement that fails, stop it before anything
 #                                  is posted: one line on stderr naming the review file, exit 2
-#   reply <n> <comment-id> <file>  reply in an inline comment's thread
-#   comment <n> <file>             issue comment on the PR
+#   reply <n> <comment-id> <file>  reply in an inline comment's thread, with <!-- redline:reply -->
+#                                  on its second line (#146); prints {id, html_url}
+#   comment <n> <file>             issue comment on the PR, with its kind's marker (#146): on the
+#                                  second line of the handoff, the cap-hit comment and the
+#                                  summary, on the third of a reply posted as a PR comment
 #   request-review <n> <user>      add a reviewer
 #   defer <issue|draft> <finding> <draft-file> <record-file>
 #                                  file a deferred finding's drafted issue, safe to repeat (#95).
@@ -185,7 +204,8 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  came from, text only that issue has; it is the body's last
 #                                  line, empty lines aside, since a line above it can be free
 #                                  text, #88) is looked up, recorded and
-#                                  printed; else the issue is opened and recorded as {where:
+#                                  printed; else the issue is opened, its body <!-- redline:issue
+#                                  --> and then the draft's (#146), and recorded as {where:
 #                                  "issue", number, url, path}. Each entry is merged into the
 #                                  record as the file stands when it is written, so an entry
 #                                  another defer recorded meanwhile is kept. draft: the path is

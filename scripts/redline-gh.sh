@@ -5,6 +5,19 @@
 # error to stderr and exits non-zero; nothing here retries a call that failed.
 # post-review alone posts again, a different review, in the two cases its entry names.
 #
+# Every review, reply, comment and issue this script posts carries one hidden line that only it
+# writes (#146): <!-- redline:<kind> -->, directly under the workflow's opening line. The kind is
+# read off the file's own first line. "Redline round <n>", whole, opens a review (post-review);
+# "Redline round <n>: " or "Redline human review <n>:" a reply in a thread (reply); "Redline
+# handoff", "Redline stopped at the round cap" and "Redline human review <n> · review by
+# @<login>: " the handoff, the cap-hit comment and the summary (comment): each carries its marker
+# on line 2 (review, reply, handoff, cap, summary). A finding's marker <!-- redline:<id> -->, its
+# header **<id>** · and an empty third line open a reply posted as a PR comment (comment), which
+# carries <!-- redline:reply --> in place of that empty line, so the reply stays line 4. An issue
+# (defer) carries <!-- redline:issue --> on line 1. A file that opens with none of them is posted
+# as written, with one line on stderr; a body that already holds its marker on that line is not
+# marked twice. An inline comment carries none: it is Redline's when its review is.
+#
 # Read-only:
 #   pr <n>                         PR facts as JSON
 #   diff <n>                       the PR diff, built from the per-file patches of the paginated
@@ -129,7 +142,9 @@
 #                                  pull request, the line is not in its diff, the file is binary,
 #                                  it was renamed with nothing changed, or its patch could not be
 #                                  had. A file GitHub takes no comment on is known only to
-#                                  post-review, which learns it by posting. Nothing is posted
+#                                  post-review, which learns it by posting. Nothing is posted,
+#                                  and the body is the placement alone: post-review adds the
+#                                  review's marker after it (#146)
 #   threads <n>                    every review thread on the PR (GraphQL reviewThreads, every
 #                                  page) as JSON [{id, resolved, path, line, comments: [{id, user}]}]:
 #                                  id is the thread's node id (what resolveReviewThread takes),
@@ -142,7 +157,8 @@
 # Writes (GitHub agent only):
 #   post-review <n> <json-file>    {body, comments:[{path,line,side,body}]} posted with event COMMENT
 #                                  after `place` (a comment GitHub could not anchor would fail the
-#                                  whole post with a 422 that names no line); prints
+#                                  whole post with a 422 that names no line), the body with
+#                                  <!-- redline:review --> on its second line (#146); prints
 #                                  {review_id, html_url, comments:[{id,path,line,side,body}], moved}.
 #                                  A refused post posts nothing, and two refusals are answered
 #                                  with a different review, never the same one again (#96). A
@@ -161,8 +177,11 @@
 #                                  Comments the placement cannot read (its jq fails on one), or
 #                                  a step of the placement that fails, stop it before anything
 #                                  is posted: one line on stderr naming the review file, exit 2
-#   reply <n> <comment-id> <file>  reply in an inline comment's thread
-#   comment <n> <file>             issue comment on the PR
+#   reply <n> <comment-id> <file>  reply in an inline comment's thread, with <!-- redline:reply -->
+#                                  on its second line (#146); prints {id, html_url}
+#   comment <n> <file>             issue comment on the PR, with its kind's marker (#146): on the
+#                                  second line of the handoff, the cap-hit comment and the
+#                                  summary, on the third of a reply posted as a PR comment
 #   request-review <n> <user>      add a reviewer
 #   defer <issue|draft> <finding> <draft-file> <record-file>
 #                                  file a deferred finding's drafted issue, safe to repeat (#95).
@@ -175,7 +194,8 @@
 #                                  came from, text only that issue has; it is the body's last
 #                                  line, empty lines aside, since a line above it can be free
 #                                  text, #88) is looked up, recorded and
-#                                  printed; else the issue is opened and recorded as {where:
+#                                  printed; else the issue is opened, its body <!-- redline:issue
+#                                  --> and then the draft's (#146), and recorded as {where:
 #                                  "issue", number, url, path}. Each entry is merged into the
 #                                  record as the file stands when it is written, so an entry
 #                                  another defer recorded meanwhile is kept. draft: the path is
@@ -221,7 +241,64 @@ RESOLVE_MUTATION='mutation($threadId: ID!) { resolveReviewThread(input: {threadI
 FIRST_LINES='.[] | (.body // "") | split("\n")[0] // ""'
 TITLE_LINES='.[] | (.body // "") | split("\n") | (if (.[0] // "") | startswith("<!-- redline:") then .[3] else .[0] end) // ""'
 
+# The marker (#146): the one hidden line this script writes on what it posts, and reads back at
+# the one position it writes it. jq, put before the program of every subcommand that posts, reads
+# or prints a body, so nothing else here spells a marker of these kinds:
+#   mark($where)  a body as it is posted from $where ("review", "reply", "comment" or "issue"):
+#                 {kind, body}, kind null and the body as written when it opens with none of the
+#                 workflow's first lines for that place
+#   marked        the kind a body is marked as, or null: its opening is the workflow's for a kind
+#                 and that kind's marker is on the kind's own line. A marker of another kind
+#                 there, or the marker on any other line, proves nothing
+#   unmarked      the body with that one line taken out (the empty line put back in a reply
+#                 posted as a PR comment), as the file it was posted from read; any other marker
+#                 in it stays as it is
+# A kind's line is the second (index 1), the third for a reply posted as a PR comment
+# ("body-reply", whose marker is the reply's) and the first for an issue. A line is tested without
+# the carriage return GitHub's line ends leave on it, and written back with whatever it held.
+read -r -d '' MARKS <<'JQ' || true
+def marker($kind): "<!-- redline:" + (if $kind == "body-reply" then "reply" else $kind end) + " -->";
+def bare: sub("\r$"; "");
+def slot($kind): if $kind == "issue" then 0 elif $kind == "body-reply" then 2 else 1 end;
+# The kind a body's lines open as where $where posts them, or null.
+def opening($where):
+    ((.[0] // "") | bare) as $a | ((.[1] // "") | bare) as $b | ((.[2] // "") | bare) as $c
+    | if $where == "review" then (if ($a | test("^Redline round [0-9]+$")) then "review" else null end)
+      elif $where == "reply" then (if ($a | test("^Redline (round [0-9]+: |human review [0-9]+:( |$))")) then "reply" else null end)
+      elif $where == "comment" then
+          (if $a == "Redline handoff" then "handoff"
+           elif $a == "Redline stopped at the round cap" then "cap"
+           elif ($a | test("^Redline human review [0-9]+ · review by @[A-Za-z0-9_-]+: ")) then "summary"
+           elif (([$a | capture("^<!-- redline:(?<id>[RH][0-9]+-[0-9]+) -->$") | .id] | first) as $id
+                 | $id != null and ($b | startswith("**" + $id + "** · ")) and ($c == "" or $c == marker("body-reply"))) then "body-reply"
+           else null end)
+      elif $where == "issue" then "issue"
+      else null end;
+def mark($where):
+    . as $body | split("\n") as $l | ($l | opening($where)) as $kind
+    | if $kind == null then {kind: null, body: $body}
+      elif (($l[slot($kind)] // "") | bare) == marker($kind) then {kind: $kind, body: $body}
+      elif $kind == "body-reply" then {kind: $kind, body: ($l[0:2] + [marker($kind)] + $l[3:] | join("\n"))}
+      else {kind: $kind, body: ($l[0:slot($kind)] + [marker($kind)] + $l[slot($kind):] | join("\n"))} end;
+def marked:
+    ((. // "") | split("\n")) as $l
+    | [("review", "reply", "comment", "issue") as $where | ($l | opening($where)) as $kind
+       | select($kind != null and (($l[slot($kind)] // "") | bare) == marker($kind)) | $kind] | first;
+def unmarked:
+    . as $body | marked as $kind
+    | if $kind == null then $body
+      else ($body | split("\n")) as $l
+        | (if $kind == "body-reply" then $l[0:2] + [(if ($l[2] | endswith("\r")) then "\r" else "" end)] + $l[3:]
+           else $l[0:slot($kind)] + $l[slot($kind) + 1:] end) | join("\n") end;
+JQ
+
 usage() { sed -n '2,/^$/p' "$0" >&2; exit 2; }
+
+# posted_unmarked <file>: the one line for a body this script posts as written, because it opens
+# with none of the workflow's first lines for the subcommand that posts it (#146).
+posted_unmarked() {
+    echo "redline-gh.sh: $1 opens with none of Redline's first lines; posted without a marker" >&2
+}
 
 need_file() {
     if [[ ! -f "$1" ]]; then
@@ -813,6 +890,8 @@ case "$cmd" in
         gh_err="$(mktemp "${TMPDIR:-/tmp}/redline-gh.XXXXXX")"
         sourced="$(mktemp "${TMPDIR:-/tmp}/redline-gh.XXXXXX")"
         too_large="$(mktemp "${TMPDIR:-/tmp}/redline-gh.XXXXXX")"
+        # The review's marker goes on the placed body as it is sent, each time it is sent (#146).
+        if [[ -z "$(jq -r "$MARKS"'.body | mark("review").kind // ""' "$2")" ]]; then posted_unmarked "$2"; fi
         recover_hunks "$1" "$all" "$2" "$hunks"
         # The files whose hunks did not come from the listing: the only ones a refusal is acted on for.
         { grep -a $'^@@@redline-file\t' "$hunks" || true; } | cut -f2 > "$sourced"
@@ -832,7 +911,7 @@ case "$cmd" in
                 echo "redline-gh.sh: could not place the comments of $2; nothing was posted" >&2
                 exit 2
             fi
-            payload="$(jq '{event: "COMMENT", body: .body, comments: [.comments[] | {path, line, side, body}]}' <<<"$placed")"
+            payload="$(jq "$MARKS"'{event: "COMMENT", body: (.body | mark("review").body), comments: [.comments[] | {path, line, side, body}]}' <<<"$placed")"
             if gh api --method POST "repos/{owner}/{repo}/pulls/$1/reviews" --input - <<<"$payload" >"$response" 2>"$gh_err"; then
                 cat "$gh_err" >&2
                 break
@@ -878,7 +957,9 @@ case "$cmd" in
         need_int "$1" "pr number"
         need_int "$2" "comment id"
         need_file "$3" "reply body"
-        jq -n --rawfile body "$3" '{body: $body}' \
+        posting="$(jq -n --rawfile body "$3" "$MARKS"'$body | mark("reply")')"
+        if [[ -z "$(jq -r '.kind // ""' <<<"$posting")" ]]; then posted_unmarked "$3"; fi
+        jq '{body}' <<<"$posting" \
             | gh api --method POST "repos/{owner}/{repo}/pulls/$1/comments/$2/replies" --input - \
             | jq '{id, html_url}'
         ;;
@@ -887,7 +968,14 @@ case "$cmd" in
         [[ $# -eq 2 ]] || usage
         need_int "$1" "pr number"
         need_file "$2" "comment body"
-        gh pr comment "$1" --body-file "$2"
+        # The marked text goes through a file of its own, removed on every way out: gh reads a
+        # body from a file, and the caller's file stays as the workflow wrote it (#146).
+        comment_body="$(mktemp "${TMPDIR:-/tmp}/redline-gh.XXXXXX")"
+        trap 'rm -f "$comment_body"' EXIT
+        posting="$(jq -n --rawfile body "$2" "$MARKS"'$body | mark("comment")')"
+        if [[ -z "$(jq -r '.kind // ""' <<<"$posting")" ]]; then posted_unmarked "$2"; fi
+        jq -rj '.body' <<<"$posting" > "$comment_body"
+        gh pr comment "$1" --body-file "$comment_body"
         ;;
 
     request-review)
@@ -959,7 +1047,8 @@ case "$cmd" in
             exit 0
         fi
         defer_body="$(mktemp "${TMPDIR:-/tmp}/redline-gh.XXXXXX")"
-        tail -n +3 "$draft" > "$defer_body"
+        # The issue's body is its marker and then the draft's, from the third line on (#146).
+        tail -n +3 "$draft" | jq -Rrjs "$MARKS"'mark("issue").body' > "$defer_body"
         url="$(gh issue create --title "$title" --body-file "$defer_body")" || { echo 'redline-gh.sh: the create on GitHub failed' >&2; exit 1; }
         number="${url##*/}"
         if ! [[ "$number" =~ ^[0-9]+$ ]]; then

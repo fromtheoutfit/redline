@@ -5,8 +5,9 @@
 # issue (#95), against the fixtures under tests/gh-fixtures/.
 # Nothing reaches GitHub: a `gh` shim first on PATH serves the fixtures by endpoint (an array of
 # pages for --paginate --slurp, the pages' lines for --paginate --jq, applied with the real jq),
-# refuses `gh pr diff` the way GitHub does over 300 files, refuses every write but the three named
-# below (the thread mutation, `gh issue create` and PR 20's review), and, with
+# refuses `gh pr diff` the way GitHub does over 300 files, refuses every write but the five named
+# below (the thread mutation, `gh issue create`, PR 20's review, a reply in a thread and
+# `gh pr comment`, the last two since #146), and, with
 # GH_FAKE_OLD=1, rejects --slurp the way a gh before 2.48.0 does. PR 7 has 150 files over two
 # pages (100 generated, then 44 generated and the six special files in files-7-special.json:
 # two hunks, no patch, a rename with a patch, a patch-less rename with no text changes, a
@@ -55,7 +56,11 @@
 # names the comment it answers on its last line, beside one whose reply names one of two comments
 # before it and ends in GitHub's line ends and an empty line. tests/gh-fixtures/code-spans.json lists four paths (no backtick, one, two, one at each end)
 # with the code span each is written as: place is pinned to it here, and the workflow's inCode in
-# tests/loop-test.mjs, so the two write a value the same way. The shim is the
+# tests/loop-test.mjs, so the two write a value the same way. The marker cases (#146) post through
+# `reply`, `comment`, `post-review` and `defer` and read what the shim logged for each
+# ($PAGES/replies.log, comments.log, posts.log and issue.log): the file's text with the kind's
+# hidden line under the workflow's opening line, or as written, with one line on stderr, when
+# the file opens with none of Redline's first lines. The shim is the
 # one place a `gh api graphql` call is read rather than refused: a query serves the pages, a
 # mutation appends its thread id and its text to $PAGES/resolved.log, which the cases read to pin
 # which threads were resolved and that the mutation is the script's fixed string. It also answers
@@ -325,6 +330,14 @@ if [[ "${1:-}" == "issue" ]]; then
     esac
     exit 0
 fi
+# gh pr comment (#146): the body file is logged to $PAGES/comments.log, one JSON string a line, so
+# a case pins what `comment` posted byte for byte, and answered with a comment URL.
+if [[ "${1:-}" == "pr" && "${2:-}" == "comment" ]]; then
+    if [[ $# -ne 5 || "$4" != "--body-file" ]]; then echo "fake gh: unexpected pr comment arguments: $*" >&2; exit 1; fi
+    jq -Rs . "$5" >> "$PAGES/comments.log"
+    echo "https://github.com/o/r/pull/$3#issuecomment-1"
+    exit 0
+fi
 if [[ "${1:-}" != "api" ]]; then echo "fake gh: unexpected call: $*" >&2; exit 1; fi
 shift
 # GraphQL (#39): the one call that carries fields. A query is served from the PR's thread pages; a
@@ -375,6 +388,13 @@ done
 # as GitHub refused the measurement's reviews (the JSON on stdout, gh's line on stderr, exit 1) or
 # taken, in which case its comments become the pull request's review comments.
 if [[ -n "$method" || -n "$input" ]]; then
+    # A reply in a thread (#146): the payload is logged to $PAGES/replies.log, endpoint then the
+    # JSON, and answered with the reply's id and URL, as GitHub answers `reply`.
+    if [[ "$method" == "POST" && "$input" == "-" && "$endpoint" =~ ^repos/\{owner\}/\{repo\}/pulls/[0-9]+/comments/[0-9]+/replies$ ]]; then
+        printf '%s\t%s\n' "$endpoint" "$(jq -c .)" >> "$PAGES/replies.log"
+        echo '{"id": 7001, "html_url": "https://github.com/o/r/pull/20#discussion_r7001", "body": "not printed"}'
+        exit 0
+    fi
     if [[ "$method" != "POST" || "$input" != "-" || "$endpoint" != "repos/{owner}/{repo}/pulls/20/reviews" ]]; then
         echo "fake gh: write call refused: $method $endpoint" >&2; exit 1
     fi
@@ -719,7 +739,7 @@ out="$(gh post-review 20 "$WORK/review-20-post.json" 2>"$WORK/err")"; code=$?
 is "post-review: too large: exits 0 after two posts" "$code $(posts)" "0 2"
 is "post-review: too large: the first review held the file's comment" "$(post_paths 1)" "src/small.js,src/big.js,data/huge.json"
 is "post-review: too large: the second review holds every other inline comment" "$(post_paths 2)" "src/small.js,src/big.js"
-is "post-review: too large: the body says why, under the binary file's line" "$(post_body 2)" $'Redline round 1\n\nFour findings.\n\n### Not placed inline\n\n'"$BINARY_GROUP"$'\n\nGitHub takes no comment on a diff this large:\n\n<!-- redline:R1-3 -->\n`data/huge.json:5000`\n\n**R1-3** · nit · low · confirmed\n\n**In a very large diff**'
+is "post-review: too large: the body says why, under the binary file's line" "$(post_body 2)" $'Redline round 1\n<!-- redline:review -->\n\nFour findings.\n\n### Not placed inline\n\n'"$BINARY_GROUP"$'\n\nGitHub takes no comment on a diff this large:\n\n<!-- redline:R1-3 -->\n`data/huge.json:5000`\n\n**R1-3** · nit · low · confirmed\n\n**In a very large diff**'
 is "post-review: too large: moved names both, in the review's order" "$(jq -c '[.review_id, (.comments | length), [.moved[].id]]' <<<"$out")" '[900,2,["R1-3","R1-4"]]'
 is "post-review: too large: one line on stderr, and not gh's" "$(cat "$WORK/err")" "redline-gh.sh: GitHub takes no comment on data/huge.json (its diff is too large); posting again with its comments in the review body"
 
@@ -727,7 +747,7 @@ fresh_posts; echo "src/big.js" > "$PAGES/unresolved.txt"
 out="$(gh post-review 20 "$WORK/review-20-post.json" 2>"$WORK/err")"; code=$?
 is "post-review: a 422 that names no file: exits 0 after two posts" "$code $(posts)" "0 2"
 is "post-review: a 422 that names no file: the second review holds only the listing's patches" "$(post_paths 2)" "src/small.js"
-is "post-review: a 422 that names no file: the body says so, with GitHub's message" "$(post_body 2)" $'Redline round 1\n\nFour findings.\n\n### Not placed inline\n\n'"$BINARY_GROUP"$'\n\nGitHub refused a review that placed comments through its whole diff or this clone (Line could not be resolved), so these comments, on files its listing gives no patch for, are here:\n\n<!-- redline:R1-2 -->\n`src/big.js:1500`\n\n**R1-2** · nit · low · confirmed\n\n**On a recovered hunk**\n\n<!-- redline:R1-3 -->\n`data/huge.json:5000`\n\n**R1-3** · nit · low · confirmed\n\n**In a very large diff**'
+is "post-review: a 422 that names no file: the body says so, with GitHub's message" "$(post_body 2)" $'Redline round 1\n<!-- redline:review -->\n\nFour findings.\n\n### Not placed inline\n\n'"$BINARY_GROUP"$'\n\nGitHub refused a review that placed comments through its whole diff or this clone (Line could not be resolved), so these comments, on files its listing gives no patch for, are here:\n\n<!-- redline:R1-2 -->\n`src/big.js:1500`\n\n**R1-2** · nit · low · confirmed\n\n**On a recovered hunk**\n\n<!-- redline:R1-3 -->\n`data/huge.json:5000`\n\n**R1-3** · nit · low · confirmed\n\n**In a very large diff**'
 is "post-review: a 422 that names no file: moved names all three" "$(jq -c '[(.comments | length), [.moved[].id]]' <<<"$out")" '[1,["R1-2","R1-3","R1-4"]]'
 is "post-review: a 422 that names no file: one line on stderr" "$(cat "$WORK/err")" "redline-gh.sh: GitHub refused the review (Line could not be resolved); posting again with only the comments on files the listing gives a patch for"
 # The fallback with a comment the first pass found off the recovered hunks (#112, R1-6): it is
@@ -740,7 +760,7 @@ jq -n '{body: "Redline round 1\n\nThree findings.", comments: [
 fresh_posts; echo "src/big.js" > "$PAGES/unresolved.txt"
 out="$(gh post-review 20 "$WORK/review-20-fallback.json" 2>"$WORK/err")"; code=$?
 is "post-review: the fallback with an off-hunk comment: exits 0 after two posts, the second from the listing's patch" "$code $(posts) $(post_paths 2)" "0 2 src/small.js"
-is "post-review: the fallback with an off-hunk comment: both sit under the refused line, which claims no placement" "$(post_body 2)" $'Redline round 1\n\nThree findings.\n\n### Not placed inline\n\nGitHub refused a review that placed comments through its whole diff or this clone (Line could not be resolved), so these comments, on files its listing gives no patch for, are here:\n\n<!-- redline:R1-2 -->\n`src/big.js:1500`\n\n**R1-2** · nit · low · confirmed\n\n**On a recovered hunk**\n\n<!-- redline:R1-3 -->\n`src/big.js:500`\n\n**R1-3** · nit · low · confirmed\n\n**Off the recovered hunks**'
+is "post-review: the fallback with an off-hunk comment: both sit under the refused line, which claims no placement" "$(post_body 2)" $'Redline round 1\n<!-- redline:review -->\n\nThree findings.\n\n### Not placed inline\n\nGitHub refused a review that placed comments through its whole diff or this clone (Line could not be resolved), so these comments, on files its listing gives no patch for, are here:\n\n<!-- redline:R1-2 -->\n`src/big.js:1500`\n\n**R1-2** · nit · low · confirmed\n\n**On a recovered hunk**\n\n<!-- redline:R1-3 -->\n`src/big.js:500`\n\n**R1-3** · nit · low · confirmed\n\n**Off the recovered hunks**'
 
 fresh_posts; echo "data/huge.json" > "$PAGES/too-large.txt"; echo "src/small.js" > "$PAGES/unresolved.txt"
 out="$(gh post-review 20 "$WORK/review-20-post.json" 2>"$WORK/err")"; code=$?
@@ -819,7 +839,7 @@ is "post-review: a run that fails leaves no temp file behind" "$(leftover_gh "$W
 fresh_posts; printf 'data/huge.json\nsrc/big.js\n' > "$PAGES/too-large.txt"
 out="$(gh post-review 20 "$WORK/review-20-post.json" 2>"$WORK/err")"; code=$?
 is "post-review: two too-large files: exits 0 after three posts, the last with the listing's patch only" "$code $(posts) $(post_paths 3)" "0 3 src/small.js"
-is "post-review: two too-large files: both sit under the too-large line, in the review's order" "$(post_body 3)" $'Redline round 1\n\nFour findings.\n\n### Not placed inline\n\n'"$BINARY_GROUP"$'\n\nGitHub takes no comment on a diff this large:\n\n<!-- redline:R1-2 -->\n`src/big.js:1500`\n\n**R1-2** · nit · low · confirmed\n\n**On a recovered hunk**\n\n<!-- redline:R1-3 -->\n`data/huge.json:5000`\n\n**R1-3** · nit · low · confirmed\n\n**In a very large diff**'
+is "post-review: two too-large files: both sit under the too-large line, in the review's order" "$(post_body 3)" $'Redline round 1\n<!-- redline:review -->\n\nFour findings.\n\n### Not placed inline\n\n'"$BINARY_GROUP"$'\n\nGitHub takes no comment on a diff this large:\n\n<!-- redline:R1-2 -->\n`src/big.js:1500`\n\n**R1-2** · nit · low · confirmed\n\n**On a recovered hunk**\n\n<!-- redline:R1-3 -->\n`data/huge.json:5000`\n\n**R1-3** · nit · low · confirmed\n\n**In a very large diff**'
 is "post-review: two too-large files: one stderr line each, in the order GitHub named them" "$(cat "$WORK/err")" $'redline-gh.sh: GitHub takes no comment on src/big.js (its diff is too large); posting again with its comments in the review body\nredline-gh.sh: GitHub takes no comment on data/huge.json (its diff is too large); posting again with its comments in the review body'
 
 # A NUL in a recovered hunk (#112, R2-1): post-review reads which files were sourced as place
@@ -1059,7 +1079,7 @@ is "defer issue: the record holds the finding's entry" "$(jq -c . "$REC")" "{\"R
 is "defer issue: one lookup, then one create" "$(cut -f1 "$LOG" | tr '\n' ' ')" "list create "
 is "defer issue: the lookup searches issue bodies for the draft's last line" "$(sed -n '1p' "$LOG" | cut -f2)" "\"$LAST\" in:body"
 is "defer issue: the title is the draft's first line without its marker, as written" "$(sed -n '2p' "$LOG" | cut -f2)" 'Back off retries in <b> the queue client for @sam'
-is "defer issue: the body is everything after the empty second line" "$(sed -n '2p' "$LOG" | cut -f3)" "\"The job retries at once.\\n\\n- **Where:** \`app/Jobs/SyncOrders.php:88\`\\n\\n$LAST\\n\""
+is "defer issue: the body is the issue's marker, then everything after the empty second line" "$(sed -n '2p' "$LOG" | cut -f3)" "\"<!-- redline:issue -->\\nThe job retries at once.\\n\\n- **Where:** \`app/Jobs/SyncOrders.php:88\`\\n\\n$LAST\\n\""
 out="$(gh defer issue R2-3 "$D/issue-R2-3.md" "$REC")"
 is "defer issue, again: the recorded issue is printed as reused" "$(jq -c '[.number, .reused]' <<<"$out")" "[123,true]"
 is "defer issue, again: GitHub is not called, so no second issue is opened" "$(wc -l < "$LOG" | tr -d ' ')" "2"
@@ -1138,6 +1158,101 @@ gh defer issue R2-3 "$D/issue-R2-3.md" "$D/array.json" 2>/dev/null; is "defer: a
 is "defer: a usage error calls nothing" "$([[ -e "$LOG" ]] && echo yes || echo no)" "no"
 gh issue-create "A title" "$D/issue-R2-3.md" 2>/dev/null; is "issue-create is gone: defer is the one way an issue is opened" "$?" "2"
 is "issue-create is gone: nothing was opened" "$([[ -e "$LOG" ]] && echo yes || echo no)" "no"
+
+echo "# the marker: what each writer posts (#146)"
+# What `reply`, `comment`, `post-review` and `defer` put on GitHub: the file's text with one hidden
+# line, <!-- redline:<kind> -->, directly under the workflow's opening line (line 2; line 3 of a
+# reply posted as a PR comment, in the empty line under its header; line 1 of an issue). The kind is
+# read off the file's own first line, and a file that opens with none of Redline's first lines is
+# posted as written, with one line on stderr. Each body is compared as the JSON string the shim
+# logged, so a trailing newline counts.
+MK="$WORK/marker"; mkdir -p "$MK"
+RLOG="$PAGES/replies.log"; CLOG="$PAGES/comments.log"
+posted_reply() { tail -n 1 "$RLOG" | cut -f2 | jq -c '.body'; }
+posted_comment() { tail -n 1 "$CLOG"; }
+UNMARKED="opens with none of Redline's first lines; posted without a marker"
+printf '%s\n' 'Redline round 1: fixed in 1234567 (redline: R1-1 add the filter). · decided by: redline' > "$MK/reply.md"
+out="$(gh reply 20 1001 "$MK/reply.md" 2>"$WORK/err")"; code=$?
+is "marker: reply exits 0 and prints the reply's id and URL, with nothing on stderr" "$code $(jq -c . <<<"$out") $(cat "$WORK/err")" '0 {"id":7001,"html_url":"https://github.com/o/r/pull/20#discussion_r7001"} '
+is "marker: a reply in a thread carries its marker on line 2" "$(posted_reply)" '"Redline round 1: fixed in 1234567 (redline: R1-1 add the filter). · decided by: redline\n<!-- redline:reply -->\n"'
+is "marker: the reply goes to its comment's thread" "$(tail -n 1 "$RLOG" | cut -f1)" 'repos/{owner}/{repo}/pulls/20/comments/1001/replies'
+printf '%s\n' 'Redline human review 1: fixed in 2345678 (redline: H1-1 test the empty case). · decided by: @marcamos' '' '<!-- redline:answers 906 -->' > "$MK/human.md"
+gh reply 20 906 "$MK/human.md" >/dev/null
+is "marker: a human review reply carries it on line 2 and keeps its answers line last" "$(posted_reply)" '"Redline human review 1: fixed in 2345678 (redline: H1-1 test the empty case). · decided by: @marcamos\n<!-- redline:reply -->\n\n<!-- redline:answers 906 -->\n"'
+printf '%s\n' 'Redline human review 1:' '' '**H1-1**: fixed in 2345678 (x). · decided by: @marcamos' '' '**H1-2**: no change requested. A remark. · decided by: redline' > "$MK/merged.md"
+gh reply 20 906 "$MK/merged.md" >/dev/null
+is "marker: a reply that answers several findings carries it under its title line" "$(posted_reply)" '"Redline human review 1:\n<!-- redline:reply -->\n\n**H1-1**: fixed in 2345678 (x). · decided by: @marcamos\n\n**H1-2**: no change requested. A remark. · decided by: redline\n"'
+printf '%s\n' 'Redline round 1: declined: the filter is applied upstream,' 'in the scope the controller adds.' '' ' · decided by: redline' > "$MK/runs-on.md"
+gh reply 20 1001 "$MK/runs-on.md" >/dev/null
+is "marker: a reply whose free text runs on to a second line carries it between the two" "$(posted_reply)" '"Redline round 1: declined: the filter is applied upstream,\n<!-- redline:reply -->\nin the scope the controller adds.\n\n · decided by: redline\n"'
+printf '%s' 'Redline round 2: not changed in this round. x · decided by: redline' > "$MK/bare.md"
+gh reply 20 1001 "$MK/bare.md" >/dev/null
+is "marker: a file with no final newline gets none: the marker is its last line" "$(posted_reply)" '"Redline round 2: not changed in this round. x · decided by: redline\n<!-- redline:reply -->"'
+printf '%s\n' 'Will do.' > "$MK/hand.md"
+out="$(gh reply 20 1001 "$MK/hand.md" 2>"$WORK/err")"; code=$?
+is "marker: a reply that opens with none of Redline's first lines is posted as written, exit 0" "$code $(posted_reply)" '0 "Will do.\n"'
+is "marker: and one line on stderr names the file and says it went without a marker" "$(cat "$WORK/err")" "redline-gh.sh: $MK/hand.md $UNMARKED"
+printf '%s\n' 'Redline round 1 said fixed, but the export still fails.' > "$MK/no-colon.md"
+gh reply 20 1001 "$MK/no-colon.md" >/dev/null 2>"$WORK/err"
+is "marker: Redline's words with no colon after the round are not a reply's first line" "$(posted_reply) $(grep -c "$UNMARKED" "$WORK/err")" '"Redline round 1 said fixed, but the export still fails.\n" 1'
+printf '%s\n' 'Redline round 1: fixed in 1234567 (x). · decided by: redline' '<!-- redline:reply -->' > "$MK/twice.md"
+gh reply 20 1001 "$MK/twice.md" >/dev/null 2>"$WORK/err"
+is "marker: a body that already holds the marker on its line is not marked twice" "$(posted_reply) $(cat "$WORK/err")" '"Redline round 1: fixed in 1234567 (x). · decided by: redline\n<!-- redline:reply -->\n" '
+printf '%s\n' 'Redline round 1: declined: the marker is quoted below. · decided by: redline' '' '```' '<!-- redline:reply -->' '```' > "$MK/quoted.md"
+gh reply 20 1001 "$MK/quoted.md" >/dev/null
+is "marker: a marker quoted in a fenced block is no marker: the reply still gets its own on line 2" "$(posted_reply)" '"Redline round 1: declined: the marker is quoted below. · decided by: redline\n<!-- redline:reply -->\n\n```\n<!-- redline:reply -->\n```\n"'
+printf '%s\n' 'Redline round 1: fixed in 1234567 (x). · decided by: redline' '<!-- redline:review -->' > "$MK/other-kind.md"
+gh reply 20 1001 "$MK/other-kind.md" >/dev/null
+is "marker: a marker of another kind on line 2 is not the reply's: its own goes above it" "$(posted_reply)" '"Redline round 1: fixed in 1234567 (x). · decided by: redline\n<!-- redline:reply -->\n<!-- redline:review -->\n"'
+
+printf '%s\n' 'Redline handoff' '' 'Redline ran 2 review rounds.' > "$MK/handoff.md"
+out="$(gh comment 20 "$MK/handoff.md" 2>"$WORK/err")"; code=$?
+is "marker: comment exits 0 and prints the comment's URL, with nothing on stderr" "$code $out $(cat "$WORK/err")" "0 https://github.com/o/r/pull/20#issuecomment-1 "
+is "marker: the handoff carries its marker on line 2" "$(posted_comment)" '"Redline handoff\n<!-- redline:handoff -->\n\nRedline ran 2 review rounds.\n"'
+printf '%s\n' 'Redline stopped at the round cap' '' 'Redline reached its cap of 3 revise rounds.' > "$MK/cap.md"
+gh comment 20 "$MK/cap.md" >/dev/null
+is "marker: the cap-hit comment carries its own" "$(posted_comment)" '"Redline stopped at the round cap\n<!-- redline:cap -->\n\nRedline reached its cap of 3 revise rounds.\n"'
+printf '%s\n' 'Redline human review 1 · review by @marcamos: fixed H1-1 in 1 commit (pushed).' > "$MK/summary.md"
+gh comment 20 "$MK/summary.md" >/dev/null
+is "marker: the one-line summary carries its own on line 2" "$(posted_comment)" '"Redline human review 1 · review by @marcamos: fixed H1-1 in 1 commit (pushed).\n<!-- redline:summary -->\n"'
+printf '%s\n' '<!-- redline:R1-3 -->' '**R1-3** · `app/gone.php:2` · from the Redline round 1 review body' '' 'Redline round 1: fixed in 3456789 (redline: R1-3 drop it). · decided by: redline' > "$MK/body-reply.md"
+gh comment 20 "$MK/body-reply.md" >/dev/null 2>"$WORK/err"
+is "marker: a reply posted as a PR comment carries it on line 3, in place of the empty line, so the reply stays line 4" "$(posted_comment) $(cat "$WORK/err")" '"<!-- redline:R1-3 -->\n**R1-3** · `app/gone.php:2` · from the Redline round 1 review body\n<!-- redline:reply -->\nRedline round 1: fixed in 3456789 (redline: R1-3 drop it). · decided by: redline\n" '
+printf '%s\n' '<!-- redline:H1-2 -->' '**H1-2** · from review 7 by @marcamos' '' 'Redline human review 1: no change requested. A remark. · decided by: redline' > "$MK/body-reply-human.md"
+gh comment 20 "$MK/body-reply-human.md" >/dev/null
+is "marker: so does the answer to a teammate's review body" "$(posted_comment)" '"<!-- redline:H1-2 -->\n**H1-2** · from review 7 by @marcamos\n<!-- redline:reply -->\nRedline human review 1: no change requested. A remark. · decided by: redline\n"'
+printf '%s\n' '<!-- redline:R1-3 -->' '**R1-4** · `app/gone.php:2` · from the Redline round 1 review body' '' 'Redline round 1: fixed.' > "$MK/body-reply-other-id.md"
+gh comment 20 "$MK/body-reply-other-id.md" >/dev/null 2>"$WORK/err"
+is "marker: a header that names another finding than its marker is no reply's opening" "$(posted_comment | jq -r 'split("\n")[2]') $(grep -c "$UNMARKED" "$WORK/err")" ' 1'
+printf '%s\n' '<!-- redline:R1-3 -->' '**R1-3** · `app/gone.php:2` · from the Redline round 1 review body' 'Redline round 1: fixed.' > "$MK/body-reply-no-gap.md"
+gh comment 20 "$MK/body-reply-no-gap.md" >/dev/null 2>"$WORK/err"
+is "marker: nor is one whose third line is not empty: no line of it is replaced" "$(posted_comment) $(grep -c "$UNMARKED" "$WORK/err")" '"<!-- redline:R1-3 -->\n**R1-3** · `app/gone.php:2` · from the Redline round 1 review body\nRedline round 1: fixed.\n" 1'
+printf '%s\n' 'Redline round 3' '' 'Reviewed the whole pull request.' > "$MK/review-as-comment.md"
+gh comment 20 "$MK/review-as-comment.md" >/dev/null 2>"$WORK/err"
+is "marker: a review's first line opens no PR comment: posted as written, and stderr says so" "$(posted_comment) $(cat "$WORK/err")" "\"Redline round 3\\n\\nReviewed the whole pull request.\\n\" redline-gh.sh: $MK/review-as-comment.md $UNMARKED"
+printf '%s\n' 'Redline handoff notes, by hand' > "$MK/handoff-like.md"
+gh comment 20 "$MK/handoff-like.md" >/dev/null 2>"$WORK/err"
+is "marker: a first line that only begins with the handoff's is not the handoff's" "$(posted_comment) $(grep -c "$UNMARKED" "$WORK/err")" '"Redline handoff notes, by hand\n" 1'
+
+fresh_posts
+out="$(gh post-review 20 "$WORK/review-20-listed.json" 2>"$WORK/err")"; code=$?
+is "marker: post-review exits 0 with nothing on stderr" "$code $(cat "$WORK/err")" "0 "
+is "marker: a review carries its marker on line 2, above its summary" "$(sed -n '1p' "$PAGES/posts.log" | jq -c '.body | split("\n")[0:4]')" '["Redline round 1","<!-- redline:review -->","","Two findings."]'
+is "marker: the comment moved into the body keeps its own marker, under the heading" "$(post_body 1 | grep -c '^<!-- redline:R1-2 -->$') $(post_body 1 | grep -c '^<!-- redline:review -->$')" "1 1"
+is "marker: no inline comment carries one, as posted or as printed" "$(sed -n '1p' "$PAGES/posts.log" | jq -c '[.comments[].body]') $(jq -c '[.comments[].body]' <<<"$out")" '["**R1-1** · nit · low · confirmed\n\n**On a listed patch**"] ["**R1-1** · nit · low · confirmed\n\n**On a listed patch**"]'
+is "marker: place prints the placement alone, with no marker" "$(gh place 20 "$WORK/review-20-listed.json" | jq -c '.body | split("\n")[0:3]')" '["Redline round 1","","Two findings."]'
+jq -n '{body: "Redline round 1\n<!-- redline:review -->\n\nOne finding.", comments: [{path: "src/small.js", line: 10, body: "**R1-1** · nit · low · confirmed\n\n**On a listed patch**"}]}' > "$MK/review-twice.json"
+fresh_posts
+gh post-review 20 "$MK/review-twice.json" >/dev/null 2>"$WORK/err"
+is "marker: a review body that already holds the marker on line 2 is not marked twice" "$(post_body 1) $(cat "$WORK/err")" $'Redline round 1\n<!-- redline:review -->\n\nOne finding. '
+jq -n '{body: "Redline round 1: a first line that runs on\n\nOne finding.", comments: [{path: "src/small.js", line: 10, body: "**R1-1** · nit · low · confirmed\n\n**On a listed patch**"}]}' > "$MK/review-other.json"
+fresh_posts
+gh post-review 20 "$MK/review-other.json" >/dev/null 2>"$WORK/err"; code=$?
+is "marker: a review whose first line is not the round alone is posted as written, exit 0, and stderr says so" "$code $(post_body 1 | head -n 1) $(cat "$WORK/err")" "0 Redline round 1: a first line that runs on redline-gh.sh: $MK/review-other.json $UNMARKED"
+fresh_posts; echo "data/huge.json" > "$PAGES/too-large.txt"
+gh post-review 20 "$WORK/review-20-post.json" >/dev/null 2>&1
+is "marker: a review posted again after a refusal carries the marker each time" "$(post_body 1 | sed -n 2p) $(post_body 2 | sed -n 2p)" "<!-- redline:review --> <!-- redline:review -->"
+fresh_posts
 
 echo "# usage"
 gh threads 2>/dev/null; is "usage: threads without a number exits 2" "$?" "2"
