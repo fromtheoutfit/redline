@@ -214,3 +214,88 @@ Docs entries:
 - `shellcheck -S warning scripts/*.sh tests/*.sh .claude/redline/checks.sh` before every commit boundary.
 - Task 9's four measurements: the sweep, both tables as built, two versions both ways, the mutations.
 - Nothing is posted to GitHub by any test or measurement. I make no commit and stage nothing.
+
+## As built
+
+Built 2026-12-02 on `bugfix/146-…`, one commit a task, each made by @michaelfromtheoutfit.
+
+| Task | Commit | What it holds |
+|---|---|---|
+| 1 | `9e583cf` | the spec folder |
+| 2 | `7f8b131` | the marker library; `post-review`, `reply`, `comment` and `defer` write the marker |
+| 3 | `30baca7` | `has-review`, `last-round` |
+| 4 | `9e18a60` | `prior-findings`, `review-comments` |
+| 5 | `80d40f9` | `human-review`, `last-human-review` |
+| 6 | `9970b70` | `defer`'s lookup |
+| 7 | `7e0834b` | `pr-comments` from gh's JSON |
+| 8 | `30ee925` | README Known limits, `docs/running.md`, `docs/upgrading.md`, the loop test's statement pins |
+| 9 | `194839a` | 0.5.3; the cases the mutations asked for; the `pr-comments` fixture as JSON; two standards sentences |
+
+### Where the build differs from the plan
+
+- **Task 2.** A reply posted as a PR comment has a kind of its own inside the library (`body-reply`); the marker it writes is `<!-- redline:reply -->` as planned. Two cases beyond the plan's list: a header that names another finding than its marker, and a third line that is not empty, are each posted as written.
+- **Task 3.** PR 28 is made in the harness from what the writers sent the fake `gh`, not kept as a fixture file. The fake serves a pull request with no line of its own from its three files. `has-review` and `last-round` use `gh api --slurp`. `has-review <n> 02` reads as round 2.
+- **Task 4.** `unmarked` takes the kinds the script posts where the body was read from. PR 28 was rebuilt with finding lines and with round 11, a review only its marker tells, and three of Task 3's cases changed with it (`last-round` on PRs 28 and 29 expects 11). `prior-findings` reads a round only from a first line that is the round alone.
+- **Task 5.** `last-human-review` uses `gh api --slurp`. The teammate's later replies in the fixture were first numbered below Redline's own and read as answered; they are numbered above, as GitHub would number them.
+- **Task 6.** Three earlier fixture issues gain the three items, where the plan named one.
+- **Task 7.** Decision 17. A hidden comment is left out. The fake refuses `gh pr view --comments`. The count of lines first given to the person, 19,578, was wrong: gh's text on the 46 pull requests is 9,789 lines.
+- **Task 8.** The two-version measurement was done here, since the upgrade note states it. The script's header spells the three markers `comment` writes. A sixth statement pin: the README naming the agent's mapping after a skipped post.
+- **Task 9.** The expected text of `pr-comments` moved from a `.txt` to one JSON string: git had stored the `.txt` without its carriage returns (`core.autocrlf` is `input` here), so Task 7's layout case would have failed on a clone. Two standards sentences that state what the code does were brought in line here, not with the tasks that changed the code. The first mutation run was stopped after four mutations and all 72 were run six at a time.
+
+### The harnesses
+
+| Harness | Before | As built |
+|---|---|---|
+| `tests/gh-test.sh` | 313 passed | 429 passed, 0 failed |
+| `node tests/loop-test.mjs` | 2284 passed | 2289 passed, 0 failed |
+
+The gh cases by task: 31, 19, 17, 14, 12, 14 and, from the mutations, 9. The loop test lost the check `be51917` added and gained six statement pins.
+
+### Tables A and B as built (Task 9)
+
+Run on the built script against the shaping run's pull requests, with T2 and T2 open quoting the marker as built. 0.5.2's script on the same texts printed what it printed at shaping.
+
+| Row | Call | 0.5.2 | As built |
+|---|---|---|---|
+| B1 | `has-review 2`, a teammate's review T1, T2, T2 open | 0, 0, 0 | 1, 1, 1 |
+| B2 | `last-round`, the same | 2, 2, 2 | 1, 1, 1 |
+| B2 | the workflow, finishing round 1 | error at Finish, no handoff | `done`, handoff posted |
+| B2 | the workflow, a fresh launch | `Redline round 3` | `Redline round 2`, "Round 1 is already on this PR" |
+| B3 | `prior-findings`, the findings | R1-1, R1-2 | R1-1, R1-2 |
+| B4 | `prior-findings`, R1-1 after a teammate's `Redline round 1: …` | `decided`, 1007 | `declined`, 1003 |
+| B4 | the workflow's handoff, Earlier rounds | the teammate's words as Redline's decision | Redline's own reply |
+| B4 | R1-1 never answered by Redline | `decided`, never carried | `none`, carried into round 2 |
+| B5 | a teammate's PR comment opening with a body reply's header, bare and behind a fence | `declined`, 1003 | the same |
+| B6 | `human-review @marcamos`, `latest`, the review's id | nothing | comment 2001 and the review's body, in all three, for T1, T2 and T2 open |
+| B7 | `human-review @marcamos`, a plain comment then T1 | `[]` | `[1005, 1006]`, for T1, T2 and T2 open |
+| B8 | the same with an answers marker in a fence left open | `[1008]` | `[1005, 1008, 1009]` |
+| B9 | an answered review body | holds | holds (the gh harness, PR 12) |
+| B11 | `last-human-review`, T1, T2, T2 open | 4 | 0 |
+| B12 | `defer`, a teammate's issue ending in Redline's line, T1, T2, T2 open | taken, taken (open), opened (closed) | opened in all three |
+| B13 | the sweep's line for the carried finding | no sweep (the finding read `decided`) | `resolve-threads 114 1001 200`: the root and this run's reply, not the teammate's 1007, so the script leaves the thread open |
+| B14 | `review-comments`, the rows opening `**R1-` | 1001, 1002, 2003 | the same; left to #147 |
+| A2 | a teammate's inline comment opening as a finding's | not a finding; kept by `human-review` | the same |
+
+The second draft's case, on the built script: a reply that is Redline's (marked, and again by whole lines alone) leaves a fence open above `<!-- redline:answers 1105 -->`; `human-review` reads the line as written, so 1105 is answered and 1108 open. `shape.md`, For you to open, 2 says what that leaves.
+
+### The sweep (Task 9)
+
+The whole loop harness once under `main`'s workflow with its version constant set to 0.5.3, and once under the built one, each call hashed over its label, prompt and options, and each result hashed: 889 scenarios, 14,721 calls, every scenario identical. With the constant set, the two scripts are the same bytes. No difference was put to the person.
+
+### Docs entries (gate step 10)
+
+- `scripts/redline-gh.sh`: `docs/scripts.md`, the quoted header, in each of `7f8b131`, `30baca7`, `9e18a60`, `80d40f9`, `9970b70`, `7e0834b` and `30ee925`; `docs/running.md` ("What each reader takes", "The marker"), `README.md` (Known limits) and `docs/upgrading.md` ("Two Redline versions on one pull request (0.5.3, #146)") in `30ee925`.
+- `workflows/redline-loop.js`: no reader-facing change; the version constant (`194839a`).
+- `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`: `docs/upgrading.md`, the section above (`30ee925`); the version itself in `194839a`.
+
+### The gate (Task 10)
+
+- `.claude/redline/checks.sh --baseline` at `194839a`: `ok` true, each of its nine checks exit 0 (syntax, validate, guard, loop, prefs, gate, setup, gh, background).
+- The same again over the working tree with the eight standards lines applied: `ok` true, each of the nine exit 0.
+- `shellcheck -S warning` over `scripts/*.sh`, `tests/*.sh` and `.claude/redline/checks.sh`, as CI runs it: clean, before every commit boundary and after the last edit.
+- Docs (step 10): the entries above, each with its commit.
+- Version (step 11): 0.5.3 in the manifest, the marketplace entry and `REDLINE_VERSION`; the setup test holds the three to each other.
+- Standards retrospective (step 12): eight lines proposed, all applied on the person's answer, in a commit of their own (`shape.md`, Standards retrospective).
+- Spec folder (step 13): this section, and the decisions and defaults taken while building in `shape.md`.
+
+Left to the person: the standards commit and this record's commit; the pull request and its description; the two drafted issues under For you to open and the three comments under For you to add in `shape.md`; the tag and the changelog entry after the merge.

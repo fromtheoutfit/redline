@@ -47,6 +47,22 @@ Asked at shaping (2026-12-02, one at a time), answered by @michaelfromtheoutfit:
 15. **#82 shares a reader: left, with a drafted comment** (For you to add). This spec changes which reply `prior-findings` picks, never `classify` or what a resolved reply says.
 16. **#147 shares readers: left, with one drafted comment** (For you to add) that adds a fourth read of the same kind, the mapping after a skipped post, and says its subcommands decide through this spec's one reader.
 
+Answered while building Task 7 (2026-12-02, @michaelfromtheoutfit). The plan put any difference between the rebuilt `pr-comments` and gh's own text to the person, and one was found.
+
+17. **`pr-comments` names an author by the login gh's JSON gives.** gh's own text prints a display name it makes up for the Copilot reviewer (`Copilot (AI)`, where the JSON gives `copilot-pull-request-reviewer`); every other author measured matches. The script keeps no name of gh's, and the header and `docs/upgrading.md` say where the two differ.
+    - Offered and not taken: special-casing that login; keeping gh's own text and walking it for body starts.
+
+Build defaults (not asked; each follows from an answer above, and each was reported at its task's boundary):
+
+- **`unmarked` takes the kinds the script posts where the body was read from** (Task 4). `review-comments` takes off a reply's marker only, and `pr-comments` a review's from a review and a comment's from a comment, so a marker of a kind the script never posts in that place is printed as it is. This is the rider on answer 12 applied to kinds as well as lines.
+- **A reply posted as a PR comment has a kind of its own inside the library,** `body-reply`, because its marker sits on the third line (Task 2). The marker it writes is `<!-- redline:reply -->`.
+- **`prior-findings` reads a round only from a first line that is the round alone,** as `has-review` and `last-round` do (Task 4).
+- **`has-review`, `last-round` and `last-human-review` read their lists with `gh api --slurp`,** as the other reads did (Tasks 3 and 5). On a gh older than 2.48.0 they exit 2 with gh's own line; the launch precheck's `files` call stops such a gh first with the line that names the version.
+- **A hidden comment is left out of `pr-comments`, as gh leaves it out** (Task 7; measured on public pull requests, since neither record holds one).
+- **The expected text of `pr-comments` is kept as one JSON string** (Task 9). Two bodies of the fixture hold carriage returns, and git takes those out of a text file where `core.autocrlf` says so: the first form of the fixture, a `.txt`, was committed without them and would have failed on a clone.
+- **Standards retrospective (Task 10): all eight proposed edits are applied,** as listed under Standards retrospective below.
+- **Two standards sentences that state what the changed code does moved in Task 9's commit,** not with Tasks 2 to 7, where the standards-retrospective standard puts them. They are the line on readers by position in `scripts/bash-conventions.md` and the line on the gh harness in `testing/tests.md`.
+
 Shaping defaults (not asked; each follows from an answer above and was approved with the plan):
 
 - **An inline comment carries no marker.** It is Redline's when its review is, by GitHub's own review id. No reader in the script takes one any other way (Table A, A2).
@@ -124,6 +140,8 @@ The teammate texts:
 
 Not posted, so not in the table: a dry run's files, a `file-only` reply, a draft printed for `defer to print`, the review request, the thread sweep's call.
 
+As built (Task 9): every row was run again on the built script, with T1, T2 and T2 open quoting the marker as built, and each came out as its After column says. `plan.md` holds the rows under As built.
+
 ## Table B: every reader, and every sweep, that decides a text is Redline's
 
 | # | Reader | Decides by, today | T1, measured today | T2 and T2 open, measured today | After |
@@ -144,6 +162,8 @@ Not posted, so not in the table: a dry run's files, a `file-only` reply, a draft
 | B14 | The GitHub agent's own reads of `pr-comments` and `review-comments` | a model's reading: a reply "opening `Redline round N:`"; a PR comment's header line; a Finish comment with "exactly the body" of its file; after a skipped post, "the comments whose body starts with `**R<round>-`" | Not runnable. `review-comments` lists the teammate's `**R1-9** · …` comment beside Redline's two | Not runnable | The reads print no marker, so the four read what they read today. Left to #147 (answer 16) |
 
 Readers with no test of their own: the skills (`redline`, `redline-revise`) call B1, B2, B4, B6 and B11 and read no body themselves; the workflow parses no posted body for whose it is, and takes `prior-findings`' fields.
+
+As built (Task 9): B1 to B13 hold for T1, T2 and T2 open, by the real script and by the workflow under the harness (`plan.md`, As built). B14 is left to #147, as answer 16 says: `review-comments` still lists a teammate's inline comment that opens as a finding's does.
 
 Out-of-scope issues that share a reader this spec changes: **#82** (`classify`, on the reply B4 picks; answer 15) and **#147** (B14's first three reads; answer 16). Two more touch what this spec reads without sharing a reader: **#104** names `issueDraft`, which this spec does not change, since the script writes the issue's marker; **#145** changes a draft's layout, whose three item lines the whole-line issue test reads (For you to add).
 
@@ -259,7 +279,28 @@ The reply text 0.5.2 hands on for a marked thread reply holds the marker as a li
 | redline #144, #137, #94, #114, #7 | 273, 183, 2225, 229, 111 | identical |
 | loser #846, #839, #778 | 435, 329, 256 | identical |
 
-Task 7 runs all 46.
+As built (Task 7), the script's own `pr-comments` against `gh pr view --comments`:
+
+- **Both records:** identical on all 46 pull requests, 9,789 lines. They hold reviews that commented, approved (with a body and without) and were dismissed, and one edited post.
+- **States neither record holds,** measured on six public pull requests of `cli/cli`, read-only: gh leaves a hidden comment out (153 of 155 comments on one of them), and prints `changes requested` for such a review. Both match as built.
+- **The one difference found:** gh prints `Copilot (AI)` for a review by the Copilot reviewer, where its JSON gives the login (decision 17).
+- **Not measured on any pull request:** a pending review, which the script prints with status `pending`, and a post whose author's account is gone, which it prints with an empty login.
+
+### Two versions, as built (Tasks 8 and 9)
+
+One pull request posted two ways (a round with three findings, one moved; a round with none; a teammate's review; a human pass's reply with its answers line; a body reply; a handoff; a summary): as 0.5.2 posts it, and with each of Redline's bodies marked by the built library. Each release's script printed `has-review` for three rounds, `last-round`, `prior-findings`, `last-human-review`, `human-review` for four selectors and `review-comments`.
+
+| Readers | On 0.5.2's posts | On 0.5.3's posts |
+|---|---|---|
+| 0.5.2 (`main`) | the baseline | identical, but the text of a reply in a thread holds the marker as its second line: twice in `prior-findings`' `reply`, three times in `review-comments` |
+| 0.5.3 (built) | identical to 0.5.2's output | identical to 0.5.2's output on 0.5.2's posts |
+
+- **Where 0.5.2 reposts that text.** The 0.5.2 workflow, run under the harness on what its reader printed, shows the marker to its reviewer and writes it into its handoff's Earlier rounds item, indented two spaces under the item's line. Rendered: GitHub shows nothing, and the item's HTML gains an empty line.
+- **The real record.** Both releases' `last-round`, `prior-findings`, `last-human-review` and `human-review` (for `latest` and two logins) on all 46 pull requests: 276 reads, every one identical.
+
+### Mutations (Task 9)
+
+72 mutations of the library and of the calls that use it, each run against the whole gh harness on a copy of the script. 61 went red at once. 11 stayed green, each a clause no case reached, and each has a case now; all 72 are red. The 11: the cap-hit comment's first line running on; a review's first line running on over a scope sentence; the scope sentence under a second line that is not empty; a finding's marker above the Not placed inline heading; a reply as a review's own comment; a reply only its marker tells; an issue without the Where item, and one without the Proposed fix item; an item not at the start of its line; a pass only a reply in a thread names; the line end on a body reply's restored empty line.
 
 ## Behaviour that changes on purpose
 
@@ -270,6 +311,10 @@ Task 7 runs all 46.
 - `has-review` and `last-round` read the pull request's inline comments too.
 - `pr-comments` is printed by the script from gh's JSON, in the same layout.
 - An unmarked issue that ends with Redline's line but lacks the three items is not found by `defer`'s lookup.
+- `prior-findings` reads a round only from a first line that is the round alone.
+- `has-review <n> 02` reads as round 2, where a round typed with a leading zero matched nothing.
+- `has-review`, `last-round` and `last-human-review` need gh 2.48.0 or newer, as the other reads already did.
+- `pr-comments` names an author by login (gh's own text names the Copilot reviewer `Copilot (AI)`) and, like gh, leaves a hidden comment out.
 
 ## Earlier pins this spec edits
 
@@ -281,7 +326,9 @@ Cases from before this spec, in `tests/gh-test.sh`, whose expected text changes,
 - `post-review: two too-large files: both sit under the too-large line, in the review's order`
 - `defer issue: the body is everything after the empty second line`
 
-An earlier fixture is edited and no expected text of its case changes: the issue of `defer issue, no record but the issue exists: nothing is created` gains the three items, as every issue Redline filed has them.
+Earlier fixtures are edited and no expected text of their cases changes: the issues of `defer issue, no record but the issue exists: nothing is created`, `defer issue: a body that only quotes the line inside another is no match, so the issue is opened` and `defer issue: a body that holds the line above its own last line is another finding's, so the issue is opened` gain the three items, as every issue Redline filed has them. Without the items the second and third would pass because the issue is not Redline's, and stop pinning the last line.
+
+PR 7 gains an empty list of inline comments, which `has-review` and `last-round` now read; no case of it changes.
 
 ## For you to open
 
@@ -293,7 +340,7 @@ Drafted in the form of this repository's issues. No open issue covers either: th
 
 That second test has no end date. It reads every older post as before (measured on 147 reviews, 440 replies, 173 PR comments and 19 issues of two repositories), and it is still a test by words: a text that copies those whole lines counts as Redline's, whoever wrote it and whenever.
 
-- **Where:** the whole-line tests in the marker library of `scripts/redline-gh.sh`.
+- **Where:** `whole_review`, `whole_reply` and `whole_issue` in the marker library of `scripts/redline-gh.sh`, and the summary's and the body reply's opening lines that `pass_in_comment` reads there.
 
 **Why it is not fixed in #146.** Removed at once, every pull request reviewed before 0.5.3 would read as never reviewed: the next run would post `Redline round 1` again and carry nothing forward. An end date at the pull request's first marked post was offered and not taken (decision 11 of the #146 spec): a run from an older release, or a reply posted by hand without the script, would then go unread.
 
@@ -313,13 +360,16 @@ Drafted in the #146 spec (`agent-os/specs/2026-12-02-1010-146-marker-on-redlines
 
 Measured at 0.5.2 (the #146 spec, Table B, B8): in a Redline thread a teammate wrote two plain comments (1005, 1008) and then a reply that opens `Redline round 1 said declined, but …`, then a fence left open that quotes `<!-- redline:answers 1005 -->`. `human-review @marcamos` printed `[1008]`: the quote was read as the marker, so 1005 was hidden as answered and 1008 reported open. All three are open.
 
-Since #146 a teammate's text is not a Redline reply, so that case holds. What is left is a reply that is Redline's, by its marker or by whole lines, whose text leaves a top-level fence open above the answers line. The workflow's own replies close every fence since 0.5.2, so it takes a reply posted before 0.5.2, one written by hand, or a text that copies Redline's whole lines.
+Since #146 a teammate's text is not a Redline reply, so that case holds, and it is pinned. Two things are left, measured on the built script:
+
+- **A text that copies Redline's whole lines.** A reply with no marker that opens `Redline round N: ` and holds `· decided by: ` is read as Redline's (the whole-line test), so a quoted answers line under a fence it leaves open is still read as its answers.
+- **A reply that is Redline's own and leaves a fence open.** Its answers line is the one Redline wrote, and it is read as written; the fault is only that GitHub shows the line as code. The workflow's own replies close every fence since 0.5.2, so it takes a reply posted before that or one written by hand.
 
 - **Where:** `answers` in `human-review`, `scripts/redline-gh.sh`.
 
 **Why it is not fixed in #146.** The remedy is a scan of the reply for a fence left open, and #146 kept every scan out of its readers (decision 13: "one rule and no scan in the reader").
 
-**Proposed fix.** Read the answers line only when no top-level fence is open above it: an opening line of three or more backticks or tildes, indented up to three spaces, with no later line of the same character, at least as long, that closes it. Of 20 constructs rendered before a last-line marker, that is the only one that shows it (the #146 spec, "Which constructs show or quote a marker"). The scan errs only toward refusing: a reply it refuses answers every comment before it, as a reply with no answers line does. Pin it in `tests/gh-test.sh` with the measured case and with a fence in a list item and in a quote, which hide the line.
+**Proposed fix.** The first case closes when the whole-line test is retired (the issue drafted beside this one), and nothing is then misread. Until then, read the answers line only when no top-level fence is open above it: an opening line of three or more backticks or tildes, indented up to three spaces, with no later line of the same character, at least as long, that closes it. Of 20 constructs rendered before a last-line marker, that is the only one that shows it (the #146 spec, "Which constructs show or quote a marker"). The scan errs only toward refusing: a reply it refuses answers every comment before it, as a reply with no answers line does. Pin it in `tests/gh-test.sh` with the measured case and with a fence in a list item and in a quote, which hide the line.
 
 Drafted in the #146 spec (`agent-os/specs/2026-12-02-1010-146-marker-on-redlines-own-posts/shape.md`, "For you to open").
 
@@ -344,6 +394,37 @@ Since #146 the script has one reader for whose a post is: a marker only `redline
 ### To #145
 
 Since #146 the three item lines of a filed issue (`- **Where:** `, `- **Why it is not fixed in #<n>:** `, `- **Proposed fix:** `, each at the start of a line) are what tells an issue Redline filed before the marker existed, together with its last line. A change to a draft's layout keeps the three at line starts, or says in `docs/upgrading.md` that `defer`'s lookup no longer finds an issue filed in the older layout.
+
+## Standards retrospective
+
+Gate step 12, done from the list and not from memory: decisions 1 to 17, the build defaults, every deviation in `plan.md`'s As built, and every check that went red and was fixed by learning something about the tooling.
+
+**Already in a standard:**
+
+- Decisions 2, 3, 11, 12, 13, 14 and 17 (a marker at one position, one library, whole lines for a post with none, no agent sees one, `pr-comments` from gh's JSON): `scripts/bash-conventions.md`, the line on readers by position, as `194839a` left it.
+- Decision 4 (a class settled by tables measured by running) and decisions 15 and 16 (a shared reader put to the person): `workflow/agents.md`.
+- Decision 5 (a claim about what GitHub shows is rendered) and decision 7 (the sweep): `testing/tests.md`.
+- Decision 6 (what each release makes of the other): `process/docs-gate.md` and `process/release.md`.
+- Decision 8 (a patch bump in three places): `process/release.md`.
+- Decision 10 (defer means tracked): `workflow/agents.md`.
+- A mutation for each clause, and a case for each that stays green: `testing/tests.md`.
+- What the gh harness covers and what its fake `gh` answers: `testing/tests.md`, as `194839a` left it.
+- A standards sentence that states what the code does moves with the code: `process/standards-retrospective.md`. It was followed late here, at Task 9 (the build defaults above).
+
+**Contradicting a standard:** none left. `testing/tests.md` said the fake `gh` "refuses every write except three it answers"; `194839a` reworded it without a count.
+
+**Missing, and applied** (2026-12-02, @michaelfromtheoutfit: "Apply all eight"), each as a line of its own at the end of its file, in a commit of their own, with the gate green before and after:
+
+1. `testing/tests.md`: A fixture that holds a carriage return is JSON, where the byte is an escape: git takes a carriage return out of a text file wherever `core.autocrlf` says so, so an expected-text file passes on the machine that wrote it and fails on a clone. The expected text of `pr-comments` was committed without the returns two of its bodies hold, and is kept as a JSON string; `git ls-files --eol` names a file whose index and working copy disagree (#146)
+2. `testing/tests.md`: A case that pins a new proof is built so the test it stands beside cannot also pass it: the reviews and replies the script posted held the workflow's whole lines beside their marker, so the mutation that stopped reading the marker stayed green until a review and a reply that only the marker tells were added (#146)
+3. `testing/tests.md`: When a test gains a clause, the earlier fixtures whose cases pin another clause are given what the new one asks, so each case still fails for its own reason: the issues of `defer`'s lookup gained the items the new clause reads, and their cases went on pinning the last line (#146)
+4. `testing/tests.md`: A fixture numbers its comments as GitHub would, a later one higher: a reply with no answers line answers every comment with a lower id in its thread, so a teammate's later reply numbered below Redline's own read as answered, and the case built on it was red for the wrong reason (#146)
+5. `testing/tests.md`: A measurement that runs a script in the background runs a copy of it: bash reads a script as it runs, so an edit to the file during the run broke one read of a long comparison with a shell error after its output (#146)
+6. `testing/tests.md`: Text printed in another tool's layout is measured against the tool: on every pull request of the real record, and on public data, read-only, for a state the record does not hold (a hidden comment, a changes-requested review). What differs is said in the script's header, and what could not be measured is said in the spec (#146, `pr-comments` against `gh pr view --comments`)
+7. `scripts/bash-conventions.md`: An argument of a jq function is evaluated against the function's input, so a field of the object around it is bound first: `.body | unmarked(.posted)` asked the body's string for `.posted` and stopped `pr-comments`, where `.posted as $posted | … (.body | unmarked($posted))` reads it (#146)
+8. `scripts/bash-conventions.md`: jq that several subcommands share is one library, read into a variable from a quoted heredoc (`read -r -d '' MARKS <<'JQ' || true`) and put before each program (`jq "$MARKS"'…'`). What the library writes is spelled nowhere else in the script, so its writer and its reader cannot drift apart (#146)
+
+No pattern was used that is not in `agent-os/standards/`, but the one item 8 proposes: the shared jq library is new to the script.
 
 ## Context
 
