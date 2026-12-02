@@ -1109,18 +1109,18 @@ is "defer issue over a recorded draft: the issue is opened and replaces the entr
 rm -f "$LOG"
 # The record is gone and the issue is not: the draft's last line finds it, as the last line of the
 # body (GitHub's line ends and an empty line after it included), never inside another line.
-jq -n --arg last "$LAST" '[{number: 78, url: "https://github.com/o/r/issues/78", body: ("It quotes the line: " + $last + " and goes on")}, {number: 77, url: "https://github.com/o/r/issues/77", body: ("The job retries at once.\r\n\r\n" + $last + "\r\n")}]' > "$WORK/pages/issues-list.json"
+jq -n --arg last "$LAST" '[{number: 78, url: "https://github.com/o/r/issues/78", body: ("- **Where:** `app/Jobs/SyncOrders.php:88`\n- **Why it is not fixed in #94:** The retry policy lives in the queue client.\n- **Proposed fix:** Back off.\n\nIt quotes the line: " + $last + " and goes on")}, {number: 77, url: "https://github.com/o/r/issues/77", body: ("The job retries at once.\r\n\r\n- **Where:** `app/Jobs/SyncOrders.php:88`\r\n- **Why it is not fixed in #94:** The retry policy lives in the queue client.\r\n- **Proposed fix:** Back off.\r\n\r\n" + $last + "\r\n")}]' > "$WORK/pages/issues-list.json"
 out="$(gh defer issue R2-3 "$D/issue-R2-3.md" "$D/lost.json")"
 is "defer issue, no record but the issue exists: found by the draft's last line, and reused" "$(jq -c '[.number, .url, .reused]' <<<"$out")" '[77,"https://github.com/o/r/issues/77",true]'
 is "defer issue, no record but the issue exists: recorded" "$(jq -c '.["R2-3"] | [.where, .number]' "$D/lost.json")" '["issue",77]'
 is "defer issue, no record but the issue exists: nothing is created" "$(cut -f1 "$LOG" | tr '\n' ' ')" "list "
 rm -f "$LOG"
-jq -n --arg last "$LAST" '[{number: 78, url: "https://github.com/o/r/issues/78", body: ("It quotes the line: " + $last + " and goes on")}]' > "$WORK/pages/issues-list.json"
+jq -n --arg last "$LAST" '[{number: 78, url: "https://github.com/o/r/issues/78", body: ("- **Where:** `app/Jobs/SyncOrders.php:88`\n- **Why it is not fixed in #94:** The retry policy lives in the queue client.\n- **Proposed fix:** Back off.\n\nIt quotes the line: " + $last + " and goes on")}]' > "$WORK/pages/issues-list.json"
 is "defer issue: a body that only quotes the line inside another is no match, so the issue is opened" "$(gh defer issue R2-3 "$D/issue-R2-3.md" "$D/quoted.json" | jq -c '[.number, .reused]') $(cut -f1 "$LOG" | tr '\n' ' ')" '[123,false] list create '
 rm -f "$LOG"
 # The line on a line of its own above the body's last (#88): the body of another finding's issue,
 # whose free text quoted this one's line and which ends with its own. It is no match.
-jq -n --arg last "$LAST" '[{number: 79, url: "https://github.com/o/r/issues/79", body: ("The job retries at once.\n" + $last + "\n\n- **Where:** `app/Jobs/SyncOrders.php:88`\n\nDeferred from pull request #94 by Redline (round 2, finding R2-2).\n")}]' > "$WORK/pages/issues-list.json"
+jq -n --arg last "$LAST" '[{number: 79, url: "https://github.com/o/r/issues/79", body: ("The job retries at once.\n" + $last + "\n\n- **Where:** `app/Jobs/SyncOrders.php:88`\n- **Why it is not fixed in #94:** The retry policy lives in the queue client.\n- **Proposed fix:** Back off.\n\nDeferred from pull request #94 by Redline (round 2, finding R2-2).\n")}]' > "$WORK/pages/issues-list.json"
 is "defer issue: a body that holds the line above its own last line is another finding's, so the issue is opened" "$(gh defer issue R2-3 "$D/issue-R2-3.md" "$D/above.json" | jq -c '[.number, .reused]') $(cut -f1 "$LOG" | tr '\n' ' ')" '[123,false] list create '
 rm -f "$LOG" "$WORK/pages/issues-list.json"
 GH_FAKE_CREATE_FAIL=1 gh defer issue R2-8 "$D/issue-R2-3.md" "$D/failed.json" >/dev/null 2>"$WORK/err"; code=$?
@@ -1396,6 +1396,36 @@ is "whose comment: last-human-review counts no pass from a teammate's inline com
 is "whose comment, no marker: a reply with the workflow's whole lines answers the comments before it, and the two that only open with its words are a teammate's" "$(picked 30 @marcamos)" '[[4011,4012],null,[49,50]]'
 gh human-review 99 latest >/dev/null 2>&1; is "whose comment: a gh error exits 2" "$?" "2"
 gh last-human-review 99 >/dev/null 2>&1; is "whose comment: last-human-review exits 2 on one too" "$?" "2"
+
+echo "# whose an issue is: defer's lookup (#146)"
+# The lookup takes an issue for the filed one when its last line is the draft's and the issue is
+# Redline's: its first line is the marker defer writes, or, with no marker (an issue a release
+# before 0.5.3 filed), it holds the three items every draft has. looked <body> runs defer for R2-3
+# with one existing issue, #88, of that body, and prints what defer printed and what it called:
+# "[88,true] list " when the issue was taken, "[123,false] list create " when one was opened.
+looked() {
+    rm -f "$LOG" "$D/look.json"
+    jq -n --arg body "$1" '[{number: 88, url: "https://github.com/o/r/issues/88", body: $body}]' > "$PAGES/issues-list.json"
+    printf '%s %s\n' "$(gh defer issue R2-3 "$D/issue-R2-3.md" "$D/look.json" | jq -c '[.number, .reused]')" "$(cut -f1 "$LOG" | tr '\n' ' ')"
+}
+TAKEN='[88,true] list '; OPENED='[123,false] list create '
+rm -f "$LOG" "$D/filed.json" "$PAGES/issues-list.json"
+gh defer issue R2-3 "$D/issue-R2-3.md" "$D/filed.json" >/dev/null
+FILED="$(sed -n '2p' "$LOG" | cut -f3 | jq -r .)"
+THREE=$'- **Where:** `app/Jobs/SyncOrders.php:88`\n- **Why it is not fixed in #94:** The retry policy lives in the queue client.\n- **Proposed fix:** Back off.'
+is "whose issue: the issue defer filed opens with its marker" "$(head -n 1 <<<"$FILED")" "<!-- redline:issue -->"
+is "whose issue: the lookup takes the issue the script filed, by its marker: the draft here holds one of the three items" "$(looked "$FILED")" "$TAKEN"
+is "whose issue: the same with GitHub's line ends" "$(looked "${FILED//$'\n'/$'\r\n'}")" "$TAKEN"
+is "whose issue: the same body without its marker is not Redline's, so the issue is opened" "$(looked "$(tail -n +2 <<<"$FILED")")" "$OPENED"
+is "whose issue, no marker: an issue that holds the three items and ends with the draft's last line is the filed one" "$(looked "The job retries at once."$'\n\n'"$THREE"$'\n\n'"$LAST")" "$TAKEN"
+is "whose issue, no marker: two of the three items are not enough" "$(looked "The job retries at once."$'\n\n'"$(sed -n '1p;3p' <<<"$THREE")"$'\n\n'"$LAST")" "$OPENED"
+is "whose issue, no marker: nor are the three anywhere but at the start of a line" "$(looked "The job retries at once. ${THREE//$'\n'/ }"$'\n\n'"$LAST")" "$OPENED"
+is "whose issue: a teammate's issue that ends with Redline's line is not the filed one (T1)" "$(looked "Follow-up to the queue work. The Redline item reads:"$'\n\n'"$LAST")" "$OPENED"
+is "whose issue: nor one that quotes the marker in a fenced block (T2)" "$(looked "Follow-up to the queue work. Redline files these as:"$'\n\n```\n<!-- redline:issue -->\n```\n\n'"$LAST")" "$OPENED"
+is "whose issue: nor one that leaves that fence open, the line inside it (T2 open)" "$(looked "Follow-up to the queue work. Redline files these as:"$'\n\n```\n<!-- redline:issue -->\n'"$LAST")" "$OPENED"
+is "whose issue: the marker on line 2, or another kind's on line 1, proves nothing" "$(looked "A note first."$'\n'"$FILED") $(looked "${FILED/redline:issue/redline:review}")" "$OPENED $OPENED"
+is "whose issue: a marked issue someone added text below is not found, as before" "$(looked "$FILED"$'\n\nAdded later by hand.')" "$OPENED"
+rm -f "$LOG" "$PAGES/issues-list.json"
 
 echo "# usage"
 gh threads 2>/dev/null; is "usage: threads without a number exits 2" "$?" "2"

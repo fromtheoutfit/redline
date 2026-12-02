@@ -233,7 +233,11 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  the draft's last line (the pull request, round and finding it
 #                                  came from, text only that issue has; it is the body's last
 #                                  line, empty lines aside, since a line above it can be free
-#                                  text, #88) is looked up, recorded and
+#                                  text, #88) and that is Redline's (#146: its first line is
+#                                  <!-- redline:issue --> or, in one filed before 0.5.3, it holds
+#                                  the three items of a draft at line starts, "- **Where:** ",
+#                                  "- **Why it is not fixed in #<n>:** " and "- **Proposed fix:**
+#                                  ") is looked up, recorded and
 #                                  printed; else the issue is opened, its body <!-- redline:issue
 #                                  --> and then the draft's (#146), and recorded as {where:
 #                                  "issue", number, url, path}. Each entry is merged into the

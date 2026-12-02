@@ -223,7 +223,11 @@
 #                                  the draft's last line (the pull request, round and finding it
 #                                  came from, text only that issue has; it is the body's last
 #                                  line, empty lines aside, since a line above it can be free
-#                                  text, #88) is looked up, recorded and
+#                                  text, #88) and that is Redline's (#146: its first line is
+#                                  <!-- redline:issue --> or, in one filed before 0.5.3, it holds
+#                                  the three items of a draft at line starts, "- **Where:** ",
+#                                  "- **Why it is not fixed in #<n>:** " and "- **Proposed fix:**
+#                                  ") is looked up, recorded and
 #                                  printed; else the issue is opened, its body <!-- redline:issue
 #                                  --> and then the draft's (#146), and recorded as {where:
 #                                  "issue", number, url, path}. Each entry is merged into the
@@ -345,6 +349,13 @@ def pass_in_comment:
     | if $kind == "summary" then ($l[0] | capture("^Redline human review (?<n>[0-9]+) ") | .n | tonumber)
       elif $kind == "body-reply" then ([($l[3] // "") | capture("^Redline human review (?<n>[0-9]+):") | .n | tonumber] | first)
       else null end;
+# Whose an issue is (#146): one that opens with the issue's marker, or, with no marker, one that
+# holds the three items every drafted issue has, each at the start of a line, which is what tells
+# an issue filed before the marker existed.
+def whole_issue:
+    ((.body // "") | split("\n") | map(bare)) as $l
+    | any($l[]; startswith("- **Where:** ")) and any($l[]; test("^- \\*\\*Why it is not fixed in #[0-9]+:\\*\\* ")) and any($l[]; startswith("- **Proposed fix:** "));
+def redline_issue: ((.body // "") | marked) == "issue" or whole_issue;
 JQ
 
 usage() { sed -n '2,/^$/p' "$0" >&2; exit 2; }
@@ -1116,9 +1127,10 @@ case "$cmd" in
         # (empty lines after it aside), never by the search's own idea of a match and never by a
         # line above it, which can be free text (#88). GitHub's search can lag by seconds, so this is best
         # effort; the record is what makes a repeat safe. A failed call exits 1, as the header says,
-        # whatever status gh gave it: 4 when it needs a login (#97, R4-1).
+        # whatever status gh gave it: 4 when it needs a login (#97, R4-1). The issue has to be
+        # Redline's as well (#146): another's issue can end with the same line.
         found="$(gh issue list --state all --search "\"$marker\" in:body" --json number,url,body --limit 20)" || { echo 'redline-gh.sh: the lookup on GitHub failed' >&2; exit 1; }
-        match="$(jq -c --arg m "$marker" '[.[] | select(((.body // "") | split("\n") | map(sub("\r$"; "") | select(test("^[[:space:]]*$") | not)) | last) == $m)] | sort_by(.number) | first // null' <<<"$found")"
+        match="$(jq -c --arg m "$marker" "$MARKS"'[.[] | select(redline_issue and ((.body // "") | split("\n") | map(sub("\r$"; "") | select(test("^[[:space:]]*$") | not)) | last) == $m)] | sort_by(.number) | first // null' <<<"$found")"
         if [[ "$match" != "null" ]]; then
             entry="$(jq -c --arg path "$path" '{where: "issue", number: .number, url: .url, path: $path}' <<<"$match")"
             defer_record "$record" "$finding" "$entry"
