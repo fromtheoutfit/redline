@@ -98,6 +98,17 @@
       "includesCreatedEdit": false,
       "isMinimized": false,
       "minimizedReason": ""
+    },
+    {
+      "author": {
+        "login": "author"
+      },
+      "authorAssociation": "MEMBER",
+      "body": "<!-- redline:R1-3 -->\r\n**R1-3** · `app/a.php:5` · from the Redline round 1 review body\r\n<!-- redline:reply -->\r\nRedline round 1: declined: with GitHub's line ends. · decided by: redline",
+      "createdAt": "2026-12-02T12:00:00Z",
+      "includesCreatedEdit": true,
+      "isMinimized": false,
+      "minimizedReason": ""
     }
   ],
   "reviews": [

@@ -97,5 +97,23 @@
     "state": "COMMENTED",
     "body": "",
     "submitted_at": "2026-11-02T10:02:00Z"
+  },
+  {
+    "id": 52,
+    "user": {
+      "login": "author"
+    },
+    "state": "COMMENTED",
+    "body": "Redline round 8\nA line where the empty one goes.\nReviewed the whole pull request.",
+    "submitted_at": "2026-11-01T17:00:00Z"
+  },
+  {
+    "id": 53,
+    "user": {
+      "login": "author"
+    },
+    "state": "COMMENTED",
+    "body": "Redline round 9\n\nA summary.\n\n<!-- redline:R9-1 -->\n\n### Not placed inline\n\nNothing of this round below the heading.",
+    "submitted_at": "2026-11-01T18:00:00Z"
   }
 ]
