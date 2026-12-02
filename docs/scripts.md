@@ -231,9 +231,11 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  is posted: one line on stderr naming the review file, exit 2
 #   reply <n> <comment-id> <file>  reply in an inline comment's thread, with <!-- redline:reply -->
 #                                  on its second line (#146); prints {id, html_url}
-#   comment <n> <file>             issue comment on the PR, with its kind's marker (#146): on the
-#                                  second line of the handoff, the cap-hit comment and the
-#                                  summary, on the third of a reply posted as a PR comment
+#   comment <n> <file>             issue comment on the PR, with its kind's marker (#146):
+#                                  <!-- redline:handoff -->, <!-- redline:cap --> or
+#                                  <!-- redline:summary --> on the second line of the handoff,
+#                                  the cap-hit comment and the summary, <!-- redline:reply --> on
+#                                  the third of a reply posted as a PR comment
 #   request-review <n> <user>      add a reviewer
 #   defer <issue|draft> <finding> <draft-file> <record-file>
 #                                  file a deferred finding's drafted issue, safe to repeat (#95).
