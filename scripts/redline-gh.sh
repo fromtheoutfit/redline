@@ -111,14 +111,20 @@
 #                                  submitted_at}], body: {review_id, user, text} | null, comments:
 #                                  [{id, thread_id, review_id, user, path, line, side, body,
 #                                  in_reply_to_id, created_at}]}. A comment is left out when it
-#                                  belongs to a Redline review (body "Redline round N"), is a
-#                                  Redline reply ("Redline round N:" or "Redline human review N:"),
+#                                  belongs to a review that is Redline's (as has-review tells
+#                                  one, #146), is a Redline reply (it opens "Redline round N: "
+#                                  or "Redline human review N:" and carries <!-- redline:reply -->
+#                                  on its second line or, with no marker, holds the owner every
+#                                  reply ends with, "· decided by: "; #146),
 #                                  or is already answered by a Redline reply in its thread
 #                                  (thread_id is in_reply_to_id, else the comment's own id): a
 #                                  reply whose last line is <!-- redline:answers <ids> --> (empty
 #                                  lines after it aside) answers only the comments it names, and
 #                                  one without that line answers every comment before it; the
-#                                  marker anywhere else in a reply is free text (#88). An id keeps
+#                                  marker anywhere else in a reply is free text (#88), and so is
+#                                  one in a comment that is not a Redline reply: a teammate's
+#                                  review, comment or reply that opens with Redline's words is
+#                                  theirs, and is kept (#146). An id keeps
 #                                  that review's open comments
 #                                  and its body when not empty and not answered (an issue comment
 #                                  opening <!-- redline:H<n>-<k> --> whose next line is
@@ -134,10 +140,14 @@
 #                                  Exit 2 on a gh error or a selector of another shape
 #   last-human-review <n>          the highest "Redline human review N" among the PR's review
 #                                  comments and issue comments as a JSON number, 0 when none;
-#                                  exit 2 on a gh error. It is read off a comment's first line,
-#                                  or its fourth when the first opens <!-- redline: (a reply
-#                                  posted as an issue comment sits behind its marker, its header
-#                                  and an empty line); any other line can be free text (#88)
+#                                  exit 2 on a gh error. It is read off the first line of a
+#                                  reply in a thread that is Redline's (as human-review tells
+#                                  one) and of the summary ("Redline human review N · review by
+#                                  @<login>: "), and off the fourth line of a reply posted as an
+#                                  issue comment (behind its finding's marker, its header and an
+#                                  empty line or, since #146, <!-- redline:reply -->); any other
+#                                  line can be free text (#88), and so can a comment that only
+#                                  opens with the words (#146)
 #   files <n>                      the PR's changed file paths as a JSON array, every page of the
 #                                  files endpoint (gh pr view --json files stops at 100)
 #   login                          the gh login Redline posts as
@@ -254,10 +264,6 @@ set -euo pipefail
 # endCursor; threadId), never built from an argument. --paginate follows pageInfo through $endCursor.
 THREADS_QUERY='query($owner: String!, $name: String!, $number: Int!, $endCursor: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviewThreads(first: 100, after: $endCursor) { pageInfo { hasNextPage endCursor } nodes { id isResolved path line comments(first: 100) { nodes { databaseId author { login } } } } } } } }'
 RESOLVE_MUTATION='mutation($threadId: ID!) { resolveReviewThread(input: {threadId: $threadId}) { thread { id isResolved } } }'
-# The line a pass's title is written on, taken by where the workflow writes it (#88), as jq over a
-# page of comments: the first, or the fourth of a body that opens with a finding's marker (a reply
-# posted as an issue comment: its marker, its header, an empty line, the reply).
-TITLE_LINES='.[] | (.body // "") | split("\n") | (if (.[0] // "") | startswith("<!-- redline:") then .[3] else .[0] end) // ""'
 
 # The marker (#146): the one hidden line this script writes on what it posts, and reads back at
 # the one position it writes it. jq, put before the program of every subcommand that posts, reads
@@ -329,6 +335,16 @@ def redline_review($comments): ((.body // "") | marked) == "review" or whole_rev
 # reply with ("· decided by: "), which is what tells a reply posted before the marker existed.
 def whole_reply: (.body // "") as $body | ($body | split("\n")[0] // "" | bare | test("^Redline (round [0-9]+: |human review [0-9]+:( |$))")) and ($body | contains("· decided by: "));
 def redline_reply: ((.body // "") | marked) == "reply" or whole_reply;
+# The human review pass a post names (#146), or null. A reply in a thread names it on its first
+# line, when the reply is Redline's. A PR comment names it on its first line when that line is the
+# summary's, and on its fourth when it opens as a reply posted as a PR comment does: its finding's
+# marker, its header, and an empty line or the reply's marker.
+def pass_in_thread: if redline_reply then ([(.body // "") | split("\n")[0] // "" | bare | capture("^Redline human review (?<n>[0-9]+):") | .n | tonumber] | first) else null end;
+def pass_in_comment:
+    ((.body // "") | split("\n") | map(bare)) as $l | ($l | opening("comment")) as $kind
+    | if $kind == "summary" then ($l[0] | capture("^Redline human review (?<n>[0-9]+) ") | .n | tonumber)
+      elif $kind == "body-reply" then ([($l[3] // "") | capture("^Redline human review (?<n>[0-9]+):") | .n | tonumber] | first)
+      else null end;
 JQ
 
 usage() { sed -n '2,/^$/p' "$0" >&2; exit 2; }
@@ -867,15 +883,16 @@ case "$cmd" in
         gh api --paginate --slurp "repos/{owner}/{repo}/pulls/$1/reviews" | jq '[.[][]]' > "$reviews_file" || exit 2
         gh api --paginate --slurp "repos/{owner}/{repo}/pulls/$1/comments" | jq '[.[][]]' > "$comments_file" || exit 2
         gh api --paginate --slurp "repos/{owner}/{repo}/issues/$1/comments" | jq '[.[][]]' > "$issues_file" || exit 2
-        jq -n --slurpfile reviews "$reviews_file" --slurpfile comments "$comments_file" --slurpfile issues "$issues_file" --arg selector "$selector" --arg me "$me" '
-            def redline_review: (.body // "") | test("^Redline round [0-9]+");
-            def redline_reply: (.body // "") | test("^Redline (round|human review) [0-9]+");
+        jq -n --slurpfile reviews "$reviews_file" --slurpfile comments "$comments_file" --slurpfile issues "$issues_file" --arg selector "$selector" --arg me "$me" "$MARKS"'
+            # Whose a review and a reply are is the library'"'"'s to say (#146): redline_review and
+            # redline_reply, by the marker or, with none, by the workflow'"'"'s whole lines.
+            def mine: redline_review($comments[0]);
             # The comments a reply names, read off its last line (empty lines after it aside),
             # where the workflow writes the marker (#88): one earlier in the reply is free text.
             def answers: ((.body // "") | split("\n") | map(sub("\r$"; "") | select(test("^[ \t]*$") | not)) | last // "") as $last
                 | ([$last | capture("^<!-- redline:answers (?<ids>[0-9 ]+) -->$") | .ids] | first) as $s
                 | if $s == null then null else [$s | splits(" +") | select(. != "") | tonumber] end;
-            ($reviews[0] | map(select(redline_review) | .id)) as $redline_ids
+            ($reviews[0] | map(select(mine) | .id)) as $redline_ids
             | ([$issues[0][] | (.body // "") | capture("^<!-- redline:H[0-9]+-[0-9]+ -->\\s+\\*\\*H[0-9]+-[0-9]+\\*\\* · from review (?<id>[0-9]+) by @") | .id | tonumber] | unique) as $answered_bodies
             | def open_body: (.body // "") != "" and (.id as $r | $answered_bodies | index($r) | not);
             ($comments[0] | map(. + {thread_id: (.in_reply_to_id // .id), login: (.user.login // "")})) as $all
@@ -884,7 +901,7 @@ case "$cmd" in
                   (.pull_request_review_id as $r | $redline_ids | index($r) | not)
                   and (redline_reply | not)
                   and (. as $c | any($replies[]; .thread_id == $c.thread_id and (if .answers == null then .id > $c.id else any(.answers[]; . == $c.id) end)) | not)))) as $open
-            | ($reviews[0] | map(select(redline_review | not))) as $humans
+            | ($reviews[0] | map(select(mine | not))) as $humans
             | (if $selector == "latest" then
                   ($humans
                    | map(select((.user.login // "") != $me and (open_body or (.id as $r | any($open[]; .pull_request_review_id == $r)))))
@@ -917,11 +934,16 @@ case "$cmd" in
     last-human-review)
         [[ $# -eq 1 ]] || usage
         need_int "$1" "pr number"
-        # The line the workflow writes the pass on (#88): a comment's first, or its fourth when it
-        # is a reply posted as an issue comment, behind its marker, its header and an empty line.
-        replies="$(gh api --paginate "repos/{owner}/{repo}/pulls/$1/comments" --jq "$TITLE_LINES")" || exit 2
-        comments="$(gh api --paginate "repos/{owner}/{repo}/issues/$1/comments" --jq "$TITLE_LINES")" || exit 2
-        { grep -o '^Redline human review [0-9][0-9]*' <<<"$replies"$'\n'"$comments" || true; } | awk '{ if ($4 + 0 > last) last = $4 + 0 } END { print last + 0 }'
+        # The line the workflow writes the pass on (#88), in a post that is Redline's (#146): the
+        # first of a reply in a thread and of the summary, the fourth of a reply posted as an
+        # issue comment. The two lists grow with the PR, so they reach jq through files.
+        comments_file="$(mktemp "${TMPDIR:-/tmp}/redline-gh.XXXXXX")"
+        issues_file="$(mktemp "${TMPDIR:-/tmp}/redline-gh.XXXXXX")"
+        trap 'rm -f "$comments_file" "$issues_file"' EXIT
+        gh api --paginate --slurp "repos/{owner}/{repo}/pulls/$1/comments" | jq '[.[][]]' > "$comments_file" || exit 2
+        gh api --paginate --slurp "repos/{owner}/{repo}/issues/$1/comments" | jq '[.[][]]' > "$issues_file" || exit 2
+        jq -n --slurpfile comments "$comments_file" --slurpfile issues "$issues_file" \
+            "$MARKS"'[($comments[0][] | pass_in_thread), ($issues[0][] | pass_in_comment)] | map(select(. != null)) | max // 0'
         ;;
 
     post-review)

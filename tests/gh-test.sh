@@ -157,7 +157,7 @@ leftover_gh() {
 jq -n '[range(100) | {filename: "app/Gen\(.).php", status: "modified", previous_filename: null, patch: "@@ -1,2 +1,2 @@\n-old \(.)\n+new \(.)\n keep"}]' > "$WORK/pages/files-7-page1.json"
 jq -n --slurpfile special "$FIX/files-7-special.json" '[range(100; 144) | {filename: "app/Gen\(.).php", status: "modified", previous_filename: null, patch: "@@ -1,2 +1,2 @@\n-old \(.)\n+new \(.)\n keep"}] + $special[0]' > "$WORK/pages/files-7-page2.json"
 cp "$FIX/reviews-7.json" "$FIX/reviews-8.json" "$FIX/reviews-10.json" "$FIX/comments-10.json" "$FIX/issue-comments-10.json" "$FIX/reviews-11.json" "$FIX/comments-11.json" "$FIX/issue-comments-11.json" "$FIX/reviews-12.json" "$FIX/comments-12.json" "$FIX/issue-comments-12.json" "$FIX/threads-13-page1.json" "$FIX/threads-13-page2.json" "$FIX/reviews-14.json" "$FIX/comments-14.json" "$FIX/issue-comments-14.json" "$FIX/reviews-15.json" "$FIX/comments-15.json" "$FIX/issue-comments-15.json" "$FIX/reviews-16.json" "$FIX/comments-16.json" "$FIX/issue-comments-16.json" "$FIX/reviews-17.json" "$FIX/comments-17.json" "$FIX/issue-comments-17.json" "$FIX/reviews-18.json" "$FIX/comments-18.json" "$FIX/issue-comments-18.json" "$FIX/reviews-19.json" "$FIX/comments-19.json" "$FIX/issue-comments-19.json" "$FIX/reviews-22.json" "$FIX/comments-22.json" "$FIX/issue-comments-22.json" "$FIX/reviews-23.json" "$FIX/comments-23.json" "$FIX/issue-comments-23.json" "$FIX/reviews-24.json" "$FIX/comments-24.json" "$FIX/issue-comments-24.json" "$FIX/reviews-25.json" "$FIX/comments-25.json" "$FIX/issue-comments-25.json" "$FIX/reviews-26.json" "$FIX/comments-26.json" "$FIX/issue-comments-26.json" "$FIX/reviews-27.json" "$FIX/comments-27.json" "$FIX/issue-comments-27.json" "$WORK/pages/"
-cp "$FIX/reviews-29-teammate.json" "$FIX/comments-29-teammate.json" "$FIX/issue-comments-29-teammate.json" "$FIX/reviews-30.json" "$FIX/comments-30.json" "$FIX/issue-comments-30.json" "$WORK/pages/"
+cp "$FIX/reviews-29-teammate.json" "$FIX/comments-29-teammate.json" "$FIX/issue-comments-29-teammate.json" "$FIX/reviews-31-teammate.json" "$FIX/comments-31-teammate.json" "$FIX/reviews-32-teammate.json" "$FIX/comments-32-teammate.json" "$FIX/issue-comments-32-teammate.json" "$FIX/reviews-30.json" "$FIX/comments-30.json" "$FIX/issue-comments-30.json" "$WORK/pages/"
 # PR 7 has no inline comment: has-review and last-round read the list since #146.
 echo '[]' > "$WORK/pages/comments-7.json"
 # PR 8 has no inline comment and one plain issue comment; the fake gh's user is the author.
@@ -1360,6 +1360,42 @@ is "whose reply: review-comments leaves the inline comments as they are" "$(jq -
 rc29="$(gh review-comments 29)"
 is "whose reply: review-comments prints a marker a teammate quoted in a fenced block as it is" "$(jq -c '[.[] | select(.id == 9202 or .id == 9203) | .body] == $t[0]' --slurpfile t <(jq '[.[] | select(.id == 9202 or .id == 9203) | .body]' "$FIX/comments-29-teammate.json") <<<"$rc29")" "true"
 is "whose reply: and a review's marker on line 2 of an inline comment, or a reply's on line 3, where the script writes neither" "$(jq -c '[.[] | select(.id == 9204 or .id == 9205) | .body] == $t[0]' --slurpfile t <(jq '[.[] | select(.id == 9204 or .id == 9205) | .body]' "$FIX/comments-29-teammate.json") <<<"$rc29")" "true"
+
+echo "# whose a review, a comment and a reply are: human-review and last-human-review (#146)"
+# PR 31 is PR 28 after a teammate's review (50: a body, a comment and a second comment in its
+# thread) and a human review pass of this release, whose answers are posted here through the
+# script: a reply in the thread that names the first comment, the answer to the review's body as
+# a PR comment, and the summary. PR 32 is PR 31 with a teammate's texts that open with Redline's
+# words, each beside Redline's own of its kind (tests/gh-fixtures/*-32-teammate.json says which
+# is which).
+: > "$RLOG"; : > "$CLOG"
+printf '%s' $'Redline human review 1: fixed in 2345678 (redline: H1-1 test the empty case). · decided by: @marcamos\n\n<!-- redline:answers 5001 -->' > "$MK/reply-H1-1.md"
+printf '%s' $'<!-- redline:H1-3 -->\n**H1-3** · from review 50 by @marcamos\n\nRedline human review 1: no change requested. A remark. · decided by: redline' > "$MK/reply-H1-3.md"
+printf '%s' 'Redline human review 1 · review by @marcamos: fixed H1-1 in 1 commit (pushed).' > "$MK/summary-H1.md"
+gh reply 20 5001 "$MK/reply-H1-1.md" >/dev/null; gh comment 20 "$MK/reply-H1-3.md" >/dev/null; gh comment 20 "$MK/summary-H1.md" >/dev/null
+jq -s '.[0] + .[1]' "$PAGES/reviews-28.json" "$PAGES/reviews-31-teammate.json" > "$PAGES/reviews-31.json"
+jq -R 'split("\t") | {to: (.[0] | capture("comments/(?<id>[0-9]+)/replies").id | tonumber), body: (.[1] | fromjson | .body)}' "$RLOG" \
+    | jq -s --slurpfile posted "$PAGES/comments-28.json" --slurpfile theirs "$PAGES/comments-31-teammate.json" '$posted[0] + $theirs[0] + [to_entries[] | {id: (9111 + .key), user: {login: "author"}, pull_request_review_id: (920 + .key), in_reply_to_id: .value.to, path: "src/small.js", line: 12, original_line: 12, side: "RIGHT", body: .value.body, created_at: "2026-12-02T13:30:00Z"}]' > "$PAGES/comments-31.json"
+jq -s --slurpfile posted "$PAGES/issue-comments-28.json" '$posted[0] + [to_entries[] | {id: (65 + .key), user: {login: "author"}, body: .value}]' "$CLOG" > "$PAGES/issue-comments-31.json"
+jq -s '.[0] + .[1]' "$PAGES/reviews-31.json" "$PAGES/reviews-32-teammate.json" > "$PAGES/reviews-32.json"
+jq -s '.[0] + .[1]' "$PAGES/comments-31.json" "$PAGES/comments-32-teammate.json" > "$PAGES/comments-32.json"
+jq -s '.[0] + .[1]' "$PAGES/issue-comments-31.json" "$PAGES/issue-comments-32-teammate.json" > "$PAGES/issue-comments-32.json"
+# picked <pr> <selector>: the comments, sorted by id, the body's review and the reviews human-review prints.
+picked() { gh human-review "$1" "$2" | jq -c '[([.comments[].id] | sort), .body.review_id, [.reviews[].id]]'; }
+is "whose comment: the pass's reply carries the reply's marker on line 2 and its answers line last" "$(jq -c '.[] | select(.id == 9111) | .body | split("\n") | [.[1], .[-1]]' "$PAGES/comments-31.json")" '["<!-- redline:reply -->","<!-- redline:answers 5001 -->"]'
+is "whose comment: after a pass of this release, the comment its reply names and the body its PR comment answers are closed, and the second comment is open" "$(picked 31 @marcamos)" '[[5002],null,[50]]'
+is "whose comment: the same by the review's id and by latest" "$(picked 31 50) $(picked 31 latest)" '[[5002],null,[50]] [[5002],null,[50]]'
+is "whose comment: Redline's own review, comments and replies are nobody's review comments" "$(picked 31 @author) $(picked 31 900)" '[[],null,[]] [[],null,[]]'
+is "whose comment: last-human-review counts the pass from the reply, the PR comment and the summary the script posted" "$(gh last-human-review 31)" "1"
+is "whose comment: a teammate's review that opens with Redline's words is theirs, with its body and its inline comment (T1)" "$(picked 32 51)" '[[5010],51,[51]]'
+is "whose comment: latest is that review, the newest that is not Redline's" "$(picked 32 latest)" '[[5010],51,[51]]'
+is "whose comment: by login, every text of theirs that opens with Redline's words is kept, with the comments before each: an inline comment that opens as a finding's does (5011), a reply (9513) and the plain comment before it (9512), replies that quote the marker in a fence (5014) and in one left open (5015), and comments that open with a human review pass (5019, 5020)" "$(gh human-review 32 @marcamos | jq -c '[([.comments[].id] | sort), .body.review_id]')" '[[5002,5010,5011,5014,5015,5019,5020,9512,9513,9516,9517,9518],51]'
+is "whose comment: an answers marker a teammate quotes in a fence left open answers nothing: the two comments before it and the reply itself are open" "$(gh human-review 32 @marcamos | jq -c '[.comments[].id | select(. == 9516 or . == 9517 or . == 9518)] | sort')" '[9516,9517,9518]'
+is "whose comment: beside them, what the pass answered stays answered and Redline's own stays out" "$(gh human-review 32 @marcamos | jq -c '[.comments[].id | select(. == 5001 or . < 5000 or (. > 9000 and . < 9500))]') $(picked 32 @author)" '[] [[],null,[]]'
+is "whose comment: last-human-review counts no pass from a teammate's inline comment, reply or PR comment, bare, with the marker in a fence left open, or behind a fence" "$(gh last-human-review 32)" "1"
+is "whose comment, no marker: a reply with the workflow's whole lines answers the comments before it, and the two that only open with its words are a teammate's" "$(picked 30 @marcamos)" '[[4011,4012],null,[49,50]]'
+gh human-review 99 latest >/dev/null 2>&1; is "whose comment: a gh error exits 2" "$?" "2"
+gh last-human-review 99 >/dev/null 2>&1; is "whose comment: last-human-review exits 2 on one too" "$?" "2"
 
 echo "# usage"
 gh threads 2>/dev/null; is "usage: threads without a number exits 2" "$?" "2"

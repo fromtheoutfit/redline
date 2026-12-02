@@ -121,14 +121,20 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  submitted_at}], body: {review_id, user, text} | null, comments:
 #                                  [{id, thread_id, review_id, user, path, line, side, body,
 #                                  in_reply_to_id, created_at}]}. A comment is left out when it
-#                                  belongs to a Redline review (body "Redline round N"), is a
-#                                  Redline reply ("Redline round N:" or "Redline human review N:"),
+#                                  belongs to a review that is Redline's (as has-review tells
+#                                  one, #146), is a Redline reply (it opens "Redline round N: "
+#                                  or "Redline human review N:" and carries <!-- redline:reply -->
+#                                  on its second line or, with no marker, holds the owner every
+#                                  reply ends with, "· decided by: "; #146),
 #                                  or is already answered by a Redline reply in its thread
 #                                  (thread_id is in_reply_to_id, else the comment's own id): a
 #                                  reply whose last line is <!-- redline:answers <ids> --> (empty
 #                                  lines after it aside) answers only the comments it names, and
 #                                  one without that line answers every comment before it; the
-#                                  marker anywhere else in a reply is free text (#88). An id keeps
+#                                  marker anywhere else in a reply is free text (#88), and so is
+#                                  one in a comment that is not a Redline reply: a teammate's
+#                                  review, comment or reply that opens with Redline's words is
+#                                  theirs, and is kept (#146). An id keeps
 #                                  that review's open comments
 #                                  and its body when not empty and not answered (an issue comment
 #                                  opening <!-- redline:H<n>-<k> --> whose next line is
@@ -144,10 +150,14 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  Exit 2 on a gh error or a selector of another shape
 #   last-human-review <n>          the highest "Redline human review N" among the PR's review
 #                                  comments and issue comments as a JSON number, 0 when none;
-#                                  exit 2 on a gh error. It is read off a comment's first line,
-#                                  or its fourth when the first opens <!-- redline: (a reply
-#                                  posted as an issue comment sits behind its marker, its header
-#                                  and an empty line); any other line can be free text (#88)
+#                                  exit 2 on a gh error. It is read off the first line of a
+#                                  reply in a thread that is Redline's (as human-review tells
+#                                  one) and of the summary ("Redline human review N · review by
+#                                  @<login>: "), and off the fourth line of a reply posted as an
+#                                  issue comment (behind its finding's marker, its header and an
+#                                  empty line or, since #146, <!-- redline:reply -->); any other
+#                                  line can be free text (#88), and so can a comment that only
+#                                  opens with the words (#146)
 #   files <n>                      the PR's changed file paths as a JSON array, every page of the
 #                                  files endpoint (gh pr view --json files stops at 100)
 #   login                          the gh login Redline posts as
