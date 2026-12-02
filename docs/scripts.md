@@ -39,12 +39,24 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #   issues-search <query>          open issues matching the query
 #   review-comments <n>            every inline review comment on the PR as JSON:
 #                                  [{id, path, line, side, body, in_reply_to_id, pull_request_review_id}]
-#   has-review <n> <round>         exit 0 if a review body starts "Redline round <round>", 1 if none, 2 on error.
-#                                  Only a body's first line is read (#88): the workflow writes
-#                                  that one, and any later line can be free text
-#   last-round <n>                 the highest posted "Redline round N" as a JSON number, read off
-#                                  the first line of each review body, 0 when none; exit 2 on a
-#                                  gh error
+#   has-review <n> <round>         exit 0 if a review that is Redline's has "Redline round <round>"
+#                                  as its first line, 1 if none, 2 on error. A review is
+#                                  Redline's (#146) when that first line is the round alone and
+#                                  <!-- redline:review --> is its second. One with no marker, as
+#                                  a release before 0.5.3 posted it, is Redline's when the first
+#                                  line is the round alone and the review holds what the
+#                                  workflow wrote with it: a root inline comment of its own
+#                                  opening **R<round>-<k>** · , or its own marker
+#                                  <!-- redline:R<round>-<k> --> on a line below "### Not placed
+#                                  inline", or an empty second line and the scope sentence on
+#                                  the third ("Reviewed the whole pull request", "Reviewed the
+#                                  fix diff from round", "Reviewed only the fix diff from round",
+#                                  "Final nit pass: reviewed only"). A review that only opens
+#                                  with the words, whoever posted it, is not one, and a marker
+#                                  on any other line, or quoted in a fenced block, proves nothing
+#   last-round <n>                 the highest round among the reviews that are Redline's, as
+#                                  has-review tells one, as a JSON number, 0 when none; exit 2
+#                                  on a gh error
 #   prior-findings <n>             every finding Redline's posted rounds list, with its disposition,
 #                                  for the next run's known-finding check (#35): [{id, round,
 #                                  review_id, category, severity, confidence, file, line, title,

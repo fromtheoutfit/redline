@@ -157,6 +157,9 @@ leftover_gh() {
 jq -n '[range(100) | {filename: "app/Gen\(.).php", status: "modified", previous_filename: null, patch: "@@ -1,2 +1,2 @@\n-old \(.)\n+new \(.)\n keep"}]' > "$WORK/pages/files-7-page1.json"
 jq -n --slurpfile special "$FIX/files-7-special.json" '[range(100; 144) | {filename: "app/Gen\(.).php", status: "modified", previous_filename: null, patch: "@@ -1,2 +1,2 @@\n-old \(.)\n+new \(.)\n keep"}] + $special[0]' > "$WORK/pages/files-7-page2.json"
 cp "$FIX/reviews-7.json" "$FIX/reviews-8.json" "$FIX/reviews-10.json" "$FIX/comments-10.json" "$FIX/issue-comments-10.json" "$FIX/reviews-11.json" "$FIX/comments-11.json" "$FIX/issue-comments-11.json" "$FIX/reviews-12.json" "$FIX/comments-12.json" "$FIX/issue-comments-12.json" "$FIX/threads-13-page1.json" "$FIX/threads-13-page2.json" "$FIX/reviews-14.json" "$FIX/comments-14.json" "$FIX/issue-comments-14.json" "$FIX/reviews-15.json" "$FIX/comments-15.json" "$FIX/issue-comments-15.json" "$FIX/reviews-16.json" "$FIX/comments-16.json" "$FIX/issue-comments-16.json" "$FIX/reviews-17.json" "$FIX/comments-17.json" "$FIX/issue-comments-17.json" "$FIX/reviews-18.json" "$FIX/comments-18.json" "$FIX/issue-comments-18.json" "$FIX/reviews-19.json" "$FIX/comments-19.json" "$FIX/issue-comments-19.json" "$FIX/reviews-22.json" "$FIX/comments-22.json" "$FIX/issue-comments-22.json" "$FIX/reviews-23.json" "$FIX/comments-23.json" "$FIX/issue-comments-23.json" "$FIX/reviews-24.json" "$FIX/comments-24.json" "$FIX/issue-comments-24.json" "$FIX/reviews-25.json" "$FIX/comments-25.json" "$FIX/issue-comments-25.json" "$FIX/reviews-26.json" "$FIX/comments-26.json" "$FIX/issue-comments-26.json" "$FIX/reviews-27.json" "$FIX/comments-27.json" "$FIX/issue-comments-27.json" "$WORK/pages/"
+cp "$FIX/reviews-29-teammate.json" "$FIX/reviews-30.json" "$FIX/comments-30.json" "$FIX/issue-comments-30.json" "$WORK/pages/"
+# PR 7 has no inline comment: has-review and last-round read the list since #146.
+echo '[]' > "$WORK/pages/comments-7.json"
 # PR 8 has no inline comment and one plain issue comment; the fake gh's user is the author.
 echo '[]' > "$WORK/pages/comments-8.json"
 echo '[{"id": 1, "user": {"login": "marcamos"}, "body": "Looks fine."}]' > "$WORK/pages/issue-comments-8.json"
@@ -441,6 +444,7 @@ fi
 case "$endpoint" in
     "repos/{owner}/{repo}/pulls/7/files") pages=("$PAGES/files-7-page1.json" "$PAGES/files-7-page2.json") ;;
     "repos/{owner}/{repo}/pulls/7/reviews") pages=("$PAGES/reviews-7.json") ;;
+    "repos/{owner}/{repo}/pulls/7/comments") pages=("$PAGES/comments-7.json") ;;
     "repos/{owner}/{repo}/pulls/9/files") pages=("$PAGES/files-9-page1.json") ;;
     "repos/{owner}/{repo}/pulls/8/reviews") pages=("$PAGES/reviews-8.json") ;;
     "repos/{owner}/{repo}/pulls/8/comments") pages=("$PAGES/comments-8.json") ;;
@@ -496,7 +500,16 @@ case "$endpoint" in
     "repos/{owner}/{repo}/pulls/21/files") pages=("$PAGES/files-21-page1.json" "$PAGES/files-21-page2.json" "$PAGES/files-21-page3.json" "$PAGES/files-21-page4.json") ;;
     "repos/{owner}/{repo}/pulls/21") pages=("$PAGES/pull-21.json") ;;
     "user") pages=("$PAGES/user.json") ;;
-    *) echo "fake gh: no fixture for $endpoint" >&2; exit 1 ;;
+    *)
+        # A pull request with no line above (#146: PRs 28 to 30) is served from its own files,
+        # reviews-<n>.json, comments-<n>.json and issue-comments-<n>.json, when the file is there.
+        if [[ "$endpoint" =~ ^repos/\{owner\}/\{repo\}/pulls/([0-9]+)/(reviews|comments)$ && -f "$PAGES/${BASH_REMATCH[2]}-${BASH_REMATCH[1]}.json" ]]; then
+            pages=("$PAGES/${BASH_REMATCH[2]}-${BASH_REMATCH[1]}.json")
+        elif [[ "$endpoint" =~ ^repos/\{owner\}/\{repo\}/issues/([0-9]+)/comments$ && -f "$PAGES/issue-comments-${BASH_REMATCH[1]}.json" ]]; then
+            pages=("$PAGES/issue-comments-${BASH_REMATCH[1]}.json")
+        else
+            echo "fake gh: no fixture for $endpoint" >&2; exit 1
+        fi ;;
 esac
 if [[ "$slurp" == 1 ]]; then
     jq -s '.' "${pages[@]}"
@@ -1253,6 +1266,47 @@ fresh_posts; echo "data/huge.json" > "$PAGES/too-large.txt"
 gh post-review 20 "$WORK/review-20-post.json" >/dev/null 2>&1
 is "marker: a review posted again after a refusal carries the marker each time" "$(post_body 1 | sed -n 2p) $(post_body 2 | sed -n 2p)" "<!-- redline:review --> <!-- redline:review -->"
 fresh_posts
+
+echo "# whose a review is: has-review and last-round (#146)"
+# PR 28 is a pull request as this release posts it, made here by the writers: round 1 with one
+# inline comment and one moved into the body, and round 2 with no finding, each body taken from
+# what post-review sent the shim, so the readers read what the writer wrote. PR 29 is PR 28 with
+# a teammate's reviews beside Redline's (tests/gh-fixtures/reviews-29-teammate.json): T1, which
+# opens with Redline's words; T2, which also quotes the marker in a fenced block; T2 with the
+# fence left open; a first line that is the round alone over a teammate's own words; and the
+# marker on line 1, on line 3, of another kind on line 2, and under a fence. PR 30 holds reviews
+# with no marker, one for each half of the whole-line test and the ones that hold none.
+jq -n '{body: "Redline round 2\n\nFinal nit pass: reviewed only the nit fixes (aaaaaaa..bbbbbbb) for correctness bugs they introduced.\n\nNo findings.", comments: []}' > "$MK/review-clean.json"
+fresh_posts
+gh post-review 20 "$WORK/review-20-listed.json" >/dev/null 2>&1
+jq '[.[] | . + {pull_request_review_id: 900}]' "$PAGES/comments-20.json" > "$PAGES/comments-28.json"
+gh post-review 20 "$MK/review-clean.json" >/dev/null 2>&1
+jq -s '[{id: 900, user: {login: "author"}, state: "COMMENTED", body: .[0].body, submitted_at: "2026-12-02T10:00:00Z"}, {id: 901, user: {login: "author"}, state: "COMMENTED", body: .[1].body, submitted_at: "2026-12-02T10:30:00Z"}]' "$PAGES/posts.log" > "$PAGES/reviews-28.json"
+echo '[]' > "$PAGES/issue-comments-28.json"
+fresh_posts
+jq -s '.[0] + .[1]' "$PAGES/reviews-28.json" "$PAGES/reviews-29-teammate.json" > "$PAGES/reviews-29.json"
+cp "$PAGES/comments-28.json" "$PAGES/comments-29.json"; cp "$PAGES/issue-comments-28.json" "$PAGES/issue-comments-29.json"
+# rounds <pr> <round>...: has-review's exit for each round, in order.
+rounds() { local n="$1" r out=""; shift; for r in "$@"; do gh has-review "$n" "$r" >/dev/null 2>&1; out="$out$?"; done; printf '%s\n' "$out"; }
+is "whose review: the two rounds the script posted carry the marker on line 2" "$(jq -c '[.[].body | split("\n")[1]]' "$PAGES/reviews-28.json")" '["<!-- redline:review -->","<!-- redline:review -->"]'
+is "whose review: has-review finds each round the script posted, and no other" "$(rounds 28 1 2 3)" "001"
+is "whose review: last-round reads them" "$(gh last-round 28)" "2"
+is "whose review: beside a teammate's reviews, Redline's own rounds are still found" "$(rounds 29 1 2)" "00"
+is "whose review: a teammate's review that opens with Redline's words is no posted round (T1)" "$(rounds 29 3)" "1"
+is "whose review: nor is one that quotes the marker in a fenced block (T2)" "$(rounds 29 4)" "1"
+is "whose review: nor one that leaves that fence open (T2 open)" "$(rounds 29 5)" "1"
+is "whose review: a first line that is the round alone, over a teammate's own words, is no round" "$(rounds 29 6)" "1"
+is "whose review: the marker on line 1, on line 3, of another kind on line 2, or under a fence proves nothing" "$(rounds 29 7 8 9 10)" "1111"
+is "whose review: last-round counts Redline's rounds alone" "$(gh last-round 29)" "2"
+is "whose review, no marker: its own inline comment, its own marker under Not placed inline, or the scope sentence makes it Redline's" "$(rounds 30 1 2 3)" "000"
+is "whose review, no marker: the first line alone does not, nor another review's comment, nor a comment of its own that opens with another round's id" "$(rounds 30 4)" "1"
+is "whose review, no marker: a finding's marker above any Not placed inline heading does not" "$(rounds 30 5)" "1"
+is "whose review: a marked body with GitHub's line ends is read" "$(rounds 30 6)" "0"
+is "whose review, no marker: another round's marker under the heading does not" "$(rounds 30 7)" "1"
+is "whose review: last-round over them" "$(gh last-round 30)" "6"
+is "whose review: both read the reviews and the inline comments, once each" "$(: > "$PAGES/api.log"; gh has-review 30 1 >/dev/null; gh last-round 30 >/dev/null; cut -f1 "$PAGES/api.log" | tr '\n' ' ')" 'repos/{owner}/{repo}/pulls/30/reviews repos/{owner}/{repo}/pulls/30/comments repos/{owner}/{repo}/pulls/30/reviews repos/{owner}/{repo}/pulls/30/comments '
+gh has-review 99 1 >/dev/null 2>&1; is "whose review: a gh error exits 2" "$?" "2"
+gh last-round 99 >/dev/null 2>&1; is "whose review: last-round exits 2 on one too" "$?" "2"
 
 echo "# usage"
 gh threads 2>/dev/null; is "usage: threads without a number exits 2" "$?" "2"

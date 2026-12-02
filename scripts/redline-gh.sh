@@ -29,12 +29,24 @@
 #   issues-search <query>          open issues matching the query
 #   review-comments <n>            every inline review comment on the PR as JSON:
 #                                  [{id, path, line, side, body, in_reply_to_id, pull_request_review_id}]
-#   has-review <n> <round>         exit 0 if a review body starts "Redline round <round>", 1 if none, 2 on error.
-#                                  Only a body's first line is read (#88): the workflow writes
-#                                  that one, and any later line can be free text
-#   last-round <n>                 the highest posted "Redline round N" as a JSON number, read off
-#                                  the first line of each review body, 0 when none; exit 2 on a
-#                                  gh error
+#   has-review <n> <round>         exit 0 if a review that is Redline's has "Redline round <round>"
+#                                  as its first line, 1 if none, 2 on error. A review is
+#                                  Redline's (#146) when that first line is the round alone and
+#                                  <!-- redline:review --> is its second. One with no marker, as
+#                                  a release before 0.5.3 posted it, is Redline's when the first
+#                                  line is the round alone and the review holds what the
+#                                  workflow wrote with it: a root inline comment of its own
+#                                  opening **R<round>-<k>** · , or its own marker
+#                                  <!-- redline:R<round>-<k> --> on a line below "### Not placed
+#                                  inline", or an empty second line and the scope sentence on
+#                                  the third ("Reviewed the whole pull request", "Reviewed the
+#                                  fix diff from round", "Reviewed only the fix diff from round",
+#                                  "Final nit pass: reviewed only"). A review that only opens
+#                                  with the words, whoever posted it, is not one, and a marker
+#                                  on any other line, or quoted in a fenced block, proves nothing
+#   last-round <n>                 the highest round among the reviews that are Redline's, as
+#                                  has-review tells one, as a JSON number, 0 when none; exit 2
+#                                  on a gh error
 #   prior-findings <n>             every finding Redline's posted rounds list, with its disposition,
 #                                  for the next run's known-finding check (#35): [{id, round,
 #                                  review_id, category, severity, confidence, file, line, title,
@@ -234,11 +246,9 @@ set -euo pipefail
 # endCursor; threadId), never built from an argument. --paginate follows pageInfo through $endCursor.
 THREADS_QUERY='query($owner: String!, $name: String!, $number: Int!, $endCursor: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviewThreads(first: 100, after: $endCursor) { pageInfo { hasNextPage endCursor } nodes { id isResolved path line comments(first: 100) { nodes { databaseId author { login } } } } } } } }'
 RESOLVE_MUTATION='mutation($threadId: ID!) { resolveReviewThread(input: {threadId: $threadId}) { thread { id isResolved } } }'
-# The lines a reader takes by where the workflow writes them (#88), as jq over a page of reviews or
-# comments: the first line of each body, and the line a pass's title is written on, which is the
-# first, or the fourth of a body that opens with a finding's marker (a reply posted as an issue
-# comment: its marker, its header, an empty line, the reply).
-FIRST_LINES='.[] | (.body // "") | split("\n")[0] // ""'
+# The line a pass's title is written on, taken by where the workflow writes it (#88), as jq over a
+# page of comments: the first, or the fourth of a body that opens with a finding's marker (a reply
+# posted as an issue comment: its marker, its header, an empty line, the reply).
 TITLE_LINES='.[] | (.body // "") | split("\n") | (if (.[0] // "") | startswith("<!-- redline:") then .[3] else .[0] end) // ""'
 
 # The marker (#146): the one hidden line this script writes on what it posts, and reads back at
@@ -290,6 +300,20 @@ def unmarked:
       else ($body | split("\n")) as $l
         | (if $kind == "body-reply" then $l[0:2] + [(if ($l[2] | endswith("\r")) then "\r" else "" end)] + $l[3:]
            else $l[0:slot($kind)] + $l[slot($kind) + 1:] end) | join("\n") end;
+# Whose a review is (#146). review_round: the round a review's first line names when that line is
+# the round alone, else null. whole_review($comments): a review with no marker that holds the
+# workflow's whole lines, which is what tells one posted before the marker existed: the first line,
+# and its own root inline comment, its own marker below "### Not placed inline", or an empty second
+# line and the scope sentence on the third. redline_review($comments): the marker, or whole lines.
+# $comments is the pull request's inline comments.
+def review_round: [((.body // "") | split("\n")[0] // "" | bare) | capture("^Redline round (?<n>[0-9]+)$") | .n | tonumber] | first;
+def whole_review($comments):
+    . as $review | ((.body // "") | split("\n") | map(bare)) as $l | review_round as $n
+    | $n != null and (
+        (($l[1] // "-") == "" and (($l[2] // "") | test("^(Reviewed the whole pull request|Reviewed the fix diff from round |Reviewed only the fix diff from round |Final nit pass: reviewed only )")))
+        or (($l | index("### Not placed inline")) as $at | $at != null and any($l[$at + 1:][]; test("^<!-- redline:R\($n)-[0-9]+ -->$")))
+        or any($comments[]; .in_reply_to_id == null and .pull_request_review_id == $review.id and ((.body // "") | test("^\\*\\*R\($n)-[0-9]+\\*\\* · "))));
+def redline_review($comments): ((.body // "") | marked) == "review" or whole_review($comments);
 JQ
 
 usage() { sed -n '2,/^$/p' "$0" >&2; exit 2; }
@@ -620,6 +644,24 @@ review_threads() {
     rm -f "$pages"
 }
 
+# redline_rounds <pr>: the round of every review on the pull request that is Redline's (#146), as
+# a JSON array of numbers. The reviews and the inline comments reach jq through files, since both
+# grow with the pull request. Returns 2 when gh fails, with gh's own error.
+redline_rounds() {
+    local reviews comments status=0
+    reviews="$(mktemp "${TMPDIR:-/tmp}/redline-gh.XXXXXX")"
+    comments="$(mktemp "${TMPDIR:-/tmp}/redline-gh.XXXXXX")"
+    if gh api --paginate --slurp "repos/{owner}/{repo}/pulls/$1/reviews" | jq '[.[][]]' > "$reviews" \
+        && gh api --paginate --slurp "repos/{owner}/{repo}/pulls/$1/comments" | jq '[.[][]]' > "$comments"; then
+        jq -cn --slurpfile reviews "$reviews" --slurpfile comments "$comments" \
+            "$MARKS"'$comments[0] as $c | [$reviews[0][] | select(redline_review($c)) | review_round]' || status=2
+    else
+        status=2
+    fi
+    rm -f "$reviews" "$comments"
+    return "$status"
+}
+
 cd "$(git rev-parse --show-toplevel)"
 
 cmd="${1:-}"
@@ -690,10 +732,11 @@ case "$cmd" in
         [[ $# -eq 2 ]] || usage
         need_int "$1" "pr number"
         need_int "$2" "round"
-        # The first line of each review body, where the workflow writes the round (#88). A later
-        # line can be free text: a comment moved into the body, or a summary posted before 0.5.2.
-        reviews="$(gh api --paginate "repos/{owner}/{repo}/pulls/$1/reviews" --jq "$FIRST_LINES")" || exit 2
-        if grep -q "^Redline round $2\b" <<<"$reviews"; then
+        # The round is the first line of a review that is Redline's (#146), where the workflow
+        # writes it (#88). A later line can be free text, and so can a first line that only
+        # opens with the words.
+        rounds="$(redline_rounds "$1")" || exit 2
+        if jq -e --arg round "$2" 'index($round | tonumber) != null' <<<"$rounds" >/dev/null; then
             exit 0
         fi
         exit 1
@@ -702,8 +745,8 @@ case "$cmd" in
     last-round)
         [[ $# -eq 1 ]] || usage
         need_int "$1" "pr number"
-        reviews="$(gh api --paginate "repos/{owner}/{repo}/pulls/$1/reviews" --jq "$FIRST_LINES")" || exit 2
-        { grep -o '^Redline round [0-9][0-9]*' <<<"$reviews" || true; } | awk '{ if ($3 + 0 > last) last = $3 + 0 } END { print last + 0 }'
+        rounds="$(redline_rounds "$1")" || exit 2
+        jq 'max // 0' <<<"$rounds"
         ;;
 
     prior-findings)

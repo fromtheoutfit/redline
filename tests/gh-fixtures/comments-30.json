@@ -1,0 +1,58 @@
+[
+  {
+    "id": 4001,
+    "user": {
+      "login": "author"
+    },
+    "pull_request_review_id": 40,
+    "in_reply_to_id": null,
+    "path": "app/a.php",
+    "line": 5,
+    "original_line": 5,
+    "side": "RIGHT",
+    "body": "**R1-1** · correctness · high · confirmed\n\n**Missing status filter**",
+    "created_at": "2026-12-02T10:00:00Z"
+  },
+  {
+    "id": 4002,
+    "user": {
+      "login": "author"
+    },
+    "pull_request_review_id": 47,
+    "in_reply_to_id": null,
+    "path": "app/a.php",
+    "line": 5,
+    "original_line": 5,
+    "side": "RIGHT",
+    "body": "**R4-1** · correctness · high · confirmed\n\n**In another review**",
+    "created_at": "2026-12-02T10:00:00Z"
+  },
+  {
+    "id": 4003,
+    "user": {
+      "login": "author"
+    },
+    "pull_request_review_id": 43,
+    "in_reply_to_id": null,
+    "path": "app/a.php",
+    "line": 5,
+    "original_line": 5,
+    "side": "RIGHT",
+    "body": "**R1-9** · correctness · high · confirmed\n\n**Another round's id**",
+    "created_at": "2026-12-02T10:00:00Z"
+  },
+  {
+    "id": 4004,
+    "user": {
+      "login": "author"
+    },
+    "pull_request_review_id": 47,
+    "in_reply_to_id": 4001,
+    "path": "app/a.php",
+    "line": 5,
+    "original_line": 5,
+    "side": "RIGHT",
+    "body": "**R4-2** · a reply is no root comment",
+    "created_at": "2026-12-02T10:00:00Z"
+  }
+]
