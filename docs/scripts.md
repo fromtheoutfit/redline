@@ -35,7 +35,19 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  files): a diff --git header per file, then its patch; a file
 #                                  whose patch GitHub omits (binary, or over its size limit) gets
 #                                  the header and one "(no patch: ...)" line
-#   pr-comments <n>                issue comments and reviews on the PR
+#   pr-comments <n>                issue comments and reviews on the PR, as text: for each, in
+#                                  time order, the lines "author:", "association:", "edited:"
+#                                  and "status:" (a tab, then the value), a "--" line, the body
+#                                  and a "--" line. It is printed from gh's JSON in the layout
+#                                  `gh pr view --comments` prints, so that each body's marker
+#                                  can be taken off at the one line this script writes it on
+#                                  (#146): the second of a review, the handoff, the cap-hit
+#                                  comment and the summary, the third of a reply posted as a PR
+#                                  comment. A marker on any other line, or of a kind the script
+#                                  does not post there, is printed as it is. As gh does, it
+#                                  leaves out a hidden comment and a review with no body that
+#                                  only commented; an author is the login gh's JSON gives (gh's
+#                                  own text names the Copilot reviewer "Copilot (AI)")
 #   issues-search <query>          open issues matching the query
 #   review-comments <n>            every inline review comment on the PR as JSON:
 #                                  [{id, path, line, side, body, in_reply_to_id, pull_request_review_id}].

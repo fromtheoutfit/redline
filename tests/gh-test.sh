@@ -7,7 +7,8 @@
 # pages for --paginate --slurp, the pages' lines for --paginate --jq, applied with the real jq),
 # refuses `gh pr diff` the way GitHub does over 300 files, refuses every write but the five named
 # below (the thread mutation, `gh issue create`, PR 20's review, a reply in a thread and
-# `gh pr comment`, the last two since #146), and, with
+# `gh pr comment`, the last two since #146), serves `gh pr view <n> --json comments,reviews`
+# from $PAGES/pr-view-<n>.json for pr-comments (#146), and, with
 # GH_FAKE_OLD=1, rejects --slurp the way a gh before 2.48.0 does. PR 7 has 150 files over two
 # pages (100 generated, then 44 generated and the six special files in files-7-special.json:
 # two hunks, no patch, a rename with a patch, a patch-less rename with no text changes, a
@@ -157,7 +158,7 @@ leftover_gh() {
 jq -n '[range(100) | {filename: "app/Gen\(.).php", status: "modified", previous_filename: null, patch: "@@ -1,2 +1,2 @@\n-old \(.)\n+new \(.)\n keep"}]' > "$WORK/pages/files-7-page1.json"
 jq -n --slurpfile special "$FIX/files-7-special.json" '[range(100; 144) | {filename: "app/Gen\(.).php", status: "modified", previous_filename: null, patch: "@@ -1,2 +1,2 @@\n-old \(.)\n+new \(.)\n keep"}] + $special[0]' > "$WORK/pages/files-7-page2.json"
 cp "$FIX/reviews-7.json" "$FIX/reviews-8.json" "$FIX/reviews-10.json" "$FIX/comments-10.json" "$FIX/issue-comments-10.json" "$FIX/reviews-11.json" "$FIX/comments-11.json" "$FIX/issue-comments-11.json" "$FIX/reviews-12.json" "$FIX/comments-12.json" "$FIX/issue-comments-12.json" "$FIX/threads-13-page1.json" "$FIX/threads-13-page2.json" "$FIX/reviews-14.json" "$FIX/comments-14.json" "$FIX/issue-comments-14.json" "$FIX/reviews-15.json" "$FIX/comments-15.json" "$FIX/issue-comments-15.json" "$FIX/reviews-16.json" "$FIX/comments-16.json" "$FIX/issue-comments-16.json" "$FIX/reviews-17.json" "$FIX/comments-17.json" "$FIX/issue-comments-17.json" "$FIX/reviews-18.json" "$FIX/comments-18.json" "$FIX/issue-comments-18.json" "$FIX/reviews-19.json" "$FIX/comments-19.json" "$FIX/issue-comments-19.json" "$FIX/reviews-22.json" "$FIX/comments-22.json" "$FIX/issue-comments-22.json" "$FIX/reviews-23.json" "$FIX/comments-23.json" "$FIX/issue-comments-23.json" "$FIX/reviews-24.json" "$FIX/comments-24.json" "$FIX/issue-comments-24.json" "$FIX/reviews-25.json" "$FIX/comments-25.json" "$FIX/issue-comments-25.json" "$FIX/reviews-26.json" "$FIX/comments-26.json" "$FIX/issue-comments-26.json" "$FIX/reviews-27.json" "$FIX/comments-27.json" "$FIX/issue-comments-27.json" "$WORK/pages/"
-cp "$FIX/reviews-29-teammate.json" "$FIX/comments-29-teammate.json" "$FIX/issue-comments-29-teammate.json" "$FIX/reviews-31-teammate.json" "$FIX/comments-31-teammate.json" "$FIX/reviews-32-teammate.json" "$FIX/comments-32-teammate.json" "$FIX/issue-comments-32-teammate.json" "$FIX/reviews-30.json" "$FIX/comments-30.json" "$FIX/issue-comments-30.json" "$WORK/pages/"
+cp "$FIX/reviews-29-teammate.json" "$FIX/comments-29-teammate.json" "$FIX/issue-comments-29-teammate.json" "$FIX/reviews-31-teammate.json" "$FIX/comments-31-teammate.json" "$FIX/reviews-32-teammate.json" "$FIX/comments-32-teammate.json" "$FIX/issue-comments-32-teammate.json" "$FIX/pr-view-33.json" "$FIX/reviews-30.json" "$FIX/comments-30.json" "$FIX/issue-comments-30.json" "$WORK/pages/"
 # PR 7 has no inline comment: has-review and last-round read the list since #146.
 echo '[]' > "$WORK/pages/comments-7.json"
 # PR 8 has no inline comment and one plain issue comment; the fake gh's user is the author.
@@ -339,6 +340,13 @@ if [[ "${1:-}" == "pr" && "${2:-}" == "comment" ]]; then
     if [[ $# -ne 5 || "$4" != "--body-file" ]]; then echo "fake gh: unexpected pr comment arguments: $*" >&2; exit 1; fi
     jq -Rs . "$5" >> "$PAGES/comments.log"
     echo "https://github.com/o/r/pull/$3#issuecomment-1"
+    exit 0
+fi
+# gh pr view <n> --json comments,reviews (#146): what pr-comments prints from, served from
+# $PAGES/pr-view-<n>.json. Any other pr view is refused, the text form with --comments included.
+if [[ "${1:-}" == "pr" && "${2:-}" == "view" ]]; then
+    if [[ $# -ne 5 || "$4" != "--json" || "$5" != "comments,reviews" || ! -f "$PAGES/pr-view-$3.json" ]]; then echo "fake gh: unexpected pr view arguments: $*" >&2; exit 1; fi
+    cat "$PAGES/pr-view-$3.json"
     exit 0
 fi
 if [[ "${1:-}" != "api" ]]; then echo "fake gh: unexpected call: $*" >&2; exit 1; fi
@@ -1426,6 +1434,34 @@ is "whose issue: nor one that leaves that fence open, the line inside it (T2 ope
 is "whose issue: the marker on line 2, or another kind's on line 1, proves nothing" "$(looked "A note first."$'\n'"$FILED") $(looked "${FILED/redline:issue/redline:review}")" "$OPENED $OPENED"
 is "whose issue: a marked issue someone added text below is not found, as before" "$(looked "$FILED"$'\n\nAdded later by hand.')" "$OPENED"
 rm -f "$LOG" "$PAGES/issues-list.json"
+
+echo "# pr-comments, printed by position (#146)"
+# pr-comments prints the PR's comments and reviews from gh's JSON, in the layout gh's own
+# `pr view --comments` prints (measured byte-identical on 46 pull requests, but for the Copilot
+# reviewer's display name), with the marker taken off each body at the one line the script writes
+# it on. PR 33 (tests/gh-fixtures/pr-view-33.json) pins the layout and the lines; PR 31's view is
+# made here from what the script posted, with the handoff and the cap-hit comment posted now.
+out="$(gh pr-comments 33)"; code=$?
+is "pr-comments: exits 0" "$code" "0"
+is "pr-comments: the layout, in time order: four header lines, the body between two -- lines; a review with no body is left out unless it approves, asks for changes or was dismissed, and a hidden comment is left out" "$out" "$(cat "$FIX/pr-comments-33.txt")"
+is "pr-comments: the marker is off a review, a reply posted as a PR comment (its empty line back), the cap-hit comment (its line ends kept), the handoff and the summary" "$(grep -c -e '^<!-- redline:review -->$' -e '^<!-- redline:reply -->$' -e '^<!-- redline:cap -->' -e '^<!-- redline:summary -->$' <<<"$out") $(grep -c '^<!-- redline:handoff -->$' <<<"$out")" "1 4"
+is "pr-comments: a marker quoted in a fenced block, on line 1 or line 3, of another kind, or in a review where the script writes a comment's, is printed as it is" "$(jq -r '[(.comments[], .reviews[]) | select(.author.login == "marcamos") | .body | select(test("<!-- redline:"))] | length' "$FIX/pr-view-33.json") $(grep -c '^<!-- redline:' <<<"$out")" "5 6"
+: > "$CLOG"
+gh comment 20 "$MK/handoff.md" >/dev/null; gh comment 20 "$MK/cap.md" >/dev/null
+jq -n --slurpfile reviews "$PAGES/reviews-31.json" --slurpfile comments "$PAGES/issue-comments-31.json" --slurpfile more <(jq -s . "$CLOG") '{
+    reviews: [$reviews[0][] | {author: {login: .user.login}, authorAssociation: "MEMBER", body, state, submittedAt: .submitted_at, includesCreatedEdit: false}],
+    comments: [($comments[0] + [$more[0][] | {user: {login: "author"}, body: .}]) | to_entries[] | {author: {login: .value.user.login}, authorAssociation: "MEMBER", body: .value.body, createdAt: "2026-12-02T15:0\(.key):00Z", includesCreatedEdit: false, isMinimized: false}]}' > "$PAGES/pr-view-31.json"
+out="$(gh pr-comments 31)"
+is "pr-comments: what the script posted holds a marker in each review and comment: three reviews, two replies posted as PR comments, the summary, the handoff and the cap-hit comment" "$(jq -r '[(.comments[], .reviews[]) | .body | select(test("(^|\n)<!-- redline:(review|reply|handoff|cap|summary) -->(\n|$)"))] | length' "$PAGES/pr-view-31.json")" "8"
+is "pr-comments: and none of them is printed" "$(grep -c -E '^<!-- redline:(review|reply|handoff|cap|summary) -->$' <<<"$out")" "0"
+has "pr-comments: the handoff is printed as the file it was posted from read" "$out" $'--\n'"$(cat "$MK/handoff.md")"$'\n'
+has "pr-comments: so is the cap-hit comment" "$out" $'--\n'"$(cat "$MK/cap.md")"$'\n'
+has "pr-comments: the summary" "$out" $'--\n'"$(cat "$MK/summary-H1.md")"$'\n--'
+has "pr-comments: a reply posted as a PR comment, its header still its second line" "$out" $'--\n'"$(cat "$MK/reply-R1-2.md")"$'\n--'
+has "pr-comments: the answer to a review's body" "$out" $'--\n'"$(cat "$MK/reply-H1-3.md")"$'\n--'
+has "pr-comments: a review, with the comment moved into its body still behind its own marker" "$out" $'--\nRedline round 1\n\nReviewed the whole pull request.\n\nFive findings.'
+has "pr-comments: (the moved comment's marker)" "$out" $'<!-- redline:R1-2 -->\n`assets/logo.png:1`'
+gh pr-comments 99 >/dev/null 2>&1; is "pr-comments: a gh error exits non-zero" "$([[ $? -ne 0 ]] && echo yes)" "yes"
 
 echo "# usage"
 gh threads 2>/dev/null; is "usage: threads without a number exits 2" "$?" "2"

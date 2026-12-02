@@ -25,7 +25,19 @@
 #                                  files): a diff --git header per file, then its patch; a file
 #                                  whose patch GitHub omits (binary, or over its size limit) gets
 #                                  the header and one "(no patch: ...)" line
-#   pr-comments <n>                issue comments and reviews on the PR
+#   pr-comments <n>                issue comments and reviews on the PR, as text: for each, in
+#                                  time order, the lines "author:", "association:", "edited:"
+#                                  and "status:" (a tab, then the value), a "--" line, the body
+#                                  and a "--" line. It is printed from gh's JSON in the layout
+#                                  `gh pr view --comments` prints, so that each body's marker
+#                                  can be taken off at the one line this script writes it on
+#                                  (#146): the second of a review, the handoff, the cap-hit
+#                                  comment and the summary, the third of a reply posted as a PR
+#                                  comment. A marker on any other line, or of a kind the script
+#                                  does not post there, is printed as it is. As gh does, it
+#                                  leaves out a hidden comment and a review with no body that
+#                                  only commented; an author is the login gh's JSON gives (gh's
+#                                  own text names the Copilot reviewer "Copilot (AI)")
 #   issues-search <query>          open issues matching the query
 #   review-comments <n>            every inline review comment on the PR as JSON:
 #                                  [{id, path, line, side, body, in_reply_to_id, pull_request_review_id}].
@@ -727,7 +739,17 @@ case "$cmd" in
     pr-comments)
         [[ $# -eq 1 ]] || usage
         need_int "$1" "pr number"
-        gh pr view "$1" --comments
+        # Printed here, from gh's JSON, in the layout `gh pr view --comments` prints (#146): in
+        # gh's own text a body's lines cannot be told from the lines around it (a "--" line or a
+        # header line can sit inside a body), and the marker comes off one line of a body only.
+        # Measured byte-identical to gh's text on 46 pull requests; a review by the Copilot
+        # reviewer is the one difference found, where gh prints a display name for the login.
+        gh pr view "$1" --json comments,reviews | jq -r "$MARKS"'
+            def status: if .kind == "comment" then "none" else (.state | ascii_downcase | gsub("_"; " ")) end;
+            [(.comments[] | select(.isMinimized | not) | . + {kind: "comment", at: .createdAt, posted: ["handoff", "cap", "summary", "body-reply"]}),
+             (.reviews[] | select((.body // "") != "" or .state != "COMMENTED") | . + {kind: "review", at: .submittedAt, posted: ["review"]})]
+            | sort_by(.at)
+            | .[] | .posted as $posted | "author:\t\(.author.login // "")\nassociation:\t\(.authorAssociation | ascii_downcase)\nedited:\t\(.includesCreatedEdit)\nstatus:\t\(status)\n--\n\(.body | unmarked($posted))\n--"'
         ;;
 
     issues-search)
