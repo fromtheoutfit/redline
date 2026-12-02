@@ -157,7 +157,7 @@ leftover_gh() {
 jq -n '[range(100) | {filename: "app/Gen\(.).php", status: "modified", previous_filename: null, patch: "@@ -1,2 +1,2 @@\n-old \(.)\n+new \(.)\n keep"}]' > "$WORK/pages/files-7-page1.json"
 jq -n --slurpfile special "$FIX/files-7-special.json" '[range(100; 144) | {filename: "app/Gen\(.).php", status: "modified", previous_filename: null, patch: "@@ -1,2 +1,2 @@\n-old \(.)\n+new \(.)\n keep"}] + $special[0]' > "$WORK/pages/files-7-page2.json"
 cp "$FIX/reviews-7.json" "$FIX/reviews-8.json" "$FIX/reviews-10.json" "$FIX/comments-10.json" "$FIX/issue-comments-10.json" "$FIX/reviews-11.json" "$FIX/comments-11.json" "$FIX/issue-comments-11.json" "$FIX/reviews-12.json" "$FIX/comments-12.json" "$FIX/issue-comments-12.json" "$FIX/threads-13-page1.json" "$FIX/threads-13-page2.json" "$FIX/reviews-14.json" "$FIX/comments-14.json" "$FIX/issue-comments-14.json" "$FIX/reviews-15.json" "$FIX/comments-15.json" "$FIX/issue-comments-15.json" "$FIX/reviews-16.json" "$FIX/comments-16.json" "$FIX/issue-comments-16.json" "$FIX/reviews-17.json" "$FIX/comments-17.json" "$FIX/issue-comments-17.json" "$FIX/reviews-18.json" "$FIX/comments-18.json" "$FIX/issue-comments-18.json" "$FIX/reviews-19.json" "$FIX/comments-19.json" "$FIX/issue-comments-19.json" "$FIX/reviews-22.json" "$FIX/comments-22.json" "$FIX/issue-comments-22.json" "$FIX/reviews-23.json" "$FIX/comments-23.json" "$FIX/issue-comments-23.json" "$FIX/reviews-24.json" "$FIX/comments-24.json" "$FIX/issue-comments-24.json" "$FIX/reviews-25.json" "$FIX/comments-25.json" "$FIX/issue-comments-25.json" "$FIX/reviews-26.json" "$FIX/comments-26.json" "$FIX/issue-comments-26.json" "$FIX/reviews-27.json" "$FIX/comments-27.json" "$FIX/issue-comments-27.json" "$WORK/pages/"
-cp "$FIX/reviews-29-teammate.json" "$FIX/reviews-30.json" "$FIX/comments-30.json" "$FIX/issue-comments-30.json" "$WORK/pages/"
+cp "$FIX/reviews-29-teammate.json" "$FIX/comments-29-teammate.json" "$FIX/issue-comments-29-teammate.json" "$FIX/reviews-30.json" "$FIX/comments-30.json" "$FIX/issue-comments-30.json" "$WORK/pages/"
 # PR 7 has no inline comment: has-review and last-round read the list since #146.
 echo '[]' > "$WORK/pages/comments-7.json"
 # PR 8 has no inline comment and one plain issue comment; the fake gh's user is the author.
@@ -1268,36 +1268,60 @@ is "marker: a review posted again after a refusal carries the marker each time" 
 fresh_posts
 
 echo "# whose a review is: has-review and last-round (#146)"
-# PR 28 is a pull request as this release posts it, made here by the writers: round 1 with one
-# inline comment and one moved into the body, and round 2 with no finding, each body taken from
-# what post-review sent the shim, so the readers read what the writer wrote. PR 29 is PR 28 with
-# a teammate's reviews beside Redline's (tests/gh-fixtures/reviews-29-teammate.json): T1, which
+# PR 28 is a pull request as this release posts it, made here by the writers: round 1 with five
+# findings (four inline, one moved into the body), round 2 with no finding, and round 11, a
+# review posted by hand through the script with none of the workflow's other lines, which only
+# its marker tells; then a reply in the thread of R1-1 and of R1-5 (whose own text quotes the
+# marker in a fenced block) and a reply to R1-2 posted as a PR comment. Every body is taken from
+# what the script sent the shim, so the readers read what the writer wrote. PR 29 is PR 28 with a
+# teammate's posts beside Redline's (tests/gh-fixtures/*-29-teammate.json). The reviews: T1, which
 # opens with Redline's words; T2, which also quotes the marker in a fenced block; T2 with the
 # fence left open; a first line that is the round alone over a teammate's own words; and the
-# marker on line 1, on line 3, of another kind on line 2, and under a fence. PR 30 holds reviews
-# with no marker, one for each half of the whole-line test and the ones that hold none.
+# marker on line 1, on line 3, of another kind on line 2, and under a fence. The replies and the
+# PR comments are described where they are read. PR 30 holds posts with no marker, one for each
+# half of the whole-line test and the ones that hold none.
+jq -n '{body: "Redline round 1\n\nReviewed the whole pull request.\n\nFive findings.\n\n### Correctness (5)\n\n- **R1-1** · correctness · high · confirmed · `src/small.js:7` · Missing status filter\n- **R1-2** · correctness · low · confirmed · `assets/logo.png:1` · In an image\n- **R1-3** · correctness · low · confirmed · `src/small.js:8` · Never answered\n- **R1-4** · correctness · low · confirmed · `src/small.js:10` · Never answered either\n- **R1-5** · nit · low · confirmed · `src/small.js:11` · Declined with a quote\n\nEach item has an inline comment.", comments: [
+    {path: "src/small.js", line: 7, body: "**R1-1** · correctness · high · confirmed\n\n**Missing status filter**"},
+    {path: "assets/logo.png", line: 1, body: "**R1-2** · correctness · low · confirmed\n\n**In an image**"},
+    {path: "src/small.js", line: 8, body: "**R1-3** · correctness · low · confirmed\n\n**Never answered**"},
+    {path: "src/small.js", line: 10, body: "**R1-4** · correctness · low · confirmed\n\n**Never answered either**"},
+    {path: "src/small.js", line: 11, body: "**R1-5** · nit · low · confirmed\n\n**Declined with a quote**"}
+]}' > "$MK/review-28.json"
 jq -n '{body: "Redline round 2\n\nFinal nit pass: reviewed only the nit fixes (aaaaaaa..bbbbbbb) for correctness bugs they introduced.\n\nNo findings.", comments: []}' > "$MK/review-clean.json"
+jq -n '{body: "Redline round 11\n\nA review posted by hand through the script, with none of the other lines the workflow writes.", comments: []}' > "$MK/review-hand.json"
 fresh_posts
-gh post-review 20 "$WORK/review-20-listed.json" >/dev/null 2>&1
-jq '[.[] | . + {pull_request_review_id: 900}]' "$PAGES/comments-20.json" > "$PAGES/comments-28.json"
+gh post-review 20 "$MK/review-28.json" >/dev/null 2>&1
+jq '[.[] | . + {user: {login: "author"}, original_line: .line, created_at: "2026-12-02T10:00:00Z"}]' "$PAGES/comments-20.json" > "$MK/inline-28.json"
 gh post-review 20 "$MK/review-clean.json" >/dev/null 2>&1
-jq -s '[{id: 900, user: {login: "author"}, state: "COMMENTED", body: .[0].body, submitted_at: "2026-12-02T10:00:00Z"}, {id: 901, user: {login: "author"}, state: "COMMENTED", body: .[1].body, submitted_at: "2026-12-02T10:30:00Z"}]' "$PAGES/posts.log" > "$PAGES/reviews-28.json"
-echo '[]' > "$PAGES/issue-comments-28.json"
+gh post-review 20 "$MK/review-hand.json" >/dev/null 2>&1
+jq -s '[to_entries[] | {id: (900 + .key), user: {login: "author"}, state: "COMMENTED", body: .value.body, submitted_at: "2026-12-02T10:0\(.key):00Z"}]' "$PAGES/posts.log" > "$PAGES/reviews-28.json"
 fresh_posts
+# The replies, posted through the script and served back as GitHub would: 9101 in the thread of
+# R1-1 and 9102 in that of R1-5, each in a review of its own, and PR comment 60 for R1-2.
+: > "$RLOG"; : > "$CLOG"
+printf '%s' 'Redline round 1: declined: the filter is applied upstream. · decided by: redline' > "$MK/reply-R1-1.md"
+printf '%s' $'Redline round 1: declined: the marker is quoted below.\n\n```\n<!-- redline:reply -->\n```\n\n · decided by: redline' > "$MK/reply-R1-5.md"
+printf '%s' $'<!-- redline:R1-2 -->\n**R1-2** · `assets/logo.png:1` · from the Redline round 1 review body\n\nRedline round 1: fixed in 3456789 (redline: R1-2 drop it). · decided by: redline' > "$MK/reply-R1-2.md"
+gh reply 20 9001 "$MK/reply-R1-1.md" >/dev/null; gh reply 20 9004 "$MK/reply-R1-5.md" >/dev/null; gh comment 20 "$MK/reply-R1-2.md" >/dev/null
+jq -R 'split("\t") | {to: (.[0] | capture("comments/(?<id>[0-9]+)/replies").id | tonumber), body: (.[1] | fromjson | .body)}' "$RLOG" \
+    | jq -s --slurpfile inline "$MK/inline-28.json" '$inline[0] + [to_entries[] | {id: (9101 + .key), user: {login: "author"}, pull_request_review_id: (910 + .key), in_reply_to_id: .value.to, path: "src/small.js", line: 10, original_line: 10, side: "RIGHT", body: .value.body, created_at: "2026-12-02T10:30:00Z"}]' > "$PAGES/comments-28.json"
+jq -s '[to_entries[] | {id: (60 + .key), user: {login: "author"}, body: .value}]' "$CLOG" > "$PAGES/issue-comments-28.json"
 jq -s '.[0] + .[1]' "$PAGES/reviews-28.json" "$PAGES/reviews-29-teammate.json" > "$PAGES/reviews-29.json"
-cp "$PAGES/comments-28.json" "$PAGES/comments-29.json"; cp "$PAGES/issue-comments-28.json" "$PAGES/issue-comments-29.json"
+jq -s '.[0] + .[1]' "$PAGES/comments-28.json" "$PAGES/comments-29-teammate.json" > "$PAGES/comments-29.json"
+jq -s '.[0] + .[1]' "$PAGES/issue-comments-28.json" "$PAGES/issue-comments-29-teammate.json" > "$PAGES/issue-comments-29.json"
 # rounds <pr> <round>...: has-review's exit for each round, in order.
 rounds() { local n="$1" r out=""; shift; for r in "$@"; do gh has-review "$n" "$r" >/dev/null 2>&1; out="$out$?"; done; printf '%s\n' "$out"; }
-is "whose review: the two rounds the script posted carry the marker on line 2" "$(jq -c '[.[].body | split("\n")[1]]' "$PAGES/reviews-28.json")" '["<!-- redline:review -->","<!-- redline:review -->"]'
+is "whose review: the three reviews the script posted carry the marker on line 2" "$(jq -c '[.[].body | split("\n")[1]]' "$PAGES/reviews-28.json")" '["<!-- redline:review -->","<!-- redline:review -->","<!-- redline:review -->"]'
 is "whose review: has-review finds each round the script posted, and no other" "$(rounds 28 1 2 3)" "001"
-is "whose review: last-round reads them" "$(gh last-round 28)" "2"
+is "whose review: a review posted through the script with none of the workflow's other lines is Redline's by its marker alone" "$(rounds 28 11)" "0"
+is "whose review: last-round reads them" "$(gh last-round 28)" "11"
 is "whose review: beside a teammate's reviews, Redline's own rounds are still found" "$(rounds 29 1 2)" "00"
 is "whose review: a teammate's review that opens with Redline's words is no posted round (T1)" "$(rounds 29 3)" "1"
 is "whose review: nor is one that quotes the marker in a fenced block (T2)" "$(rounds 29 4)" "1"
 is "whose review: nor one that leaves that fence open (T2 open)" "$(rounds 29 5)" "1"
 is "whose review: a first line that is the round alone, over a teammate's own words, is no round" "$(rounds 29 6)" "1"
 is "whose review: the marker on line 1, on line 3, of another kind on line 2, or under a fence proves nothing" "$(rounds 29 7 8 9 10)" "1111"
-is "whose review: last-round counts Redline's rounds alone" "$(gh last-round 29)" "2"
+is "whose review: last-round counts Redline's rounds alone" "$(gh last-round 29)" "11"
 is "whose review, no marker: its own inline comment, its own marker under Not placed inline, or the scope sentence makes it Redline's" "$(rounds 30 1 2 3)" "000"
 is "whose review, no marker: the first line alone does not, nor another review's comment, nor a comment of its own that opens with another round's id" "$(rounds 30 4)" "1"
 is "whose review, no marker: a finding's marker above any Not placed inline heading does not" "$(rounds 30 5)" "1"
@@ -1307,6 +1331,35 @@ is "whose review: last-round over them" "$(gh last-round 30)" "6"
 is "whose review: both read the reviews and the inline comments, once each" "$(: > "$PAGES/api.log"; gh has-review 30 1 >/dev/null; gh last-round 30 >/dev/null; cut -f1 "$PAGES/api.log" | tr '\n' ' ')" 'repos/{owner}/{repo}/pulls/30/reviews repos/{owner}/{repo}/pulls/30/comments repos/{owner}/{repo}/pulls/30/reviews repos/{owner}/{repo}/pulls/30/comments '
 gh has-review 99 1 >/dev/null 2>&1; is "whose review: a gh error exits 2" "$?" "2"
 gh last-round 99 >/dev/null 2>&1; is "whose review: last-round exits 2 on one too" "$?" "2"
+
+echo "# whose a reply is: prior-findings and review-comments (#146)"
+# On PR 29 a teammate replied in three of Redline's threads with text that opens "Redline round
+# 1: ": after Redline's own reply to R1-1 (T1), and in the threads of R1-3 and R1-4, which Redline
+# never answered, quoting the marker in a fenced block (T2) and in one left open. Two PR comments
+# of theirs open as a reply to the body finding R1-2 does, one with no marker above its header and
+# one with marker and header inside a fence. 9204 and 9205 hold a marker where the script never
+# writes one. On PR 30, with no marker anywhere, a reply that holds the workflow's whole lines is
+# followed by two that only open with its words.
+pf28="$(gh prior-findings 28)"; code=$?
+is "whose reply: prior-findings exits 0 on what the script posted, and lists round 1's findings" "$code $(jq -c '[.[].id]' <<<"$pf28")" '0 ["R1-1","R1-2","R1-3","R1-4","R1-5"]'
+is "whose reply: the reply the script posted is the finding's, handed on without its marker" "$(jq -c '.[0] | [.disposition, .round, .review_id, .comment_id, .reply.id, .reply.body]' <<<"$pf28")" '["declined",1,900,9001,9101,"declined: the filter is applied upstream. · decided by: redline"]'
+is "whose reply: a reply posted as a PR comment, its marker on line 3, is read from line 4" "$(jq -c '.[1] | [.disposition, .comment_id, .reply.id, .reply.body]' <<<"$pf28")" '["fixed",0,60,"fixed in 3456789 (redline: R1-2 drop it). · decided by: redline"]'
+is "whose reply: a marker quoted in the reply's own fenced block is handed on as it is" "$(jq -r '.[4].reply.body' <<<"$pf28")" $'declined: the marker is quoted below.\n\n```\n<!-- redline:reply -->\n```\n\n · decided by: redline'
+is "whose reply: a finding the script never answered has no reply" "$(jq -c '[.[2,3] | [.disposition, .reply]]' <<<"$pf28")" '[["none",null],["none",null]]'
+pf29="$(gh prior-findings 29)"
+is "whose reply: after a teammate's reply that opens with Redline's words, Redline's own is still the finding's (T1)" "$(jq -c '.[0] | [.disposition, .reply.id]' <<<"$pf29")" '["declined",9101]'
+is "whose reply: a finding answered only by a teammate who quotes the marker stays unanswered (T2)" "$(jq -c '.[2] | [.disposition, .reply]' <<<"$pf29")" '["none",null]'
+is "whose reply: and so does one whose teammate left the fence open (T2 open)" "$(jq -c '.[3] | [.disposition, .reply]' <<<"$pf29")" '["none",null]'
+is "whose reply: a teammate's PR comment that opens with the header, bare or inside a fence, is no reply to the body finding" "$(jq -c '.[1] | [.disposition, .reply.id]' <<<"$pf29")" '["fixed",60]'
+is "whose reply, no marker: a reply with the workflow's whole lines is the finding's, and newer ones that only open with its words are not" "$(gh prior-findings 30 | jq -c '[.[] | [.id, .disposition, .reply.id]]')" '[["R1-1","fixed",4010],["R2-1","none",null]]'
+rc28="$(gh review-comments 28)"
+is "whose reply: review-comments prints a reply without its marker, as its file read" "$(jq -r '.[] | select(.id == 9101) | .body' <<<"$rc28")" "$(cat "$MK/reply-R1-1.md")"
+is "whose reply: and keeps the marker the reply quotes in its own fenced block" "$(jq -r '.[] | select(.id == 9102) | .body' <<<"$rc28")" "$(cat "$MK/reply-R1-5.md")"
+is "whose reply: what the script posted held the marker on line 2 of both" "$(jq -c '[.[] | select(.id == 9101 or .id == 9102) | .body | split("\n")[1]]' "$PAGES/comments-28.json")" '["<!-- redline:reply -->","<!-- redline:reply -->"]'
+is "whose reply: review-comments leaves the inline comments as they are" "$(jq -c '[.[] | select(.id < 9100) | .body] == $inline[0]' --slurpfile inline <(jq '[.[].body]' "$MK/inline-28.json") <<<"$rc28")" "true"
+rc29="$(gh review-comments 29)"
+is "whose reply: review-comments prints a marker a teammate quoted in a fenced block as it is" "$(jq -c '[.[] | select(.id == 9202 or .id == 9203) | .body] == $t[0]' --slurpfile t <(jq '[.[] | select(.id == 9202 or .id == 9203) | .body]' "$FIX/comments-29-teammate.json") <<<"$rc29")" "true"
+is "whose reply: and a review's marker on line 2 of an inline comment, or a reply's on line 3, where the script writes neither" "$(jq -c '[.[] | select(.id == 9204 or .id == 9205) | .body] == $t[0]' --slurpfile t <(jq '[.[] | select(.id == 9204 or .id == 9205) | .body]' "$FIX/comments-29-teammate.json") <<<"$rc29")" "true"
 
 echo "# usage"
 gh threads 2>/dev/null; is "usage: threads without a number exits 2" "$?" "2"

@@ -38,7 +38,10 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #   pr-comments <n>                issue comments and reviews on the PR
 #   issues-search <query>          open issues matching the query
 #   review-comments <n>            every inline review comment on the PR as JSON:
-#                                  [{id, path, line, side, body, in_reply_to_id, pull_request_review_id}]
+#                                  [{id, path, line, side, body, in_reply_to_id, pull_request_review_id}].
+#                                  A reply's body is printed without the marker this script wrote
+#                                  on its second line (#146), as the file it was posted from
+#                                  read; a marker on any other line is printed as it is
 #   has-review <n> <round>         exit 0 if a review that is Redline's has "Redline round <round>"
 #                                  as its first line, 1 if none, 2 on error. A review is
 #                                  Redline's (#146) when that first line is the round alone and
@@ -61,7 +64,8 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  for the next run's known-finding check (#35): [{id, round,
 #                                  review_id, category, severity, confidence, file, line, title,
 #                                  comment_id, body, reply, carried_from, carried_to, disposition}],
-#                                  by round then number, [] when no Redline review exists. A
+#                                  by round then number, [] when no Redline review exists (a
+#                                  review is Redline's as has-review tells one, #146). A
 #                                  finding is a review body line "- **R<n>-<k>** · <category> ·
 #                                  <severity> · <confidence> · `<file>:<line>` · <title>", under
 #                                  whatever heading (an "Already tracked" line has no such fields
@@ -89,10 +93,14 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  after a human review pass with none). comment_id and body
 #                                  are the root inline comment opening **<id>** · , 0 and "" for a
 #                                  finding in the review body. reply is the newest "Redline round
-#                                  N: " reply in that thread, else the issue comment opening
+#                                  N: " reply in that thread that is Redline's (#146: it carries
+#                                  <!-- redline:reply --> on its second line or, with no marker,
+#                                  holds the owner every reply ends with, "· decided by: "; a
+#                                  teammate's reply that opens with the same words is not one),
+#                                  else the issue comment opening
 #                                  <!-- redline:<id> --> whose next line is **<id>** · ... · from
 #                                  the Redline round <n> review body, as {id, body} with the text
-#                                  after the prefix, or null. disposition reads the reply's first
+#                                  after the prefix and without the reply's marker, or null. disposition reads the reply's first
 #                                  words: "fixed in" fixed, "deferred" (since #95: "deferred to
 #                                  #<n>", "deferred; the issue draft is at") or, before it,
 #                                  "mitigated" deferred, "declined: "

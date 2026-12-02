@@ -28,7 +28,10 @@
 #   pr-comments <n>                issue comments and reviews on the PR
 #   issues-search <query>          open issues matching the query
 #   review-comments <n>            every inline review comment on the PR as JSON:
-#                                  [{id, path, line, side, body, in_reply_to_id, pull_request_review_id}]
+#                                  [{id, path, line, side, body, in_reply_to_id, pull_request_review_id}].
+#                                  A reply's body is printed without the marker this script wrote
+#                                  on its second line (#146), as the file it was posted from
+#                                  read; a marker on any other line is printed as it is
 #   has-review <n> <round>         exit 0 if a review that is Redline's has "Redline round <round>"
 #                                  as its first line, 1 if none, 2 on error. A review is
 #                                  Redline's (#146) when that first line is the round alone and
@@ -51,7 +54,8 @@
 #                                  for the next run's known-finding check (#35): [{id, round,
 #                                  review_id, category, severity, confidence, file, line, title,
 #                                  comment_id, body, reply, carried_from, carried_to, disposition}],
-#                                  by round then number, [] when no Redline review exists. A
+#                                  by round then number, [] when no Redline review exists (a
+#                                  review is Redline's as has-review tells one, #146). A
 #                                  finding is a review body line "- **R<n>-<k>** · <category> ·
 #                                  <severity> · <confidence> · `<file>:<line>` · <title>", under
 #                                  whatever heading (an "Already tracked" line has no such fields
@@ -79,10 +83,14 @@
 #                                  after a human review pass with none). comment_id and body
 #                                  are the root inline comment opening **<id>** · , 0 and "" for a
 #                                  finding in the review body. reply is the newest "Redline round
-#                                  N: " reply in that thread, else the issue comment opening
+#                                  N: " reply in that thread that is Redline's (#146: it carries
+#                                  <!-- redline:reply --> on its second line or, with no marker,
+#                                  holds the owner every reply ends with, "· decided by: "; a
+#                                  teammate's reply that opens with the same words is not one),
+#                                  else the issue comment opening
 #                                  <!-- redline:<id> --> whose next line is **<id>** · ... · from
 #                                  the Redline round <n> review body, as {id, body} with the text
-#                                  after the prefix, or null. disposition reads the reply's first
+#                                  after the prefix and without the reply's marker, or null. disposition reads the reply's first
 #                                  words: "fixed in" fixed, "deferred" (since #95: "deferred to
 #                                  #<n>", "deferred; the issue draft is at") or, before it,
 #                                  "mitigated" deferred, "declined: "
@@ -260,9 +268,11 @@ TITLE_LINES='.[] | (.body // "") | split("\n") | (if (.[0] // "") | startswith("
 #   marked        the kind a body is marked as, or null: its opening is the workflow's for a kind
 #                 and that kind's marker is on the kind's own line. A marker of another kind
 #                 there, or the marker on any other line, proves nothing
-#   unmarked      the body with that one line taken out (the empty line put back in a reply
-#                 posted as a PR comment), as the file it was posted from read; any other marker
-#                 in it stays as it is
+#   unmarked($kinds)  the body with that one line taken out (the empty line put back in a reply
+#                 posted as a PR comment), as the file it was posted from read, when it is marked
+#                 as one of $kinds, the kinds the script posts where the body was read from. Any
+#                 other marker in it stays as it is, and so does a marker of a kind the script
+#                 never posts there
 # A kind's line is the second (index 1), the third for a reply posted as a PR comment
 # ("body-reply", whose marker is the reply's) and the first for an issue. A line is tested without
 # the carriage return GitHub's line ends leave on it, and written back with whatever it held.
@@ -294,9 +304,9 @@ def marked:
     ((. // "") | split("\n")) as $l
     | [("review", "reply", "comment", "issue") as $where | ($l | opening($where)) as $kind
        | select($kind != null and (($l[slot($kind)] // "") | bare) == marker($kind)) | $kind] | first;
-def unmarked:
+def unmarked($kinds):
     . as $body | marked as $kind
-    | if $kind == null then $body
+    | if $kind == null or ($kinds | index($kind)) == null then $body
       else ($body | split("\n")) as $l
         | (if $kind == "body-reply" then $l[0:2] + [(if ($l[2] | endswith("\r")) then "\r" else "" end)] + $l[3:]
            else $l[0:slot($kind)] + $l[slot($kind) + 1:] end) | join("\n") end;
@@ -314,6 +324,11 @@ def whole_review($comments):
         or (($l | index("### Not placed inline")) as $at | $at != null and any($l[$at + 1:][]; test("^<!-- redline:R\($n)-[0-9]+ -->$")))
         or any($comments[]; .in_reply_to_id == null and .pull_request_review_id == $review.id and ((.body // "") | test("^\\*\\*R\($n)-[0-9]+\\*\\* · "))));
 def redline_review($comments): ((.body // "") | marked) == "review" or whole_review($comments);
+# Whose a reply in a thread is (#146): one that carries the reply's marker, or, with no marker,
+# one that opens with a pass's title and its colon and holds the owner the workflow ends every
+# reply with ("· decided by: "), which is what tells a reply posted before the marker existed.
+def whole_reply: (.body // "") as $body | ($body | split("\n")[0] // "" | bare | test("^Redline (round [0-9]+: |human review [0-9]+:( |$))")) and ($body | contains("· decided by: "));
+def redline_reply: ((.body // "") | marked) == "reply" or whole_reply;
 JQ
 
 usage() { sed -n '2,/^$/p' "$0" >&2; exit 2; }
@@ -697,7 +712,7 @@ case "$cmd" in
         [[ $# -eq 1 ]] || usage
         need_int "$1" "pr number"
         gh api --paginate --slurp "repos/{owner}/{repo}/pulls/$1/comments" \
-            | jq '[.[][] | {id, path, line, side, body, in_reply_to_id, pull_request_review_id}]'
+            | jq "$MARKS"'[.[][] | {id, path, line, side, body: (.body | unmarked(["reply"])), in_reply_to_id, pull_request_review_id}]'
         ;;
 
     files)
@@ -760,9 +775,7 @@ case "$cmd" in
         gh api --paginate --slurp "repos/{owner}/{repo}/pulls/$1/reviews" | jq '[.[][]]' > "$reviews_file" || exit 2
         gh api --paginate --slurp "repos/{owner}/{repo}/pulls/$1/comments" | jq '[.[][]]' > "$comments_file" || exit 2
         gh api --paginate --slurp "repos/{owner}/{repo}/issues/$1/comments" | jq '[.[][]]' > "$issues_file" || exit 2
-        jq -n --slurpfile reviews "$reviews_file" --slurpfile comments "$comments_file" --slurpfile issues "$issues_file" '
-            def redline_review: (.body // "") | test("^Redline round [0-9]+");
-            def round_of: (.body // "") | capture("^Redline round (?<n>[0-9]+)") | .n | tonumber;
+        jq -n --slurpfile reviews "$reviews_file" --slurpfile comments "$comments_file" --slurpfile issues "$issues_file" "$MARKS"'
             # The lines of a review body by where the workflow writes them (reviewBody in the workflow;
             # #88): `listed` are the lines after the first heading and above the first "### Not
             # placed inline" after it, where the finding lists are, and `moved` the lines below
@@ -804,7 +817,7 @@ case "$cmd" in
                 else "decided" end;
             ($comments[0]) as $all
             | ($issues[0]) as $issue_comments
-            | [$reviews[0][] | select(redline_review) | . as $r | round_of as $n | body_lines as $b
+            | [$reviews[0][] | select(redline_review($all)) | . as $r | review_round as $n | body_lines as $b
                 | ($b.listed | finding_lines)[] | . as $f
                 | ($f.tail | capture("^(?<title>.*?)(?<decision> · needs a decision)?(?<carried> · first reported as (?<from>R[0-9]+-[0-9]+))?(?<rule> · (yours|left to (@[A-Za-z0-9_-]+|the person running Redline|the author)) under rule [a-z][a-z0-9-]*)?$")) as $t
                 | ($all | map(select(.in_reply_to_id == null and .pull_request_review_id == $r.id and ((.body // "") | startswith("**" + $f.id + "** · ")))) | first) as $root
@@ -813,14 +826,15 @@ case "$cmd" in
                 | select($root != null or ($b.moved | index("<!-- redline:" + $f.id + " -->") != null))
                 | ($root.id // 0) as $cid
                 | (if $cid > 0
-                   then ($all | map(select(.in_reply_to_id == $cid and ((.body // "") | test("^Redline round [0-9]+: ")))) | sort_by(.id) | last)
+                   then ($all | map(select(.in_reply_to_id == $cid and ((.body // "") | test("^Redline round [0-9]+: ")) and redline_reply)) | sort_by(.id) | last)
                    else ($issue_comments | map(select((.body // "") | test("^<!-- redline:" + $f.id + " -->\n\\*\\*" + $f.id + "\\*\\* · [^\n]*from the Redline round " + ($n | tostring) + " review body\n"))) | sort_by(.id) | last)
                    end) as $reply
                 # A reply is read by its place (#144, R1-2): from its first line, or from its fourth
-                # behind a marker (an issue comment), with its round prefix taken off there once.
+                # behind a marker (an issue comment), with its round prefix taken off there once,
+                # and without the marker the script wrote on it (#146).
                 | {id: $f.id, round: $n, review_id: $r.id, category: $f.category, severity: $f.severity, confidence: $f.confidence,
                    file: $f.file, line: ($f.line | tonumber), title: $t.title, comment_id: $cid, body: ($root.body // ""),
-                   reply: (if $reply == null then null else {id: $reply.id, body: ($reply.body | split("\n") | (if (.[0] // "") | startswith("<!-- redline:") then .[3:] else . end) | join("\n") | sub("^Redline round [0-9]+: "; ""))} end),
+                   reply: (if $reply == null then null else {id: $reply.id, body: ($reply.body | unmarked(["reply", "body-reply"]) | split("\n") | (if (.[0] // "") | startswith("<!-- redline:") then .[3:] else . end) | join("\n") | sub("^Redline round [0-9]+: "; ""))} end),
                    carried_from: ($t.from // ""), carried_to: "", disposition: ""}] as $list
             | $list | map(. as $p
                 | ($list | map(select(.carried_from == $p.id)) | first) as $later
