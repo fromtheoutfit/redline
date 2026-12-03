@@ -224,3 +224,58 @@ Steps 10, 11, 12 and 13 stay as written:
   - any existing check that went red, and why.
 
   Any deviation is recorded under Decisions in `shape.md`. Its files: `agent-os/specs/2026-12-03-0856-157-review-round-2/plan.md`, `agent-os/specs/2026-12-03-0856-157-review-round-2/shape.md`.
+
+---
+
+## As built
+
+Built by Redline's implementer on the head branch, from `5d5e9bc`, as planned: no deviation, so `shape.md` is unchanged. Every gate run below is `.claude/redline/checks.sh` with this folder's `redline/snapshot.json`.
+
+### Commits
+
+| Task | Commit | Subject |
+|---|---|---|
+| 1 | `c36e40c` | `redline: save review round 2 spec for PR #157 (#146)` |
+| 2 (R2-1) | `e17e5e0` | `redline: R2-1 bump to 0.5.4, past the 0.5.3 that #155 merged and #156 reverted, so an install that took it moves (#146)` |
+| 3 (R2-2) | `ee93b33` | `redline: R2-2 name the reply posted as a PR comment among the whole lines that tell a post with no marker, in Known limits and the bash standard (#146)` |
+| 4 (R2-3) | `504e714` | `redline: R2-3 say that 0.5.2's pr-comments shows its agents the marker 0.5.3 writes on a review, a comment and a reply posted as a PR comment (#146)` |
+| 5, step 12 | `f41736c` | `redline: record the round 2 review lessons in the standards (#146)` |
+| 5, step 13 | this commit | `redline: record the as-built state of review round 2 for PR #157 (#146)` |
+
+### Proofs
+
+- **Task 2.**
+  - `jq -r .version .claude-plugin/plugin.json` printed `0.5.4`; `jq -r '.plugins[0].version' .claude-plugin/marketplace.json` printed `0.5.4`.
+  - `grep -n "^const REDLINE_VERSION" workflows/redline-loop.js` printed `24:const REDLINE_VERSION = '0.5.4'`.
+  - `git grep -n -F "0.5.4" -- .claude-plugin workflows docs README.md scripts tests agent-os/standards` printed four lines: `.claude-plugin/marketplace.json:11`, `.claude-plugin/plugin.json:4`, `docs/upgrading.md:92` (the new paragraph) and `workflows/redline-loop.js:24`.
+  - The new paragraph sits at line 92, between the section's first paragraph (90) and `**0.5.2 on what 0.5.3 posts.**`, now 94. "Updating the plugin", which it points to, is the heading at line 5.
+- **Task 3.**
+  - `git grep -n -F "a summary's opening" -- README.md docs agent-os/standards` printed `README.md:137` and `agent-os/standards/scripts/bash-conventions.md:44`, and each holds `that open a reply posted as a PR comment; a summary's opening` once.
+  - Line 44 read back whole: its parenthesis still closes after `Why and Proposed fix items`, then the sentence's full stop. The README's closes there too, before `, so a text that copies`.
+- **Task 4.**
+  - `git grep -n "One thing differs" -- docs README.md` printed nothing.
+  - `git grep -n -F "is gh's own text, which prints each body as it was posted" -- docs/upgrading.md` printed one line, `docs/upgrading.md:94`.
+  - The loop test's two pinned strings in this paragraph, "print for a 0.5.3 post what they print for 0.5.2's own" and "handed on with the marker as its second line", are each found once in `docs/upgrading.md`.
+- **Step 12.** The three approved edits, as approved:
+  - `process/release.md` line 9 ends `until #157, R2-1`, with the clause after `(#83, R2-1)`;
+  - `process/docs-gate.md` line 22 ends `until #157, R2-3`, with the clause after `until #144, R4-1`;
+  - `process/docs-gate.md` line 23 is the new last list item, ending `until #157, R2-2`.
+
+  Each edited line was read back whole: its parentheses close, and its backticks pair (14 on release line 9, 10 on docs-gate line 22, 10 on line 23). `git diff origin/main` on the two files shows no heading line, and each file keeps its one heading (`# Release`, `# Docs gate`). No edit carries a finding's fix (each finding's change is in its own task, and R2-2's standards sentence moved with the README in Task 3), so the commit names no finding.
+
+### Gate runs
+
+A passing check keeps no output in the gate's JSON, so each run is read off its summary: the nine checks and their exits, `checks.sh: done: PASS`, and the `git` block. In every run below, each of `syntax`, `validate`, `guard`, `loop`, `prefs`, `gate`, `setup`, `gh` and `background` exited 0, `ok` was `true`, and `git.unexpected_files` and `git.uncommitted` were empty. The `setup` and `loop` checks exiting 0 is every case of each passing, the version cases Task 2 names among them.
+
+| Run | Head | After | Summary |
+|---|---|---|---|
+| 1 | `e17e5e0` | Task 2 | `checks.sh: done: PASS` |
+| 2 | `ee93b33` | Task 3 | `checks.sh: done: PASS` |
+| 3 | `504e714` | Task 4 | `checks.sh: done: PASS` |
+| 4 | `f41736c` | step 12 | `checks.sh: done: PASS`, `git.formatter_touched_count` 0 |
+
+No existing check went red at any point, and no check needed a fix.
+
+### This run after Task 2
+
+As the plan says ("This run after Task 2"), the checkout has read `0.5.4` since `e17e5e0`, while this run launched under `0.5.3`. Nothing here relaunched or ran `redline-prefs.sh`; the run's next relaunch is refused, as `shape.md` says under For the person.
