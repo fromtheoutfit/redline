@@ -1,0 +1,177 @@
+{
+  "round": 1,
+  "reviewed": "pr",
+  "range": {
+    "from": "37b1d3d0bb3c56c0957201244def4be75eb28037",
+    "to": "37b1d3d0bb3c56c0957201244def4be75eb28037"
+  },
+  "summary": "The marker library keeps writing, reading and removing the marker in one place, and the whole-line tests read most posts made before 0.5.3 the way 0.5.2 did. The four findings in the reader tests share one cause: a test is narrower than what the workflow writes or what gh prints. The workflow writes a scope sentence for a round after a no-code round, a `[bot]` login in a summary, and an issue with no Where item; gh's text drops a pending review. The fifth finding is a temp-file cleanup that the bash standard asks for. This repository has no scheduled or queued work, and the Docs and Version steps are met: 0.5.3 is a patch bump, and every touched file is named in the plan's Docs entries.",
+  "findings": [
+    {
+      "id": "R1-1",
+      "file": "scripts/redline-gh.sh",
+      "line": 315,
+      "side": "RIGHT",
+      "category": "correctness",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "A human review summary for a bot's review is posted with no marker and not counted",
+      "description": "`opening(\"comment\")` accepts a summary only when its first line matches `^Redline human review [0-9]+ · review by @[A-Za-z0-9_-]+: ` (line 315). The workflow writes that line as `<pass.title> · review by <pass.reviewer>: ` (workflows/redline-loop.js:6113). `pass.reviewer` is `@` followed by `record.human.reviewer` (line 558), and the skill takes that login from `human-review`'s `user` field, which is the REST `.user.login` (redline-gh.sh:956-957; skills/redline-revise/SKILL.md:22). A GitHub App's REST login ends in `[bot]` (for example `coderabbitai[bot]`). `human-review <pr> latest` picks the newest review that is neither Redline's nor by the gh user, so it can pick a bot's review (lines 940-943).\n\nI ran the library on `Redline human review 1 · review by @coderabbitai[bot]: fixed H1-1 in 1 commit (pushed).`. `mark(\"comment\")` returns kind null, so `comment` (lines 1089-1092) posts the summary with no marker and prints `... opens with none of Redline's first lines; posted without a marker` on stderr. `pass_in_comment` returns null (lines 361-365), so `last-human-review` no longer counts the summary. 0.5.2 counted any first line opening `Redline human review N` (main's `grep -o '^Redline human review [0-9][0-9]*'`). The same line with a plain login is marked `summary` and read as pass 1.\n\nWhat still works: the pass's replies in threads and its PR-comment reply to the review body are still marked and still counted, because `opening(\"reply\")` and the body-reply header test never read the login's characters. So the pass number is lost only for a pass that left no reply on the pull request. The summary's marker and its count are lost for every such pass, although the PR's marker table says the summary carries `<!-- redline:summary -->`.",
+      "proposedFix": "Allow an optional `[bot]` suffix in the summary test, `^Redline human review [0-9]+ · review by @[A-Za-z0-9_-]+(\\[bot\\])?: `, and add a gh-test case that posts such a summary through `comment` and checks its marker and `last-human-review`. Repro: `sed -n '304,372p' scripts/redline-gh.sh | cat - /tmp/redlinerepro/reviewer-r1-checks.jq | jq -n -f /dev/stdin` prints `c3_mark_kind: null` and `c3_pass_in_comment: null`.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R1-2",
+      "file": "scripts/redline-gh.sh",
+      "line": 347,
+      "side": "RIGHT",
+      "category": "correctness",
+      "severity": "medium",
+      "confidence": "confirmed",
+      "title": "An older review of a round after a no-code round is not read as Redline's",
+      "description": "For a review with no marker, `whole_review` (lines 344-349) checks the scope sentence on line 3 and accepts only four openings. `reviewBody` writes a fifth: a fix-diff round whose previous round changed no code, run with the coverage pass on, gets `Round N changed no code; reviewed the coverage pass's candidates over the whole pull request at <sha>.` (workflows/redline-loop.js:1470). Every tag from redline--v0.4.0 on writes it (b4e08d7, #93). When such a review has no inline comment and no moved marker (`No findings.`, or only Already tracked or scope-declined lines), nothing else in it shows it is Redline's.\n\nI ran the library on that body: `redline_review([])` returns false. The same body with `Reviewed only the fix diff from round 1 (...)` returns true. So under 0.5.3 an older review of this shape is not Redline's:\n- `last-round` leaves it out (redline_rounds, line 713), so the skill's `firstRound` (skills/redline/SKILL.md:100) posts a second `Redline round N` on the PR.\n- `has-review <pr> N` exits 1, so `redline-revise <pr> round N` treats the round as not posted.\n- `human-review` lists it among `$humans` with an open body (lines 932, 939). A pass selected by `@<login>` of the account that posted it, or by `latest` run from another account, can take Redline's own review body as a teammate's.\n\nConditions: a run before 0.5.3, with the coverage pass on, bought a round with no fix commit (every correctness item deferred or declined); that round posted no finding with an inline comment or a moved marker; and a later 0.5.3 run reads the same PR. docs/running.md (\"A post with no marker\") and docs/upgrading.md say an unmarked review is Redline's by its empty second line and the scope sentence on its third, and this review has both. The 46 pull requests the PR measured may hold no review of this shape.",
+      "proposedFix": "Add `Round [0-9]+ changed no code; reviewed the coverage pass's candidates ` to the scope alternatives at line 347, and to the has-review header (lines 57-59) and docs/running.md. Add a gh-test case for an unmarked `No findings.` review of this shape, read by `last-round`, `has-review` and `human-review`. Repro: the jq run above prints `c1_changed_no_code_is_redline: false` and `c1_control_is_redline: true`.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R1-3",
+      "file": "scripts/redline-gh.sh",
+      "line": 371,
+      "side": "RIGHT",
+      "category": "correctness",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "An older issue for a finding with no file is not found by defer's lookup",
+      "description": "`whole_issue` (lines 369-371) requires a `- **Where:** ` line. `issueDraft` writes that line only when the finding has a file (`f && f.file && f.file !== NO_FILE`, workflows/redline-loop.js:1952), and has done so since redline--v0.4.0. So an issue filed before 0.5.3 for a finding with no file has only the Why and Proposed fix items. That covers a human review pass's body finding (`file: \"\"`, skills/redline-revise/SKILL.md:22) and a coverage candidate kept as `(no file)`.\n\nI ran the library on such a body ending `Deferred from pull request #12 by Redline (human review 1, finding H1-1).`: it is not `redline_issue`. The same body with a Where line is. `defer`'s lookup (line 1157) therefore skips the existing issue, and `gh issue create` opens a second one where 0.5.2 reused the first.\n\nConditions: a 0.5.3 `defer` whose draft's last line names the same pull request, pass and finding as an issue filed before 0.5.3, with no record entry for that issue. Two ways in: a 0.5.2 pass filed the issue and stopped before writing its record or posting any reply, and a fresh 0.5.3 launch reuses the same pass number; or the round undercount in R1-2.\n\nThe header (lines 241-244), docs/upgrading.md and the PR body say an issue filed before 0.5.3 holds all three items. The workflow's own drafts do not always.",
+      "proposedFix": "Accept an unmarked issue on the Why and Proposed fix items alone, with the Where item optional. Update the header and docs/upgrading.md to say so, and add a gh-test case for an unmarked issue with no Where line. Repro: the jq run above prints `c4_nowhere_is_redline: false` and `c4_where_is_redline: true`.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R1-4",
+      "file": "scripts/redline-gh.sh",
+      "line": 706,
+      "side": "RIGHT",
+      "category": "nit",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "has-review and last-round leave two temp files behind on an interrupt",
+      "description": "`redline_rounds` (lines 706-719) makes two `mktemp` files in `TMPDIR` and removes them only when it returns (line 717). `has-review` (line 804) and `last-round` (line 814) call it inside a command substitution, with no `EXIT` trap and no scratch folder. An interrupt while either `gh api --paginate` call runs ends the subshell before line 717. That leaves two `redline-gh.XXXXXX` files, holding the PR's reviews and inline comments, in the temp directory.\n\nagent-os/standards/scripts/bash-conventions.md, line 14, says a subcommand that makes temp files, directly or through the functions it calls, makes them in one `mktemp -d` folder that its `EXIT` trap removes. It names this exact shape, a function that removes its own files on return, as the one that leaks (#112, R1-2). On main neither subcommand made a temp file. The files land in the system temp directory, never in the repository, so the run-record commit does not pick them up.",
+      "proposedFix": "In has-review and last-round, before calling redline_rounds, make one `mktemp -d` scratch folder, set an `EXIT` trap that removes it, and point TMPDIR at it, as place and post-review do (lines 788-790). A `GH_FAKE_TMP_WATCH` case in tests/gh-test.sh can pin it.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R1-5",
+      "file": "scripts/redline-gh.sh",
+      "line": 752,
+      "side": "RIGHT",
+      "category": "correctness",
+      "severity": "low",
+      "confidence": "unconfirmed",
+      "title": "pr-comments prints a pending review that gh's own text leaves out",
+      "description": "The rebuilt printer keeps every review except a COMMENTED one with no body (line 752), so it prints a review in state PENDING. I ran lines 750-754, with the library, over a `gh pr view --json comments,reviews` object holding two PENDING reviews (`submittedAt` null; one with an empty body, one with draft text). Both print first, because null sorts first in `sort_by(.at)`, with status `pending`, ahead of a changes-requested review and the handoff.\n\nThe script's header (lines 37-40) says it leaves out what gh leaves out: a hidden comment and a COMMENTED review with no body. As I recall gh's source, its raw text takes reviews from `DisplayableReviews()`, which also drops `state == \"PENDING\"`. GitHub's GraphQL `reviews` also returns the viewer's own pending review, and the viewer is the account Redline runs from. I could not check either here: the reviewer's guard refuses `gh`, and the repository holds no copy of gh's source. The spec's shape.md (line 287) and the PR's Known gaps list a pending review as not measured.\n\nIf both hold, a review that the person running Redline started in the browser and has not submitted is printed by `pr-comments`. The reviewer and the shaper read that output as a teammate's comments on the PR. Under 0.5.2, gh's own text printed nothing for it. A pending review started in the browser usually has an empty body, so the printed block is most often empty.",
+      "proposedFix": "Also drop `.state == \"PENDING\"` in the reviews select at line 752, say so in the header, and add a PENDING review to tests/gh-fixtures/pr-view-33.json. Repro of the script half: `sed -n '304,372p;750,754p' scripts/redline-gh.sh | tr -d \"'\" | jq -r -f /dev/stdin /tmp/redlinerepro/reviewer-r1-pending.json`.",
+      "wouldConfirm": "On a PR where the gh user holds an unsubmitted review, run `gh pr view <n> --comments` and `redline-gh.sh pr-comments <n>`: a `status: pending` block in the second output only confirms it.",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    }
+  ],
+  "coverage": {
+    "head": "37b1d3d0bb3c56c0957201244def4be75eb28037",
+    "candidates": 5,
+    "counts": {
+      "verified": 4,
+      "unconfirmed": 1,
+      "refuted": 0,
+      "duplicate": 0,
+      "settled": 0,
+      "known": 0
+    },
+    "accounting": [
+      {
+        "index": 1,
+        "outcome": "verified",
+        "ref": "R1-2"
+      },
+      {
+        "index": 2,
+        "outcome": "unconfirmed",
+        "ref": "R1-5"
+      },
+      {
+        "index": 3,
+        "outcome": "verified",
+        "ref": "R1-1"
+      },
+      {
+        "index": 4,
+        "outcome": "verified",
+        "ref": "R1-3"
+      },
+      {
+        "index": 5,
+        "outcome": "verified",
+        "ref": "R1-4"
+      }
+    ],
+    "list": [
+      {
+        "index": 1,
+        "file": "scripts/redline-gh.sh",
+        "line": 347,
+        "summary": "Some reviews posted by Redline 0.4.0 to 0.5.2 are no longer recognised as Redline's, so `has-review`, `last-round` and `human-review` treat them as someone else's. Cause: the unmarked-review test (`whole_review`) accepts only four scope sentences on line 3. It does not accept the one `reviewBody` writes for a coverage round after a round that changed no code: `Round N changed no code; reviewed the coverage pass's candidates …`, in every release since 0.4.0. When such a round finds nothing (`No findings.`, no inline comment, no moved marker), nothing else in the review can prove it is Redline's. Fix: add `Round [0-9]+ changed no code; reviewed the coverage pass's candidates` to the scope alternatives, add a gh-test case for it, and update the header, docs/running.md and the `has-review` scope list to match. docs/upgrading.md's line that every older review 'reads as it did under 0.5.2' should be corrected too.",
+        "failure_scenario": "A 0.5.2 run: in round 1 the person defers or declines every correctness item, so the round buys another but commits nothing. With coverage on (the default), round 2 is posted as `Redline round 2\\n\\nRound 1 changed no code; reviewed the coverage pass's candidates over the whole pull request at abc1234.\\n\\n…\\n\\nNo findings.`. Under 0.5.3, `last-round` prints 1 (I ran the library's `redline_review([])` on this body and it returned false), so the next `/redline` posts a second `Redline round 2`. `has-review <pr> 2` exits 1. `human-review` lists the review among `$humans` with an open body: with `latest`, when an earlier run posted from another account, or by `@login` or id, a human review pass picks Redline's own review as a teammate's and answers it."
+      },
+      {
+        "index": 2,
+        "file": "scripts/redline-gh.sh",
+        "line": 752,
+        "summary": "`pr-comments` now prints a pending (unsubmitted) review, which `gh pr view --comments` leaves out. The rebuilt printer keeps every review unless it is COMMENTED with an empty body. gh's raw comment list goes through `DisplayableReviews()`, which also drops `state == PENDING`. gh's JSON does include the viewer's own pending review, and Redline runs from the account of the person running it. The header and docs/upgrading.md say the output matches gh's layout; the spec lists pending reviews as not measured. Fix: also drop `.state == \"PENDING\"` in the reviews select, and add a PENDING review to `pr-view-33.json`.",
+        "failure_scenario": "The person running Redline has started a review in the GitHub UI on the PR and not submitted it. `redline-gh.sh pr-comments <pr>` then prints a block with `status:\\tpending` and their draft text (or an empty body), sorted first because `submittedAt` is null. I fed this JSON to the same jq and that is what it printed. gh's own text omits the block. The reviewer and shaper agents read `pr-comments` as 'a teammate's comments on this PR', so an unposted draft can be treated as a known concern."
+      },
+      {
+        "index": 3,
+        "file": "scripts/redline-gh.sh",
+        "line": 315,
+        "summary": "A human review pass over a bot's review posts its summary with no marker, prints a warning to stderr, and `last-human-review` no longer counts that summary. Cause: the summary test (`opening(\"comment\")`) only accepts `@[A-Za-z0-9_-]+`, but `passOf` builds the reviewer as `@${record.human.reviewer}` from the REST login, and bot logins end in `[bot]`. `human-review latest` can select such a review. Before this change the summary was counted from its first line. Fix: allow an optional `\\[bot\\]` suffix (`@[A-Za-z0-9_-]+(\\[bot\\])?: `) in the summary test, and add a case for it.",
+        "failure_scenario": "`human-review <pr> latest` selects a review by `coderabbitai[bot]`, and the pass ends with `Redline human review 1 · review by @coderabbitai[bot]: fixed H1-1 …`. `mark(\"comment\")` returns kind null (I ran it), so `comment` posts the summary with no marker and prints 'opens with none of Redline's first lines; posted without a marker'. `pass_in_comment` returns null for it, so the summary no longer counts toward the pass number; 0.5.2 counted it."
+      },
+      {
+        "index": 4,
+        "file": "scripts/redline-gh.sh",
+        "line": 371,
+        "summary": "Redline's own older issues for findings that have no file do not pass the unmarked-issue test. `whole_issue` requires a `- **Where:** ` line. `issueDraft` leaves that line out when the finding has no file (`f.file === NO_FILE`) and writes only the Why and Proposed fix items. So an issue a release before 0.5.3 filed for such a finding is not taken by `defer`'s lookup, and a second issue can be opened. Fix: require only the Why and Proposed fix items, or accept a missing Where, and add a case for a draft with no Where.",
+        "failure_scenario": "A pre-0.5.3 issue for a file-less finding ends with `Deferred from pull request #N by Redline (round R, finding R<R>-k).` and has no Where line. A later lookup for that last line finds it, but `redline_issue` is false, so `gh issue create` opens a duplicate. This is rare: it needs the lookup to cross versions, for example after the round undercount in the first finding."
+      },
+      {
+        "index": 5,
+        "file": "scripts/redline-gh.sh",
+        "line": 706,
+        "summary": "An interrupted `has-review` or `last-round` leaves temp files behind. Both are new reads through `redline_rounds`, which makes two `mktemp` files and removes them only on normal return, with no `EXIT` trap. This breaks a project standard. CLAUDE.md says work 'follows the standards in agent-os/standards/', and `agent-os/standards/scripts/bash-conventions.md` says: 'A subcommand that makes temp files, directly or through the functions it calls, makes them in one `mktemp -d` directory its `EXIT` trap removes … a function that removes its own files on return leaves them behind when the subcommand stops inside it (#112, R1-2)'. Fix: in `has-review` and `last-round`, make one `mktemp -d` scratch folder with an `EXIT` trap before calling `redline_rounds`, as `place` and `post-review` do.",
+        "failure_scenario": "Break CLAUDE.md rule: 'follows the standards in agent-os/standards/'. With bash-conventions.md: an interrupt during `gh api --paginate` inside `redline_rounds` leaves two `redline-gh.XXXXXX` files of review and comment JSON in `$TMPDIR`."
+      }
+    ]
+  }
+}

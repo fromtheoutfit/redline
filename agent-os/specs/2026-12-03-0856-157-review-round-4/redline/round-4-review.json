@@ -1,0 +1,4 @@
+{
+  "body": "Redline round 4\n\nFinal nit pass: reviewed only the nit fixes (7523c4c..18b479a) for correctness bugs they introduced.\n\nThe round 3 fixes change wording only. They add two sentences to README Known limits, docs/running.md and docs/upgrading.md, one standards line, and two loop-harness checks that pin the new wording. The R3-2 exception matches the library as written. scripts/redline-gh.sh's opening(\"comment\") takes a summary's opening and a finding's marker and header as Redline's. pass_in_comment reads the pass on the fourth line of the second kind. human-review's answered_bodies takes a review's id from its header. Both new checks search for strings the documents now contain, and the checks they sit beside still match unchanged text. The diff introduces no correctness bug.\n\nNo findings.",
+  "comments": []
+}

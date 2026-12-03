@@ -1,0 +1,1 @@
+Redline round 1: fixed in 8bf58de (redline: R1-3 take an older issue by its Why and Proposed fix items, since a draft for a finding with no file has no Where item (#146)). · decided by: redline

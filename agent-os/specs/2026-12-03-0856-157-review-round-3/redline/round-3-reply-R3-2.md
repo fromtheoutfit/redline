@@ -1,0 +1,1 @@
+Redline round 3: fixed in a5141b0 (redline: R3-2 name the two kinds whose whole lines are an opening alone, a summary's and a reply posted as a PR comment's, in docs/running.md and docs/upgrading.md (#146)). · decided by: redline

@@ -1,0 +1,1 @@
+Redline round 1: fixed in 5b29391 (redline: R1-1 read a summary's login as any run with no space, so a bot's review gets its marker and its pass (#146)). · decided by: redline

@@ -1,0 +1,117 @@
+{
+  "round": 2,
+  "reviewed": "fix-diff",
+  "range": {
+    "from": "37b1d3d0bb3c56c0957201244def4be75eb28037",
+    "to": "5d5e9bcf6b6ff6bef30de91c2f52b863785ff48f"
+  },
+  "summary": "The round 1 fixes do what they say. The summary login now takes a bot's name, the no-code scope sentence matches the workflow's text at `workflows/redline-loop.js` 1470, the issue test drops the Where item, pending reviews are left out, and the six subcommands make their temp files in a scratch folder their trap removes, with the header, `docs/scripts.md` and the standards kept in step. The recheck of those fixes found no bug they introduced. All three findings come from the coverage pass and sit in text the PR wrote before round 1. The version string 0.5.3 was already merged once with #155's code. Two upgrade and limits lists leave out a form the code still reads or prints. This repository has no scheduled or queued work.",
+  "findings": [
+    {
+      "id": "R2-1",
+      "file": ".claude-plugin/plugin.json",
+      "line": 4,
+      "side": "RIGHT",
+      "category": "correctness",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "0.5.3 was already merged with other code, so an install from that merge never moves to this one",
+      "description": "This pull request ships `0.5.3`: `.claude-plugin/plugin.json` line 4, `.claude-plugin/marketplace.json` line 11 and `REDLINE_VERSION` at `workflows/redline-loop.js` line 24. That same string was already on `main`. #155 merged it at 538f5e4 (2026-12-03 07:39), and the #156 revert took it back to 0.5.2 at d9eb5e2 (08:48). #155's `scripts/redline-gh.sh` is 6ba83be's, so it has none of R1-1 to R1-5 (5b29391, 9c12ff9, 8bf58de, cd31565, 7b5a966).\n\n`agent-os/standards/process/release.md` line 9 covers this case. Claude Code moves an install on the manifest's `version`, so an install that updated from a merge stays on those files while later PRs keep the version string, since `claude plugin update` finds nothing to move to. Line 6 says the #135 relaunch check compares `args.launch.version` with the constant, so it compares the string only.\n\nThe round 1 spec kept the version because the PR had bumped it once (`agent-os/specs/2026-12-03-0856-157-review-round-1/shape.md`, answer 12, and line 277). It does not mention #155's merge.\n\nWhat breaks: an install that updated to 0.5.3 during those 69 minutes, and has not updated since, keeps #155's script after this merges. It keeps the R1-1 to R1-5 behaviours:\n- a summary for a bot's review is unmarked and not counted;\n- an older review of a round after a no-code round is not read as Redline's;\n- `defer` misses an older issue for a finding with no file;\n- `pr-comments` prints a pending review.\n\nA run launched under #155's build is also not refused when it is relaunched under this one.\n\nConditions: some install updated, by hand or by auto-update, inside that window and has not updated since. This machine's plugin cache holds no 0.5.3 directory, and every `redline@redline` install in `~/.claude/plugins/installed_plugins.json` is 0.5.2 or older. Other machines cannot be checked from here. The cause is the version line this pull request changed, not the round 1 fixes.",
+      "proposedFix": "Bump `.claude-plugin/plugin.json`, the marketplace entry in `.claude-plugin/marketplace.json` and `REDLINE_VERSION` in `workflows/redline-loop.js` to `0.5.4` together, as a patch. Rename the `docs/upgrading.md` section and the other `0.5.3` mentions this PR adds, or add one line there saying 0.5.4 carries the round 1 fixes over the 0.5.3 build #155 merged and #156 reverted.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R2-2",
+      "file": "README.md",
+      "line": 137,
+      "side": "RIGHT",
+      "category": "nit",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "Known limits leaves the reply posted as a PR comment out of the whole lines that make an unmarked post Redline's",
+      "description": "README Known limits (line 137) lists the whole lines that still make a post with no marker Redline's. The list in parentheses names a review, a reply in a thread, a summary and an issue. It leaves out the reply posted as a PR comment, which the code still accepts by its first two lines alone:\n- `opening(\"comment\")` (`scripts/redline-gh.sh` 324-325) gives `body-reply` when line 3 is empty, with no marker;\n- `pass_in_comment` (369-373) then reads the pass number off line 4;\n- `prior-findings` takes an issue comment as a body finding's reply by its line-1 marker and line-2 header alone (line 912).\n\nSo a teammate's PR comment that opens `<!-- redline:H1-2 -->`, then `**H1-2** · …`, an empty line and `Redline human review 5: …` is counted by `last-human-review` as pass 5.\n\n`docs/running.md` line 306 lists this form, and so does the PR description. The README is the list the handoff links. The same list in `agent-os/standards/scripts/bash-conventions.md` (the #146 sentence, `a post with no marker counts only by the workflow's whole lines (…)`) leaves it out too.\n\nThe omission came with the PR's own text; the round 1 fix only reworded the issue item on this line.",
+      "proposedFix": "Update the README's Known limits item \"A post with no marker that holds Redline's whole lines\": add \"a reply posted as a PR comment: its finding's marker and its header\" to the list in parentheses. Make the same addition to the list in `agent-os/standards/scripts/bash-conventions.md`.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R2-3",
+      "file": "docs/upgrading.md",
+      "line": 92,
+      "side": "RIGHT",
+      "category": "nit",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "\"0.5.2 on what 0.5.3 posts\" leaves out that 0.5.2's pr-comments prints every marker",
+      "description": "The paragraph says one thing differs when 0.5.2 reads a 0.5.3 post: a thread reply's marker in `prior-findings` and `review-comments`. It leaves out `pr-comments`.\n\nIn 0.5.2 that subcommand is `gh pr view \"$1\" --comments` (`git show origin/main:scripts/redline-gh.sh`, lines 566-570). gh's text prints each body raw. This PR measured its own printer, which prints `.body` minus the marker, as byte-identical to gh's text on 46 pull requests whose body replies open with `<!-- redline:R… -->` (header, `scripts/redline-gh.sh` 760-762).\n\nSo a 0.5.2 run on a PR that 0.5.3 has posted to shows its agents every marker 0.5.3 writes there:\n- `<!-- redline:review -->` on line 2 of each review;\n- `handoff`, `cap` and `summary` on line 2 of those comments;\n- `<!-- redline:reply -->` on line 3 of each reply posted as a PR comment.\n\n0.5.2's `agents/redline-reviewer.md`, `redline-shaper.md` and `redline-github.md` all read `pr-comments`.\n\n`agent-os/standards/process/docs-gate.md` line 22 asks this section's other direction to name every form the new release posts that the older reader cannot read. The paragraph's own test of a thread reply (an agent sees the marker line) applies to these too. The paragraph is the PR's own text; the round 1 fixes did not touch it.",
+      "proposedFix": "Update `docs/upgrading.md`, section \"Two Redline versions on one pull request (0.5.3, #146)\", paragraph \"0.5.2 on what 0.5.3 posts\". Add `pr-comments`: 0.5.2 prints gh's own text, so its reviewer, shaper and GitHub agent see each review's, handoff's, cap comment's and summary's marker on line 2, and a body reply's on line 3. Reword \"One thing differs\" to fit.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    }
+  ],
+  "coverage": {
+    "head": "5d5e9bcf6b6ff6bef30de91c2f52b863785ff48f",
+    "candidates": 3,
+    "counts": {
+      "verified": 3,
+      "unconfirmed": 0,
+      "refuted": 0,
+      "duplicate": 0,
+      "settled": 0,
+      "known": 0
+    },
+    "accounting": [
+      {
+        "index": 1,
+        "outcome": "verified",
+        "ref": "R2-1"
+      },
+      {
+        "index": 2,
+        "outcome": "verified",
+        "ref": "R2-3"
+      },
+      {
+        "index": 3,
+        "outcome": "verified",
+        "ref": "R2-2"
+      }
+    ],
+    "list": [
+      {
+        "index": 1,
+        "file": ".claude-plugin/plugin.json",
+        "line": 4,
+        "summary": "This PR ships version 0.5.3 again, but 0.5.3 is already a merged version with different code. PR #155 put 0.5.3 on main from 07:39 to 08:48 on 2026-12-03, before #156 reverted it, and its `redline-gh.sh` lacks R1-1 to R1-5. `agent-os/standards/process/release.md` line 9 says an install that updated from such a merge stays on those files while later PRs keep the version string, because `claude plugin update` finds nothing to move to. The round 1 spec kept 0.5.3 because the PR bumped it once (answer 12 of `agent-os/specs/2026-12-03-0856-157-review-round-1/shape.md`) and did not weigh #155's merge. The same string is in `.claude-plugin/marketplace.json` line 11 and `REDLINE_VERSION` at `workflows/redline-loop.js` line 24. Fix: bump all three to 0.5.4. Add a line to `docs/upgrading.md` saying 0.5.4 carries the round 1 fixes over the 0.5.3 build #155 merged.",
+        "failure_scenario": "An install that updated during #155's window is on 0.5.3 without R1-1 to R1-5. After this PR merges, `claude plugin update redline@redline` sees 0.5.3 and does nothing, so the install keeps the old behaviour. A human review summary for a bot's review is posted with no marker and not counted, so the next pass reuses its number. An older review of a round after one that changed no code is not read as Redline's, so `last-round` undercounts and a fresh launch posts a duplicate `Redline round N`. `defer` misses an older issue for a finding with no file and opens a second one. `pr-comments` shows a pending review. Also, a run launched from #155's build (for example from a checkout loaded in place) is not refused when relaunched on this build: #135's check compares only the version string, which matches, though `redline-gh.sh` changed."
+      },
+      {
+        "index": 2,
+        "file": "docs/upgrading.md",
+        "line": 92,
+        "summary": "The paragraph \"0.5.2 on what 0.5.3 posts\" says the one difference is a thread reply's marker in `prior-findings` and `review-comments`. It leaves out `pr-comments`. In 0.5.2 that subcommand is gh's own text, which prints every body raw, so 0.5.2 shows its agents each marker 0.5.3 writes: `<!-- redline:review -->`, `handoff`, `cap`, `summary`, and the `<!-- redline:reply -->` on line 3 of a reply posted as a PR comment. `agent-os/standards/process/docs-gate.md` line 22 asks this section to name every form the new release posts that the older reader cannot read, and the #146 spec's two-version table never ran 0.5.2's `pr-comments`. Fix: add `pr-comments` to the paragraph, saying which marker lines 0.5.2 prints there and to whom (the reviewer and the GitHub agent).",
+        "failure_scenario": "A 0.5.2 run on a PR that 0.5.3 has posted to runs `pr-comments`, as its reviewer's known-finding check and its GitHub agent's checks do. It prints `<!-- redline:review -->` under each Redline review's first line and the reply marker on line 3 of each body reply. The upgrade doc says no reader but `prior-findings` and `review-comments` hands a marker on, so a reader of the doc is misinformed about what the older release shows its agents."
+      },
+      {
+        "index": 3,
+        "file": "README.md",
+        "line": 137,
+        "summary": "The README's Known limits item lists the whole lines that still make an unmarked post Redline's, and it leaves out the reply posted as a PR comment. That reply is still told by its first two lines alone, the finding's marker and its header. `prior-findings` takes such an issue comment as the finding's reply without asking for the line-3 marker, and `last-human-review` (`pass_in_comment`) accepts an empty third line, so the reply's own marker proves nothing there. `docs/running.md` lists this case; the README, which the handoff links, does not. Fix: add \"a reply posted as a PR comment: its finding's marker and its header\" to the parenthetical list.",
+        "failure_scenario": "A teammate's PR comment that opens `<!-- redline:H1-2 -->`, then `**H1-2** · from review 7 by @x`, an empty line and `Redline human review 5: …` is counted by `last-human-review` as pass 5, with no marker. A comment with the same first two lines for an R finding is taken by `prior-findings` as that finding's reply. A teammate reading Known limits after the handoff is told only reviews, thread replies, summaries and issues can be copied this way."
+      }
+    ]
+  }
+}
