@@ -1,0 +1,87 @@
+{
+  "round": 3,
+  "reviewed": "fix-diff",
+  "range": {
+    "from": "5d5e9bcf6b6ff6bef30de91c2f52b863785ff48f",
+    "to": "7523c4cd948fdf4fb11ff037f9530fc8f86bae66"
+  },
+  "summary": "The round 2 fixes do what they say. The version moves to 0.5.4 in the manifest, the marketplace entry and the workflow constant together. `docs/upgrading.md` explains 0.5.3's hour on `main` and adds what 0.5.2's `pr-comments` shows its agents. The README and the bash standard now list the reply posted as a PR comment among the whole lines, and the loop test's statement checks still find their words. The recheck of the fix diff found no bug it introduced. Both findings are nits from the coverage pass, in docs this pull request wrote before round 1, where a sentence about what the marker does says less than the code does: a reply's first line break can split a link or emphasis, and a teammate's comment that copies a summary's opening still counts as a pass. This repository has no scheduled or queued work.",
+  "findings": [
+    {
+      "id": "R3-1",
+      "file": "README.md",
+      "line": 141,
+      "side": "RIGHT",
+      "category": "nit",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "The marker between a reply's first two lines breaks a link or emphasis that spans them, not only the paragraph",
+      "description": "README Known limits (line 141) and `docs/running.md` (\"The marker\", line 301) say the only layout cost of the reply's marker is a paragraph break under a reply whose free text runs on to a second line. That understates what the break does.\n\nHow the lines are built:\n- `replyBody` (`workflows/redline-loop.js` 2249) passes a decline's reason, and the other free texts, as `said`.\n- `postedSentence` (2017) puts the first line of a text of several lines on the workflow's line through `postedBlock(text, { inline: true })`.\n- `escaped` (1616-1618) escapes only `&`, `<` and an `@` before a letter or a digit, so `[`, `*`, `_` and `~` stay live.\n- `reply` (`scripts/redline-gh.sh` 1110) runs `mark(\"reply\")`, which puts `<!-- redline:reply -->` at index 1 (`slot`, line 312; `mark`, line 334), between the text's first and second lines.\n\nThe #146 spec measured the result through the markdown endpoint: the two lines become two paragraphs (`shape.md` 241). CommonMark parses inline content inside one block, so a link, bold, italics or strikethrough that opens on line 1 and closes on line 2 no longer pairs.\n\nI ran the library on `Redline round 1: declined: the filter lives in [the` + newline + `query scope](https://example.com/x) and **not in` + newline + `the controller**.`. `mark(\"reply\")` returns the body with the marker between `[the` and `query scope](https://example.com/x)`. 0.5.2 posted those two lines as one paragraph, where GitHub shows a link. Now line 1 shows a literal `[the`, and the next paragraph shows `query scope](` before the URL. Only a construct across the first line break is affected: the bold across lines 3 and 4 still pairs.\n\nConditions: a free text of several lines whose first line break falls inside an inline construct. The PR notes that none of the 440 real replies has free text of several lines.\n\nThe cause is in this pull request's code (the marker's slot and the two doc sentences), not in round 2's fixes.",
+      "proposedFix": "Either state the cost in README Known limits item \"A reply whose free text runs on to a second line\" and in `docs/running.md`, \"The marker\": a link or emphasis across the first line break shows as its raw characters. Or have `postedSentence` start a reply's free text of several lines in a paragraph of its own, after the workflow's words, so nothing spans the marker. Add a loop-test case that posts such a reply through the fake `gh` and checks that the line after the marker opens a paragraph.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R3-2",
+      "file": "docs/running.md",
+      "line": 292,
+      "side": "RIGHT",
+      "category": "nit",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "\"last-human-review counts no pass from it\" is false for a teammate's comment that opens as a summary",
+      "description": "`docs/running.md` line 292 says a teammate's comment that opens with the workflow's own words is theirs, and that `last-human-review` counts no pass from it. For the summary's opening the code does count it.\n\nIn `pass_in_comment` (`scripts/redline-gh.sh` 369-373), the pass comes from `opening(\"comment\")`, which gives `summary` for any first line matching `^Redline human review [0-9]+ · review by @[^ ]*: ` (line 323). The marker on line 2 is never read. So for this reader:\n- a teammate's PR comment with that opening counts;\n- a real summary that carries `<!-- redline:summary -->` is told by the same opening alone.\n\nI ran the library:\n- `Redline human review 3 · review by @sam: two things I'd change before merge`, with no marker: `pass_in_comment` is 3 and `marked` is null.\n- The same line with the summary marker on line 2: 3.\n- `Redline human review 4 what I think`, the #146 shape: null.\n\nSo a teammate's comment that copies the summary's whole opening makes `last-human-review` print 3, and the next `/redline:redline-revise <pr> review ...` numbers itself pass 4.\n\nThe narrower #146 shape is fixed. What remains is the case the PR's design keeps on purpose: an unmarked summary is told by its opening (`docs/running.md` 307, README Known limits 137 \"a summary's opening\", the #146 spec decision 11). Line 292 states the general rule without that exception, and for the summary the exception is the whole of what a teammate's text needs. R2-2 fixed the list of whole lines in the README and the standard, but not this sentence. No open issue tracks it.",
+      "proposedFix": "Update `docs/running.md`, \"What each reader takes\", the paragraph at line 292. Qualify the sentence with the exception for a post with no marker, for example: \"... `last-human-review` counts no pass from it, unless it copies a summary's whole opening, `Redline human review N · review by @<login>: `, which is how a summary posted before the marker is told (see \\\"A post with no marker\\\" below) ...\". Or narrow the sentence so it names that exception for each reader.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    }
+  ],
+  "coverage": {
+    "head": "7523c4cd948fdf4fb11ff037f9530fc8f86bae66",
+    "candidates": 2,
+    "counts": {
+      "verified": 2,
+      "unconfirmed": 0,
+      "refuted": 0,
+      "duplicate": 0,
+      "settled": 0,
+      "known": 0
+    },
+    "accounting": [
+      {
+        "index": 1,
+        "outcome": "verified",
+        "ref": "R3-1"
+      },
+      {
+        "index": 2,
+        "outcome": "verified",
+        "ref": "R3-2"
+      }
+    ],
+    "list": [
+      {
+        "index": 1,
+        "file": "README.md",
+        "line": 141,
+        "summary": "Putting the marker between a thread reply's first and second lines can break formatting, not just add a paragraph break as the README (line 141) and docs/running.md say. If the free text has a link, bold/italics or strikethrough that runs across that first line break, the reply now shows the raw characters. `mark(\"reply\")` (scripts/redline-gh.sh 334) puts `<!-- redline:reply -->` at index 1, and an HTML comment line ends the paragraph in CommonMark. Fix: say so in Known limits and docs/running.md ('The marker'), or have `postedBlock` start the free text after its first line in a paragraph of its own so nothing spans the marker.",
+        "failure_scenario": "The shaper's decline reason is \"the filter lives in [the\\nquery scope](https://example.com/x)\". replyBody writes `Redline round 1: declined: the filter lives in [the` / `query scope](https://example.com/x) · decided by: redline`. `reply` posts it with `<!-- redline:reply -->` between those two lines, so GitHub shows a literal `[the` and `query scope](https://…)` where 0.5.2 showed a link. The same happens to `**…**`, `*…*` and `~~…~~` that span the line."
+      },
+      {
+        "index": 2,
+        "file": "scripts/redline-gh.sh",
+        "line": 371,
+        "summary": "`last-human-review` still counts a pass from a teammate's PR comment that starts like Redline's summary. The summary is the one kind with no extra lines to check besides its opening, and `pass_in_comment` (371) only calls `opening(\"comment\")` (323); it never checks the `<!-- redline:summary -->` marker the script now writes. docs/running.md 292 says `last-human-review` counts no pass from a teammate's comment that opens with the workflow's own words, but for this shape it still does. The README lists 'a summary's opening' as a whole-line test and round 1's notes mention it in passing; no open issue tracks it. Fix: narrow the docs/running.md 292 sentence and the header's last-human-review entry (line 166) to exclude the summary, or require the marker when the PR already has Redline posts that carry one.",
+        "failure_scenario": "A teammate posts a PR comment `Redline human review 3 · review by @sam: two things I'd change before merge`. `pass_in_comment` returns 3, so `last-human-review` prints 3 and the next `/redline:redline-revise <pr> review …` is numbered pass 4, skipping a number. `pr-comments` shows the comment as written. A real 0.5.4 summary is told apart by the same opening only, so the marker on it changes nothing for this reader."
+      }
+    ]
+  }
+}

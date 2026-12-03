@@ -1,0 +1,1 @@
+Redline round 3: fixed in 00b23bd (redline: R3-1 say a link or emphasis across a reply's first line break is expected to show its marks as typed, in Known limits and docs/running.md (#146)). · decided by: redline

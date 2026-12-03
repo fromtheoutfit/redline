@@ -1,0 +1,1 @@
+Redline round 2: fixed in 504e714 (redline: R2-3 say that 0.5.2's pr-comments shows its agents the marker 0.5.3 writes on a review, a comment and a reply posted as a PR comment (#146)). · decided by: redline

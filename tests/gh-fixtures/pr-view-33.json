@@ -1,0 +1,196 @@
+{
+  "comments": [
+    {
+      "author": {
+        "login": "author"
+      },
+      "authorAssociation": "MEMBER",
+      "body": "Redline handoff\n<!-- redline:handoff -->\n\nRedline ran 2 review rounds.",
+      "createdAt": "2026-12-02T10:50:00Z",
+      "includesCreatedEdit": false,
+      "isMinimized": false,
+      "minimizedReason": ""
+    },
+    {
+      "author": {
+        "login": "author"
+      },
+      "authorAssociation": "MEMBER",
+      "body": "<!-- redline:R1-2 -->\n**R1-2** · `assets/logo.png:1` · from the Redline round 1 review body\n<!-- redline:reply -->\nRedline round 1: fixed in 3456789 (redline: R1-2 drop it). · decided by: redline",
+      "createdAt": "2026-12-02T10:20:00Z",
+      "includesCreatedEdit": false,
+      "isMinimized": false,
+      "minimizedReason": ""
+    },
+    {
+      "author": {
+        "login": "marcamos"
+      },
+      "authorAssociation": "COLLABORATOR",
+      "body": "Looks fine. For the record, Redline writes this under its first line:\n\n```\n<!-- redline:handoff -->\n```",
+      "createdAt": "2026-12-02T10:30:00Z",
+      "includesCreatedEdit": false,
+      "isMinimized": false,
+      "minimizedReason": ""
+    },
+    {
+      "author": {
+        "login": "spammer"
+      },
+      "authorAssociation": "NONE",
+      "body": "Buy now.",
+      "createdAt": "2026-12-02T10:31:00Z",
+      "includesCreatedEdit": false,
+      "isMinimized": true,
+      "minimizedReason": "SPAM"
+    },
+    {
+      "author": {
+        "login": "author"
+      },
+      "authorAssociation": "MEMBER",
+      "body": "Redline stopped at the round cap\r\n<!-- redline:cap -->\r\n\r\nRedline reached its cap of 3 revise rounds.",
+      "createdAt": "2026-12-02T10:40:00Z",
+      "includesCreatedEdit": true,
+      "isMinimized": false,
+      "minimizedReason": ""
+    },
+    {
+      "author": {
+        "login": "author"
+      },
+      "authorAssociation": "MEMBER",
+      "body": "Redline human review 1 · review by @marcamos: fixed H1-1 in 1 commit (pushed).\n<!-- redline:summary -->",
+      "createdAt": "2026-12-02T11:30:00Z",
+      "includesCreatedEdit": false,
+      "isMinimized": false,
+      "minimizedReason": ""
+    },
+    {
+      "author": {
+        "login": "marcamos"
+      },
+      "authorAssociation": "COLLABORATOR",
+      "body": "Redline round 3\n<!-- redline:review -->\n\nA review's marker in a PR comment, where the script never writes one.",
+      "createdAt": "2026-12-02T11:40:00Z",
+      "includesCreatedEdit": false,
+      "isMinimized": false,
+      "minimizedReason": ""
+    },
+    {
+      "author": {
+        "login": "marcamos"
+      },
+      "authorAssociation": "COLLABORATOR",
+      "body": "Redline handoff\n\n<!-- redline:handoff -->\n\nThe handoff's marker on the third line.",
+      "createdAt": "2026-12-02T11:41:00Z",
+      "includesCreatedEdit": false,
+      "isMinimized": false,
+      "minimizedReason": ""
+    },
+    {
+      "author": {
+        "login": "marcamos"
+      },
+      "authorAssociation": "COLLABORATOR",
+      "body": "<!-- redline:handoff -->\nRedline handoff\n\nThe handoff's marker on the first line.",
+      "createdAt": "2026-12-02T11:42:00Z",
+      "includesCreatedEdit": false,
+      "isMinimized": false,
+      "minimizedReason": ""
+    },
+    {
+      "author": {
+        "login": "author"
+      },
+      "authorAssociation": "MEMBER",
+      "body": "<!-- redline:R1-3 -->\r\n**R1-3** · `app/a.php:5` · from the Redline round 1 review body\r\n<!-- redline:reply -->\r\nRedline round 1: declined: with GitHub's line ends. · decided by: redline",
+      "createdAt": "2026-12-02T12:00:00Z",
+      "includesCreatedEdit": true,
+      "isMinimized": false,
+      "minimizedReason": ""
+    }
+  ],
+  "reviews": [
+    {
+      "author": {
+        "login": "author"
+      },
+      "authorAssociation": "MEMBER",
+      "body": "Redline round 1\n<!-- redline:review -->\n\nReviewed the whole pull request.\n\nNo findings.",
+      "submittedAt": "2026-12-02T10:00:00Z",
+      "includesCreatedEdit": false,
+      "state": "COMMENTED"
+    },
+    {
+      "author": {
+        "login": "author"
+      },
+      "authorAssociation": "MEMBER",
+      "body": "",
+      "submittedAt": "2026-12-02T10:10:00Z",
+      "includesCreatedEdit": false,
+      "state": "COMMENTED"
+    },
+    {
+      "author": {
+        "login": "marcamos"
+      },
+      "authorAssociation": "COLLABORATOR",
+      "body": "",
+      "submittedAt": "2026-12-02T11:00:00Z",
+      "includesCreatedEdit": false,
+      "state": "APPROVED"
+    },
+    {
+      "author": {
+        "login": "marcamos"
+      },
+      "authorAssociation": "COLLABORATOR",
+      "body": "Please split this file.",
+      "submittedAt": "2026-12-02T10:45:00Z",
+      "includesCreatedEdit": false,
+      "state": "CHANGES_REQUESTED"
+    },
+    {
+      "author": {
+        "login": "marcamos"
+      },
+      "authorAssociation": "COLLABORATOR",
+      "body": "Redline handoff\n<!-- redline:handoff -->\n\nThe handoff's marker in a review, where the script never writes one.",
+      "submittedAt": "2026-12-02T11:50:00Z",
+      "includesCreatedEdit": false,
+      "state": "COMMENTED"
+    },
+    {
+      "author": {
+        "login": "marcamos"
+      },
+      "authorAssociation": "COLLABORATOR",
+      "body": "Withdrawn.",
+      "submittedAt": "2026-12-02T09:00:00Z",
+      "includesCreatedEdit": false,
+      "state": "DISMISSED"
+    },
+    {
+      "author": {
+        "login": "author"
+      },
+      "authorAssociation": "MEMBER",
+      "body": "",
+      "submittedAt": null,
+      "includesCreatedEdit": false,
+      "state": "PENDING"
+    },
+    {
+      "author": {
+        "login": "author"
+      },
+      "authorAssociation": "MEMBER",
+      "body": "Draft, not submitted: the cache key still looks wrong.",
+      "submittedAt": null,
+      "includesCreatedEdit": false,
+      "state": "PENDING"
+    }
+  ]
+}
