@@ -1,0 +1,16 @@
+[
+  {
+    "id": 71,
+    "user": {
+      "login": "marcamos"
+    },
+    "body": "**R1-2** · `assets/logo.png:1` · from the Redline round 1 review body\n\nRedline round 1: fixed in abcdef0, I pushed it myself. · decided by: redline"
+  },
+  {
+    "id": 72,
+    "user": {
+      "login": "marcamos"
+    },
+    "body": "```\n<!-- redline:R1-2 -->\n**R1-2** · `assets/logo.png:1` · from the Redline round 1 review body\n<!-- redline:reply -->\nRedline round 1: fixed in abcdef0 · decided by: redline\n```"
+  }
+]
