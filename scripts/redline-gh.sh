@@ -241,9 +241,10 @@
 #                                  line, empty lines aside, since a line above it can be free
 #                                  text, #88) and that is Redline's (#146: its first line is
 #                                  <!-- redline:issue --> or, in one filed before 0.5.3, it holds
-#                                  the three items of a draft at line starts, "- **Where:** ",
+#                                  the Why and Proposed fix items of a draft at line starts,
 #                                  "- **Why it is not fixed in #<n>:** " and "- **Proposed fix:**
-#                                  ") is looked up, recorded and
+#                                  "; the Where item is not read, since a draft has one only for
+#                                  a finding with a file, #157, R1-3) is looked up, recorded and
 #                                  printed; else the issue is opened, its body <!-- redline:issue
 #                                  --> and then the draft's (#146), and recorded as {where:
 #                                  "issue", number, url, path}. Each entry is merged into the
@@ -368,11 +369,12 @@ def pass_in_comment:
       elif $kind == "body-reply" then ([($l[3] // "") | capture("^Redline human review (?<n>[0-9]+):") | .n | tonumber] | first)
       else null end;
 # Whose an issue is (#146): one that opens with the issue's marker, or, with no marker, one that
-# holds the three items every drafted issue has, each at the start of a line, which is what tells
-# an issue filed before the marker existed.
+# holds the Why and Proposed fix items every drafted issue has, each at the start of a line, which
+# is what tells an issue filed before the marker existed. The Where item is not read: a draft has
+# one only for a finding with a file (#157, R1-3).
 def whole_issue:
     ((.body // "") | split("\n") | map(bare)) as $l
-    | any($l[]; startswith("- **Where:** ")) and any($l[]; test("^- \\*\\*Why it is not fixed in #[0-9]+:\\*\\* ")) and any($l[]; startswith("- **Proposed fix:** "));
+    | any($l[]; test("^- \\*\\*Why it is not fixed in #[0-9]+:\\*\\* ")) and any($l[]; startswith("- **Proposed fix:** "));
 def redline_issue: ((.body // "") | marked) == "issue" or whole_issue;
 JQ
 

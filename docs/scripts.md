@@ -251,9 +251,10 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  line, empty lines aside, since a line above it can be free
 #                                  text, #88) and that is Redline's (#146: its first line is
 #                                  <!-- redline:issue --> or, in one filed before 0.5.3, it holds
-#                                  the three items of a draft at line starts, "- **Where:** ",
+#                                  the Why and Proposed fix items of a draft at line starts,
 #                                  "- **Why it is not fixed in #<n>:** " and "- **Proposed fix:**
-#                                  ") is looked up, recorded and
+#                                  "; the Where item is not read, since a draft has one only for
+#                                  a finding with a file, #157, R1-3) is looked up, recorded and
 #                                  printed; else the issue is opened, its body <!-- redline:issue
 #                                  --> and then the draft's (#146), and recorded as {where:
 #                                  "issue", number, url, path}. Each entry is merged into the

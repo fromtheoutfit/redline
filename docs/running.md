@@ -305,7 +305,7 @@ The GitHub agent posts through `redline-gh.sh` ([scripts.md](scripts.md)), and f
   - a reply in a thread: it opens `Redline round N: ` or `Redline human review N:` and holds `· decided by: `;
   - a reply posted as a PR comment: its finding's marker on line 1 and its header on line 2, as before;
   - a summary: it opens `Redline human review N · review by @<login>: `;
-  - an issue: it ends with the draft's last line and holds the `Where`, `Why it is not fixed` and `Proposed fix` items, each at the start of a line.
+  - an issue: it ends with the draft's last line and holds the `Why it is not fixed` and `Proposed fix` items, each at the start of a line (a draft has a `Where` item only for a finding with a file, so that one is not read).
 
   **Posting by hand.** Post a reply or a comment for Redline through the script (`redline-gh.sh reply <pr> <comment-id> <file>`, `redline-gh.sh comment <pr> <file>`): a file that opens as the workflow's does gets its marker, and one that opens otherwise is posted as written, with one line on stderr saying so. A reply posted another way is Redline's only when it holds the whole lines above (see Known limits in the README).
 - The `comments[].id` values printed by `post-review` are what `reply` takes; keep them in the round's record. The `id` each `reply` prints is kept too: Finish's sweep names a thread by that pair, and `resolve-threads` resolves nothing with a comment that is not one of them.

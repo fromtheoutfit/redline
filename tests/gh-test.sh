@@ -1448,9 +1448,11 @@ gh last-human-review 99 >/dev/null 2>&1; is "whose comment: last-human-review ex
 echo "# whose an issue is: defer's lookup (#146)"
 # The lookup takes an issue for the filed one when its last line is the draft's and the issue is
 # Redline's: its first line is the marker defer writes, or, with no marker (an issue a release
-# before 0.5.3 filed), it holds the three items every draft has. looked <body> runs defer for R2-3
-# with one existing issue, #88, of that body, and prints what defer printed and what it called:
-# "[88,true] list " when the issue was taken, "[123,false] list create " when one was opened.
+# before 0.5.3 filed), it holds the Why and Proposed fix items every draft has (the Where item,
+# which a draft has only for a finding with a file, is not read; #157, R1-3). looked <body> runs
+# defer for R2-3 with one existing issue, #88, of that body, and prints what defer printed and what
+# it called: "[88,true] list " when the issue was taken, "[123,false] list create " when one was
+# opened.
 looked() {
     rm -f "$LOG" "$D/look.json"
     jq -n --arg body "$1" '[{number: 88, url: "https://github.com/o/r/issues/88", body: $body}]' > "$PAGES/issues-list.json"
@@ -1466,12 +1468,13 @@ is "whose issue: the lookup takes the issue the script filed, by its marker: the
 is "whose issue: the same with GitHub's line ends" "$(looked "${FILED//$'\n'/$'\r\n'}")" "$TAKEN"
 is "whose issue: the same body without its marker is not Redline's, so the issue is opened" "$(looked "$(tail -n +2 <<<"$FILED")")" "$OPENED"
 is "whose issue, no marker: an issue that holds the three items and ends with the draft's last line is the filed one" "$(looked "The job retries at once."$'\n\n'"$THREE"$'\n\n'"$LAST")" "$TAKEN"
-is "whose issue, no marker: without the Where item it is not" "$(looked "The job retries at once."$'\n\n'"$(sed -n '2p;3p' <<<"$THREE")"$'\n\n'"$LAST")" "$OPENED"
+is "whose issue, no marker: without the Where item, which a draft has only for a finding with a file, it is the filed one (#157, R1-3)" "$(looked "The job retries at once."$'\n\n'"$(sed -n '2p;3p' <<<"$THREE")"$'\n\n'"$LAST")" "$TAKEN"
 is "whose issue, no marker: nor without the Why item" "$(looked "The job retries at once."$'\n\n'"$(sed -n '1p;3p' <<<"$THREE")"$'\n\n'"$LAST")" "$OPENED"
 is "whose issue, no marker: nor without the Proposed fix item" "$(looked "The job retries at once."$'\n\n'"$(sed -n '1p;2p' <<<"$THREE")"$'\n\n'"$LAST")" "$OPENED"
-is "whose issue, no marker: an item counts only at the start of a line: the Where item after other words" "$(looked "The job retries at once."$'\n\n'"$(sed '1s/^/See /' <<<"$THREE")"$'\n\n'"$LAST")" "$OPENED"
+is "whose issue, no marker: the Where item is not read, so one after other words does not stop it (#157, R1-3)" "$(looked "The job retries at once."$'\n\n'"$(sed '1s/^/See /' <<<"$THREE")"$'\n\n'"$LAST")" "$TAKEN"
 is "whose issue, no marker: the Why item after other words" "$(looked "The job retries at once."$'\n\n'"$(sed '2s/^/See /' <<<"$THREE")"$'\n\n'"$LAST")" "$OPENED"
 is "whose issue, no marker: the Proposed fix item after other words" "$(looked "The job retries at once."$'\n\n'"$(sed '3s/^/See /' <<<"$THREE")"$'\n\n'"$LAST")" "$OPENED"
+is "whose issue, no marker: a draft for a finding with no file, whose Why opens with a block, is the filed one (#157, R1-3)" "$(looked "The job retries at once."$'\n\n- **Why it is not fixed in #94:** \n\n  ```\n  retry()\n  ```\n- **Proposed fix:** Back off.\n\n'"$LAST")" "$TAKEN"
 is "whose issue: a teammate's issue that ends with Redline's line is not the filed one (T1)" "$(looked "Follow-up to the queue work. The Redline item reads:"$'\n\n'"$LAST")" "$OPENED"
 is "whose issue: nor one that quotes the marker in a fenced block (T2)" "$(looked "Follow-up to the queue work. Redline files these as:"$'\n\n```\n<!-- redline:issue -->\n```\n\n'"$LAST")" "$OPENED"
 is "whose issue: nor one that leaves that fence open, the line inside it (T2 open)" "$(looked "Follow-up to the queue work. Redline files these as:"$'\n\n```\n<!-- redline:issue -->\n'"$LAST")" "$OPENED"
