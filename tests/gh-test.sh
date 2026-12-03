@@ -1236,6 +1236,16 @@ is "marker: the cap-hit comment carries its own" "$(posted_comment)" '"Redline s
 printf '%s\n' 'Redline human review 1 · review by @marcamos: fixed H1-1 in 1 commit (pushed).' > "$MK/summary.md"
 gh comment 20 "$MK/summary.md" >/dev/null
 is "marker: the one-line summary carries its own on line 2" "$(posted_comment)" '"Redline human review 1 · review by @marcamos: fixed H1-1 in 1 commit (pushed).\n<!-- redline:summary -->\n"'
+printf '%s\n' 'Redline human review 1 · review by @coderabbitai[bot]: fixed H1-1 in 1 commit (pushed).' > "$MK/summary-bot.md"
+gh comment 20 "$MK/summary-bot.md" >/dev/null 2>"$WORK/err"
+BOTSUM="$(posted_comment)"
+is "marker: a summary for a bot's review, whose login ends in [bot], carries its own on line 2 (#157, R1-1)" "$BOTSUM $(cat "$WORK/err")" '"Redline human review 1 · review by @coderabbitai[bot]: fixed H1-1 in 1 commit (pushed).\n<!-- redline:summary -->\n" '
+printf '%s\n' 'Redline human review 1 · review by @: fixed H1-1 in 1 commit (pushed).' > "$MK/summary-nobody.md"
+gh comment 20 "$MK/summary-nobody.md" >/dev/null 2>"$WORK/err"
+is "marker: so does one whose reviewer had no login (#157, R1-1)" "$(posted_comment) $(cat "$WORK/err")" '"Redline human review 1 · review by @: fixed H1-1 in 1 commit (pushed).\n<!-- redline:summary -->\n" '
+printf '%s\n' 'Redline human review 4 · review by @marcamos and @sam: two reviewers.' > "$MK/summary-two.md"
+gh comment 20 "$MK/summary-two.md" >/dev/null 2>"$WORK/err"
+is "marker: a login is one run with no space: a first line naming two is no summary (#157, R1-1)" "$(posted_comment) $(grep -c "$UNMARKED" "$WORK/err")" '"Redline human review 4 · review by @marcamos and @sam: two reviewers.\n" 1'
 printf '%s\n' '<!-- redline:R1-3 -->' '**R1-3** · `app/gone.php:2` · from the Redline round 1 review body' '' 'Redline round 1: fixed in 3456789 (redline: R1-3 drop it). · decided by: redline' > "$MK/body-reply.md"
 gh comment 20 "$MK/body-reply.md" >/dev/null 2>"$WORK/err"
 is "marker: a reply posted as a PR comment carries it on line 3, in place of the empty line, so the reply stays line 4" "$(posted_comment) $(cat "$WORK/err")" '"<!-- redline:R1-3 -->\n**R1-3** · `app/gone.php:2` · from the Redline round 1 review body\n<!-- redline:reply -->\nRedline round 1: fixed in 3456789 (redline: R1-3 drop it). · decided by: redline\n" '
@@ -1410,6 +1420,14 @@ is "whose comment: beside them, what the pass answered stays answered and Redlin
 is "whose comment: last-human-review counts no pass from a teammate's inline comment, reply or PR comment, bare, with the marker in a fence left open, or behind a fence" "$(gh last-human-review 32)" "1"
 is "whose comment, no marker: a reply with the workflow's whole lines answers the comments before it, and the two that only open with its words are a teammate's" "$(picked 30 @marcamos)" '[[4011,4012],null,[49,50]]'
 is "whose comment, no marker: a pass that only a reply in a thread names is counted" "$(gh last-human-review 30)" "3"
+# PRs 34 and 35 (#157, R1-1): a human review pass over a bot's review that left no reply on the pull
+# request, so its summary alone names the pass: on 34 as the script posted it (BOTSUM, from the
+# writer's case above), on 35 as a release before 0.5.3 posted it, with no marker.
+echo '[]' > "$PAGES/comments-34.json"; echo '[]' > "$PAGES/comments-35.json"
+jq -n --argjson b "$BOTSUM" '[{id: 70, user: {login: "author"}, body: $b}]' > "$PAGES/issue-comments-34.json"
+jq -n --rawfile b "$MK/summary-bot.md" '[{id: 71, user: {login: "author"}, body: ($b | rtrimstr("\n"))}]' > "$PAGES/issue-comments-35.json"
+is "whose comment: a pass only its summary names, for a bot's review, is counted from the summary the script posted (#157, R1-1)" "$(gh last-human-review 34)" "1"
+is "whose comment, no marker: and from that summary as a release before 0.5.3 posted it (#157, R1-1)" "$(gh last-human-review 35)" "1"
 gh human-review 99 latest >/dev/null 2>&1; is "whose comment: a gh error exits 2" "$?" "2"
 gh last-human-review 99 >/dev/null 2>&1; is "whose comment: last-human-review exits 2 on one too" "$?" "2"
 

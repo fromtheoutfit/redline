@@ -304,7 +304,9 @@ read -r -d '' MARKS <<'JQ' || true
 def marker($kind): "<!-- redline:" + (if $kind == "body-reply" then "reply" else $kind end) + " -->";
 def bare: sub("\r$"; "");
 def slot($kind): if $kind == "issue" then 0 elif $kind == "body-reply" then 2 else 1 end;
-# The kind a body's lines open as where $where posts them, or null.
+# The kind a body's lines open as where $where posts them, or null. A summary's login is any run
+# with no space: every login the script prints for a review, a bot's name[bot] and none included
+# (#157, R1-1).
 def opening($where):
     ((.[0] // "") | bare) as $a | ((.[1] // "") | bare) as $b | ((.[2] // "") | bare) as $c
     | if $where == "review" then (if ($a | test("^Redline round [0-9]+$")) then "review" else null end)
@@ -312,7 +314,7 @@ def opening($where):
       elif $where == "comment" then
           (if $a == "Redline handoff" then "handoff"
            elif $a == "Redline stopped at the round cap" then "cap"
-           elif ($a | test("^Redline human review [0-9]+ · review by @[A-Za-z0-9_-]+: ")) then "summary"
+           elif ($a | test("^Redline human review [0-9]+ · review by @[^ ]*: ")) then "summary"
            elif (([$a | capture("^<!-- redline:(?<id>[RH][0-9]+-[0-9]+) -->$") | .id] | first) as $id
                  | $id != null and ($b | startswith("**" + $id + "** · ")) and ($c == "" or $c == marker("body-reply"))) then "body-reply"
            else null end)
