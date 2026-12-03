@@ -740,6 +740,11 @@ case "$cmd" in
     diff)
         [[ $# -eq 1 ]] || usage
         need_int "$1" "pr number"
+        # pr_files' temp file is made in one folder the EXIT trap removes, so an interrupt while
+        # the files are read leaves none behind (#157, R1-4).
+        scratch="$(mktemp -d "${TMPDIR:-/tmp}/redline-gh.XXXXXX")"
+        trap 'rm -rf "$scratch"' EXIT
+        TMPDIR="$scratch"
         all="$(pr_files "$1")"
         synthesize_diff <<<"$all"
         ;;
@@ -775,6 +780,11 @@ case "$cmd" in
     files)
         [[ $# -eq 1 ]] || usage
         need_int "$1" "pr number"
+        # pr_files' temp file is made in one folder the EXIT trap removes, so an interrupt while
+        # the files are read leaves none behind (#157, R1-4).
+        scratch="$(mktemp -d "${TMPDIR:-/tmp}/redline-gh.XXXXXX")"
+        trap 'rm -rf "$scratch"' EXIT
+        TMPDIR="$scratch"
         all="$(pr_files "$1")"
         jq '[.[].filename]' <<<"$all"
         ;;
@@ -807,6 +817,11 @@ case "$cmd" in
         # The round is the first line of a review that is Redline's (#146), where the workflow
         # writes it (#88). A later line can be free text, and so can a first line that only
         # opens with the words.
+        # redline_rounds' temp files are made in one folder the EXIT trap removes, so an interrupt
+        # while the lists are read leaves none behind (#157, R1-4).
+        scratch="$(mktemp -d "${TMPDIR:-/tmp}/redline-gh.XXXXXX")"
+        trap 'rm -rf "$scratch"' EXIT
+        TMPDIR="$scratch"
         rounds="$(redline_rounds "$1")" || exit 2
         if jq -e --arg round "$2" 'index($round | tonumber) != null' <<<"$rounds" >/dev/null; then
             exit 0
@@ -817,6 +832,11 @@ case "$cmd" in
     last-round)
         [[ $# -eq 1 ]] || usage
         need_int "$1" "pr number"
+        # redline_rounds' temp files are made in one folder the EXIT trap removes, so an interrupt
+        # while the lists are read leaves none behind (#157, R1-4).
+        scratch="$(mktemp -d "${TMPDIR:-/tmp}/redline-gh.XXXXXX")"
+        trap 'rm -rf "$scratch"' EXIT
+        TMPDIR="$scratch"
         rounds="$(redline_rounds "$1")" || exit 2
         jq 'max // 0' <<<"$rounds"
         ;;
@@ -969,6 +989,11 @@ case "$cmd" in
     threads)
         [[ $# -eq 1 ]] || usage
         need_int "$1" "pr number"
+        # review_threads' temp file is made in one folder the EXIT trap removes, so an interrupt
+        # while the threads are read leaves none behind (#157, R1-4).
+        scratch="$(mktemp -d "${TMPDIR:-/tmp}/redline-gh.XXXXXX")"
+        trap 'rm -rf "$scratch"' EXIT
+        TMPDIR="$scratch"
         review_threads "$1" || exit 2
         ;;
 
@@ -1224,6 +1249,11 @@ case "$cmd" in
         pr_n="$1"
         shift
         for id in "$@"; do need_int "$id" "comment id"; done
+        # review_threads' temp file is made in one folder the EXIT trap removes, so an interrupt
+        # while the threads are read leaves none behind (#157, R1-4).
+        scratch="$(mktemp -d "${TMPDIR:-/tmp}/redline-gh.XXXXXX")"
+        trap 'rm -rf "$scratch"' EXIT
+        TMPDIR="$scratch"
         threads="$(review_threads "$pr_n")" || exit 2
         ids="$(jq -cn '$ARGS.positional | map(tonumber)' --args "$@")"
         # Which threads the ids name, and which of those to resolve: open and every comment one of

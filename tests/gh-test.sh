@@ -88,9 +88,9 @@
 # GH_FAKE_REFUSE_ALL=1, for every post, each body without its status field with
 # GH_FAKE_NO_STATUS=1, as a host may give it; a post it takes is served back as the pull
 # request's review comments, so the cases pin how many reviews were sent and what each one held.
-# With GH_FAKE_TMP_WATCH=<dir>, a files read logs to $PAGES/tmp-watch.log how many of the
-# script's temp files sit directly in <dir> while it is in flight, which is what an interrupt
-# then would leave behind (#112, R2-3).
+# With GH_FAKE_TMP_WATCH=<dir>, a files read, a reviews read or a review-threads query logs to
+# $PAGES/tmp-watch.log how many of the script's temp files sit directly in <dir> while it is in
+# flight, which is what an interrupt then would leave behind (#112, R2-3; #157, R1-4).
 # Runs in a throwaway repository under the system temp directory.
 #
 #   tests/gh-test.sh
@@ -298,6 +298,15 @@ cat > "$WORK/bin/gh" <<'SHIM'
 #!/usr/bin/env bash
 # fake gh for tests/gh-test.sh: fixtures from $PAGES, an old gh when GH_FAKE_OLD=1
 set -uo pipefail
+# GH_FAKE_TMP_WATCH=<dir>: how many of redline-gh.sh's temp files sit directly in <dir> while a
+# read is in flight, which is what an interrupt then would leave (#112, R2-3), logged on a files
+# read, a reviews read and a review-threads query (#157, R1-4).
+tmp_watch() {
+    [[ -n "${GH_FAKE_TMP_WATCH:-}" ]] || return 0
+    local f n=0
+    for f in "$GH_FAKE_TMP_WATCH"/redline-gh.*; do [[ -f "$f" ]] && n=$((n + 1)); done
+    printf '%s\n' "$n" >> "$PAGES/tmp-watch.log"
+}
 if [[ "${1:-}" == "--version" ]]; then echo "gh version 2.40.0 (2023-12-01)"; echo "https://github.com/cli/cli/releases/tag/v2.40.0"; exit 0; fi
 if [[ "${1:-}" == "pr" && "${2:-}" == "diff" ]]; then echo "could not find pull request diff: HTTP 406: Sorry, the diff exceeded the maximum number of files (300). Consider using 'List pull requests files' API or locally cloning the repository instead." >&2; exit 1; fi
 # gh issue (#95), the one write besides the thread mutation that is answered rather than refused.
@@ -375,6 +384,7 @@ if [[ "${1:-}" == "graphql" ]]; then
         jq -n --arg id "$thread" '{data: {resolveReviewThread: {thread: {id: $id, isResolved: true}}}}'
         exit 0
     fi
+    tmp_watch
     case "$number" in
         13) pages=("$PAGES/threads-13-page1.json" "$PAGES/threads-13-page2.json") ;;
         *) echo "fake gh: no thread fixture for PR $number" >&2; exit 1 ;;
@@ -429,13 +439,7 @@ fi
 if [[ "$slurp" == 1 && "${GH_FAKE_OLD:-0}" == 1 ]]; then echo "unknown flag: --slurp" >&2; exit 1; fi
 # Every read is logged, endpoint then header, so a case can pin how many calls a subcommand made.
 printf '%s\t%s\n' "$endpoint" "$header" >> "$PAGES/api.log"
-# GH_FAKE_TMP_WATCH=<dir>: on a files read, how many of redline-gh.sh's temp files sit directly
-# in <dir> while the call is in flight, which is what an interrupt then would leave (#112, R2-3).
-if [[ -n "${GH_FAKE_TMP_WATCH:-}" && "$endpoint" == */files ]]; then
-    n=0
-    for f in "$GH_FAKE_TMP_WATCH"/redline-gh.*; do [[ -f "$f" ]] && n=$((n + 1)); done
-    printf '%s\n' "$n" >> "$PAGES/tmp-watch.log"
-fi
+case "$endpoint" in */files|*/reviews) tmp_watch ;; esac
 # The whole-pull-request diff (#96): the pull request's own endpoint under the diff media type,
 # served from $PAGES/diff-<n>.txt. With no such file, or with GH_FAKE_DIFF_FAIL=1, it is refused
 # the way GitHub refuses a pull request over 300 files: the JSON on stdout, gh's line on stderr.
@@ -875,6 +879,22 @@ GH_FAKE_TMP_WATCH="$WORK/tmp-watch" TMPDIR="$WORK/tmp-watch" gh place 20 "$WORK/
 fresh_posts
 GH_FAKE_TMP_WATCH="$WORK/tmp-watch" TMPDIR="$WORK/tmp-watch" gh post-review 20 "$WORK/review-20-listed.json" >/dev/null 2>&1
 is "place and post-review: no temp file sits outside the scratch folder while the listing is read" "$(tr '\n' ' ' < "$PAGES/tmp-watch.log")" "0 0 "
+# has-review and last-round (#157, R1-4): redline_rounds' two temp files are made in the scratch
+# folder too, so none sits directly in the temp directory while the reviews are read.
+: > "$PAGES/tmp-watch.log"
+GH_FAKE_TMP_WATCH="$WORK/tmp-watch" TMPDIR="$WORK/tmp-watch" gh has-review 7 2 >/dev/null 2>&1
+GH_FAKE_TMP_WATCH="$WORK/tmp-watch" TMPDIR="$WORK/tmp-watch" gh last-round 7 >/dev/null 2>&1
+is "has-review and last-round: no temp file sits outside the scratch folder while the reviews are read (#157, R1-4)" "$(tr '\n' ' ' < "$PAGES/tmp-watch.log")" "0 0 "
+# diff, files, threads and resolve-threads (#157, R1-4): the temp file of pr_files and of
+# review_threads is made in the scratch folder too, so none sits directly in the temp directory
+# while the files are read or the threads are queried. resolve-threads is given a root without
+# its reply, a thread it skips, so it sends no mutation.
+: > "$PAGES/tmp-watch.log"
+GH_FAKE_TMP_WATCH="$WORK/tmp-watch" TMPDIR="$WORK/tmp-watch" gh diff 7 >/dev/null 2>&1
+GH_FAKE_TMP_WATCH="$WORK/tmp-watch" TMPDIR="$WORK/tmp-watch" gh files 7 >/dev/null 2>&1
+GH_FAKE_TMP_WATCH="$WORK/tmp-watch" TMPDIR="$WORK/tmp-watch" gh threads 13 >/dev/null 2>&1
+GH_FAKE_TMP_WATCH="$WORK/tmp-watch" TMPDIR="$WORK/tmp-watch" gh resolve-threads 13 1301 >/dev/null 2>&1
+is "diff, files, threads and resolve-threads: no temp file sits outside the scratch folder while the files are read or the threads are queried (#157, R1-4)" "$(tr '\n' ' ' < "$PAGES/tmp-watch.log")" "0 0 0 0 "
 
 echo "# last-round and has-review"
 is "last-round: the highest posted Redline round" "$(gh last-round 7)" "2"
