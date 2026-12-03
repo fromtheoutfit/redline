@@ -56,9 +56,11 @@
 #                                  inline", or an empty second line and the scope sentence on
 #                                  the third ("Reviewed the whole pull request", "Reviewed the
 #                                  fix diff from round", "Reviewed only the fix diff from round",
-#                                  "Final nit pass: reviewed only"). A review that only opens
-#                                  with the words, whoever posted it, is not one, and a marker
-#                                  on any other line, or quoted in a fenced block, proves nothing
+#                                  "Final nit pass: reviewed only", "Round <n> changed no code;
+#                                  reviewed the coverage pass's candidates"). A review that only
+#                                  opens with the words, whoever posted it, is not one, and a
+#                                  marker on any other line, or quoted in a fenced block, proves
+#                                  nothing
 #   last-round <n>                 the highest round among the reviews that are Redline's, as
 #                                  has-review tells one, as a JSON number, 0 when none; exit 2
 #                                  on a gh error
@@ -346,7 +348,7 @@ def review_round: [((.body // "") | split("\n")[0] // "" | bare) | capture("^Red
 def whole_review($comments):
     . as $review | ((.body // "") | split("\n") | map(bare)) as $l | review_round as $n
     | $n != null and (
-        (($l[1] // "-") == "" and (($l[2] // "") | test("^(Reviewed the whole pull request|Reviewed the fix diff from round |Reviewed only the fix diff from round |Final nit pass: reviewed only )")))
+        (($l[1] // "-") == "" and (($l[2] // "") | test("^(Reviewed the whole pull request|Reviewed the fix diff from round |Reviewed only the fix diff from round |Final nit pass: reviewed only |Round [0-9]+ changed no code; reviewed the coverage pass's candidates )")))
         or (($l | index("### Not placed inline")) as $at | $at != null and any($l[$at + 1:][]; test("^<!-- redline:R\($n)-[0-9]+ -->$")))
         or any($comments[]; .in_reply_to_id == null and .pull_request_review_id == $review.id and ((.body // "") | test("^\\*\\*R\($n)-[0-9]+\\*\\* · "))));
 def redline_review($comments): ((.body // "") | marked) == "review" or whole_review($comments);

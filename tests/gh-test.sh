@@ -1356,6 +1356,20 @@ is "whose review: last-round over them" "$(gh last-round 30)" "6"
 is "whose review: both read the reviews and the inline comments, once each" "$(: > "$PAGES/api.log"; gh has-review 30 1 >/dev/null; gh last-round 30 >/dev/null; cut -f1 "$PAGES/api.log" | tr '\n' ' ')" 'repos/{owner}/{repo}/pulls/30/reviews repos/{owner}/{repo}/pulls/30/comments repos/{owner}/{repo}/pulls/30/reviews repos/{owner}/{repo}/pulls/30/comments '
 gh has-review 99 1 >/dev/null 2>&1; is "whose review: a gh error exits 2" "$?" "2"
 gh last-round 99 >/dev/null 2>&1; is "whose review: last-round exits 2 on one too" "$?" "2"
+# PR 36 (#157, R1-2): rounds a release from 0.4.0 to 0.5.2 posted, with no marker: round 1, then
+# round 2, after round 1 changed no code, whose scope sentence says so and which placed no finding.
+# Beside them, a teammate's review that opens "Redline round 3" with that sentence under a second
+# line that is not empty.
+jq -n '[
+    {id: 960, user: {login: "author"}, state: "COMMENTED", submitted_at: "2026-11-20T10:00:00Z", body: "Redline round 1\n\nReviewed the whole pull request.\n\nNo findings."},
+    {id: 961, user: {login: "author"}, state: "COMMENTED", submitted_at: "2026-11-20T11:00:00Z", body: "Redline round 2\n\nRound 1 changed no code; reviewed the coverage pass'"'"'s candidates over the whole pull request at bbbbbbb.\n\nThe coverage pass returned 2 candidates; neither is a finding of this round.\n\nNothing new.\n\nNo findings."},
+    {id: 962, user: {login: "marcamos"}, state: "COMMENTED", submitted_at: "2026-11-20T12:00:00Z", body: "Redline round 3\nMy own line.\nRound 2 changed no code; reviewed the coverage pass'"'"'s candidates over the whole pull request at ccccccc.\n\nNo findings."}
+]' > "$PAGES/reviews-36.json"
+echo '[]' > "$PAGES/comments-36.json"; echo '[]' > "$PAGES/issue-comments-36.json"
+is "whose review, no marker: a round after one that changed no code is Redline's by its scope sentence (#157, R1-2)" "$(rounds 36 1 2)" "00"
+is "whose review, no marker: last-round counts it (#157, R1-2)" "$(gh last-round 36)" "2"
+is "whose review, no marker: human-review takes neither round for a teammate's review, for the account that posted them (#157, R1-2)" "$(gh human-review 36 @author | jq -c '[.body, [.reviews[].id]]')" '[null,[]]'
+is "whose review, no marker: that scope sentence under a second line that is not empty is no round (#157, R1-2)" "$(rounds 36 3)" "1"
 
 echo "# whose a reply is: prior-findings and review-comments (#146)"
 # On PR 29 a teammate replied in three of Redline's threads with text that opens "Redline round

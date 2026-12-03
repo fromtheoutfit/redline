@@ -66,9 +66,11 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  inline", or an empty second line and the scope sentence on
 #                                  the third ("Reviewed the whole pull request", "Reviewed the
 #                                  fix diff from round", "Reviewed only the fix diff from round",
-#                                  "Final nit pass: reviewed only"). A review that only opens
-#                                  with the words, whoever posted it, is not one, and a marker
-#                                  on any other line, or quoted in a fenced block, proves nothing
+#                                  "Final nit pass: reviewed only", "Round <n> changed no code;
+#                                  reviewed the coverage pass's candidates"). A review that only
+#                                  opens with the words, whoever posted it, is not one, and a
+#                                  marker on any other line, or quoted in a fenced block, proves
+#                                  nothing
 #   last-round <n>                 the highest round among the reviews that are Redline's, as
 #                                  has-review tells one, as a JSON number, 0 when none; exit 2
 #                                  on a gh error
