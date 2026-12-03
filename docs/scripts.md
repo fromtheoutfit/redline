@@ -6,7 +6,7 @@ Every script starts `set -euo pipefail`, writes progress to stderr and exits 2 o
 
 ## `redline-gh.sh`
 
-The only door to GitHub. The reviewer, the shaper and the plan approver run its read subcommands (the guard group `gh-read`); the GitHub agent runs every subcommand (`gh-all`); `/redline:redline` runs `pr`, `files`, `login`, `last-round` and `prior-findings` in its precheck. `tests/gh-test.sh` pins the read subcommands, `post-review`, `reply`, `comment`, `resolve-threads` and `defer` against a fake `gh` that serves `tests/gh-fixtures/`; for `post-review` the fake takes PR 20's review or refuses it with the 422 bodies GitHub gave the #96 measurement, so the cases pin every review the script sends after a refusal. `defer` is the one subcommand that opens an issue (#95): it files a deferred finding's drafted issue from a file, keeps a record of what it filed beside the draft, and is safe to repeat. Every review, reply, comment and issue it posts carries one hidden line that only this script writes, `<!-- redline:<kind> -->`, directly under the workflow's opening line (#146): the header's second paragraph says which first line opens which kind, and a file that opens with none of them is posted as written, with one line on stderr.
+The only door to GitHub. The reviewer, the shaper and the plan approver run its read subcommands (the guard group `gh-read`); the GitHub agent runs every subcommand (`gh-all`); `/redline:redline` runs `pr`, `files`, `login`, `last-round` and `prior-findings` in its precheck. `tests/gh-test.sh` pins the read subcommands, `post-review`, `resolve-threads` and `defer` against a fake `gh` that serves `tests/gh-fixtures/`; for `post-review` the fake takes PR 20's review or refuses it with the 422 bodies GitHub gave the #96 measurement, so the cases pin every review the script sends after a refusal. `defer` is the one subcommand that opens an issue (#95): it files a deferred finding's drafted issue from a file, keeps a record of what it filed beside the draft, and is safe to repeat.
 
 ```text
 #
@@ -15,19 +15,6 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 # error to stderr and exits non-zero; nothing here retries a call that failed.
 # post-review alone posts again, a different review, in the two cases its entry names.
 #
-# Every review, reply, comment and issue this script posts carries one hidden line that only it
-# writes (#146): <!-- redline:<kind> -->, directly under the workflow's opening line. The kind is
-# read off the file's own first line. "Redline round <n>", whole, opens a review (post-review);
-# "Redline round <n>: " or "Redline human review <n>:" a reply in a thread (reply); "Redline
-# handoff", "Redline stopped at the round cap" and "Redline human review <n> · review by
-# @<login>: " the handoff, the cap-hit comment and the summary (comment): each carries its marker
-# on line 2 (review, reply, handoff, cap, summary). A finding's marker <!-- redline:<id> -->, its
-# header **<id>** · and an empty third line open a reply posted as a PR comment (comment), which
-# carries <!-- redline:reply --> in place of that empty line, so the reply stays line 4. An issue
-# (defer) carries <!-- redline:issue --> on line 1. A file that opens with none of them is posted
-# as written, with one line on stderr; a body that already holds its marker on that line is not
-# marked twice. An inline comment carries none: it is Redline's when its review is.
-#
 # Read-only:
 #   pr <n>                         PR facts as JSON
 #   diff <n>                       the PR diff, built from the per-file patches of the paginated
@@ -35,49 +22,21 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  files): a diff --git header per file, then its patch; a file
 #                                  whose patch GitHub omits (binary, or over its size limit) gets
 #                                  the header and one "(no patch: ...)" line
-#   pr-comments <n>                issue comments and reviews on the PR, as text: for each, in
-#                                  time order, the lines "author:", "association:", "edited:"
-#                                  and "status:" (a tab, then the value), a "--" line, the body
-#                                  and a "--" line. It is printed from gh's JSON in the layout
-#                                  `gh pr view --comments` prints, so that each body's marker
-#                                  can be taken off at the one line this script writes it on
-#                                  (#146): the second of a review, the handoff, the cap-hit
-#                                  comment and the summary, the third of a reply posted as a PR
-#                                  comment. A marker on any other line, or of a kind the script
-#                                  does not post there, is printed as it is. As gh does, it
-#                                  leaves out a hidden comment and a review with no body that
-#                                  only commented; an author is the login gh's JSON gives (gh's
-#                                  own text names the Copilot reviewer "Copilot (AI)")
+#   pr-comments <n>                issue comments and reviews on the PR
 #   issues-search <query>          open issues matching the query
 #   review-comments <n>            every inline review comment on the PR as JSON:
-#                                  [{id, path, line, side, body, in_reply_to_id, pull_request_review_id}].
-#                                  A reply's body is printed without the marker this script wrote
-#                                  on its second line (#146), as the file it was posted from
-#                                  read; a marker on any other line is printed as it is
-#   has-review <n> <round>         exit 0 if a review that is Redline's has "Redline round <round>"
-#                                  as its first line, 1 if none, 2 on error. A review is
-#                                  Redline's (#146) when that first line is the round alone and
-#                                  <!-- redline:review --> is its second. One with no marker, as
-#                                  a release before 0.5.3 posted it, is Redline's when the first
-#                                  line is the round alone and the review holds what the
-#                                  workflow wrote with it: a root inline comment of its own
-#                                  opening **R<round>-<k>** · , or its own marker
-#                                  <!-- redline:R<round>-<k> --> on a line below "### Not placed
-#                                  inline", or an empty second line and the scope sentence on
-#                                  the third ("Reviewed the whole pull request", "Reviewed the
-#                                  fix diff from round", "Reviewed only the fix diff from round",
-#                                  "Final nit pass: reviewed only"). A review that only opens
-#                                  with the words, whoever posted it, is not one, and a marker
-#                                  on any other line, or quoted in a fenced block, proves nothing
-#   last-round <n>                 the highest round among the reviews that are Redline's, as
-#                                  has-review tells one, as a JSON number, 0 when none; exit 2
-#                                  on a gh error
+#                                  [{id, path, line, side, body, in_reply_to_id, pull_request_review_id}]
+#   has-review <n> <round>         exit 0 if a review body starts "Redline round <round>", 1 if none, 2 on error.
+#                                  Only a body's first line is read (#88): the workflow writes
+#                                  that one, and any later line can be free text
+#   last-round <n>                 the highest posted "Redline round N" as a JSON number, read off
+#                                  the first line of each review body, 0 when none; exit 2 on a
+#                                  gh error
 #   prior-findings <n>             every finding Redline's posted rounds list, with its disposition,
 #                                  for the next run's known-finding check (#35): [{id, round,
 #                                  review_id, category, severity, confidence, file, line, title,
 #                                  comment_id, body, reply, carried_from, carried_to, disposition}],
-#                                  by round then number, [] when no Redline review exists (a
-#                                  review is Redline's as has-review tells one, #146). A
+#                                  by round then number, [] when no Redline review exists. A
 #                                  finding is a review body line "- **R<n>-<k>** · <category> ·
 #                                  <severity> · <confidence> · `<file>:<line>` · <title>", under
 #                                  whatever heading (an "Already tracked" line has no such fields
@@ -105,14 +64,10 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  after a human review pass with none). comment_id and body
 #                                  are the root inline comment opening **<id>** · , 0 and "" for a
 #                                  finding in the review body. reply is the newest "Redline round
-#                                  N: " reply in that thread that is Redline's (#146: it carries
-#                                  <!-- redline:reply --> on its second line or, with no marker,
-#                                  holds the owner every reply ends with, "· decided by: "; a
-#                                  teammate's reply that opens with the same words is not one),
-#                                  else the issue comment opening
+#                                  N: " reply in that thread, else the issue comment opening
 #                                  <!-- redline:<id> --> whose next line is **<id>** · ... · from
 #                                  the Redline round <n> review body, as {id, body} with the text
-#                                  after the prefix and without the reply's marker, or null. disposition reads the reply's first
+#                                  after the prefix, or null. disposition reads the reply's first
 #                                  words: "fixed in" fixed, "deferred" (since #95: "deferred to
 #                                  #<n>", "deferred; the issue draft is at") or, before it,
 #                                  "mitigated" deferred, "declined: "
@@ -133,20 +88,14 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  submitted_at}], body: {review_id, user, text} | null, comments:
 #                                  [{id, thread_id, review_id, user, path, line, side, body,
 #                                  in_reply_to_id, created_at}]}. A comment is left out when it
-#                                  belongs to a review that is Redline's (as has-review tells
-#                                  one, #146), is a Redline reply (it opens "Redline round N: "
-#                                  or "Redline human review N:" and carries <!-- redline:reply -->
-#                                  on its second line or, with no marker, holds the owner every
-#                                  reply ends with, "· decided by: "; #146),
+#                                  belongs to a Redline review (body "Redline round N"), is a
+#                                  Redline reply ("Redline round N:" or "Redline human review N:"),
 #                                  or is already answered by a Redline reply in its thread
 #                                  (thread_id is in_reply_to_id, else the comment's own id): a
 #                                  reply whose last line is <!-- redline:answers <ids> --> (empty
 #                                  lines after it aside) answers only the comments it names, and
 #                                  one without that line answers every comment before it; the
-#                                  marker anywhere else in a reply is free text (#88), and so is
-#                                  one in a comment that is not a Redline reply: a teammate's
-#                                  review, comment or reply that opens with Redline's words is
-#                                  theirs, and is kept (#146). An id keeps
+#                                  marker anywhere else in a reply is free text (#88). An id keeps
 #                                  that review's open comments
 #                                  and its body when not empty and not answered (an issue comment
 #                                  opening <!-- redline:H<n>-<k> --> whose next line is
@@ -162,14 +111,10 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  Exit 2 on a gh error or a selector of another shape
 #   last-human-review <n>          the highest "Redline human review N" among the PR's review
 #                                  comments and issue comments as a JSON number, 0 when none;
-#                                  exit 2 on a gh error. It is read off the first line of a
-#                                  reply in a thread that is Redline's (as human-review tells
-#                                  one) and of the summary ("Redline human review N · review by
-#                                  @<login>: "), and off the fourth line of a reply posted as an
-#                                  issue comment (behind its finding's marker, its header and an
-#                                  empty line or, since #146, <!-- redline:reply -->); any other
-#                                  line can be free text (#88), and so can a comment that only
-#                                  opens with the words (#146)
+#                                  exit 2 on a gh error. It is read off a comment's first line,
+#                                  or its fourth when the first opens <!-- redline: (a reply
+#                                  posted as an issue comment sits behind its marker, its header
+#                                  and an empty line); any other line can be free text (#88)
 #   files <n>                      the PR's changed file paths as a JSON array, every page of the
 #                                  files endpoint (gh pr view --json files stops at 100)
 #   login                          the gh login Redline posts as
@@ -194,9 +139,7 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  pull request, the line is not in its diff, the file is binary,
 #                                  it was renamed with nothing changed, or its patch could not be
 #                                  had. A file GitHub takes no comment on is known only to
-#                                  post-review, which learns it by posting. Nothing is posted,
-#                                  and the body is the placement alone: post-review adds the
-#                                  review's marker after it (#146)
+#                                  post-review, which learns it by posting. Nothing is posted
 #   threads <n>                    every review thread on the PR (GraphQL reviewThreads, every
 #                                  page) as JSON [{id, resolved, path, line, comments: [{id, user}]}]:
 #                                  id is the thread's node id (what resolveReviewThread takes),
@@ -209,8 +152,7 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 # Writes (GitHub agent only):
 #   post-review <n> <json-file>    {body, comments:[{path,line,side,body}]} posted with event COMMENT
 #                                  after `place` (a comment GitHub could not anchor would fail the
-#                                  whole post with a 422 that names no line), the body with
-#                                  <!-- redline:review --> on its second line (#146); prints
+#                                  whole post with a 422 that names no line); prints
 #                                  {review_id, html_url, comments:[{id,path,line,side,body}], moved}.
 #                                  A refused post posts nothing, and two refusals are answered
 #                                  with a different review, never the same one again (#96). A
@@ -229,13 +171,8 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  Comments the placement cannot read (its jq fails on one), or
 #                                  a step of the placement that fails, stop it before anything
 #                                  is posted: one line on stderr naming the review file, exit 2
-#   reply <n> <comment-id> <file>  reply in an inline comment's thread, with <!-- redline:reply -->
-#                                  on its second line (#146); prints {id, html_url}
-#   comment <n> <file>             issue comment on the PR, with its kind's marker (#146):
-#                                  <!-- redline:handoff -->, <!-- redline:cap --> or
-#                                  <!-- redline:summary --> on the second line of the handoff,
-#                                  the cap-hit comment and the summary, <!-- redline:reply --> on
-#                                  the third of a reply posted as a PR comment
+#   reply <n> <comment-id> <file>  reply in an inline comment's thread
+#   comment <n> <file>             issue comment on the PR
 #   request-review <n> <user>      add a reviewer
 #   defer <issue|draft> <finding> <draft-file> <record-file>
 #                                  file a deferred finding's drafted issue, safe to repeat (#95).
@@ -247,13 +184,8 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  the draft's last line (the pull request, round and finding it
 #                                  came from, text only that issue has; it is the body's last
 #                                  line, empty lines aside, since a line above it can be free
-#                                  text, #88) and that is Redline's (#146: its first line is
-#                                  <!-- redline:issue --> or, in one filed before 0.5.3, it holds
-#                                  the three items of a draft at line starts, "- **Where:** ",
-#                                  "- **Why it is not fixed in #<n>:** " and "- **Proposed fix:**
-#                                  ") is looked up, recorded and
-#                                  printed; else the issue is opened, its body <!-- redline:issue
-#                                  --> and then the draft's (#146), and recorded as {where:
+#                                  text, #88) is looked up, recorded and
+#                                  printed; else the issue is opened and recorded as {where:
 #                                  "issue", number, url, path}. Each entry is merged into the
 #                                  record as the file stands when it is written, so an entry
 #                                  another defer recorded meanwhile is kept. draft: the path is
