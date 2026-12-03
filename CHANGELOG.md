@@ -2,6 +2,15 @@
 
 One heading per tagged version, newest first, and one line per merged pull request under it, written by the person at tag time from the merged PR titles since the previous tag (see "Releases" in `CONTRIBUTING.md`). Three groups: Features; Fixes; Setup and templates, the changes a rerun of `/redline:setup` carries into a repository (a plugin update alone does not).
 
+## 0.5.4 (2026-12-03)
+
+### Fixes
+
+- #144 Every free text Redline posts is made inert under one rule, with code kept as written: a description, a proposed fix, a reply's free text and a drafted issue's fields no longer link an account, open a tag or leave a fence open over the workflow's own lines; a one-line field keeps to its line; a value posted as code is wrapped in a run of backticks long enough to hold it; and every reader takes Redline's line from the place Redline writes it, so a line break in posted text cannot forge a round, a finding or a marker (#88, #101)
+- #155 Redline's own reviews, replies, comments and issues are told by a hidden marker only its script writes, read at one position, so a teammate's text that opens with Redline's words is no longer read as Redline's; a post made before the marker is told by the workflow's whole lines (#146). Merged before its review and reverted by #156
+- #156 Reverts #155. `main` carried 0.5.3 between the two, and 0.5.3 was never tagged
+- #157 Lands #155's change again, reviewed, as 0.5.4: the summary for a bot's review is marked, an older review of a round after one that changed no code and an older issue for a finding with no file are read as Redline's, `pr-comments` leaves a review not yet submitted out, and six subcommands keep their temp files in a scratch folder (#146)
+
 ## 0.5.1 (2026-11-28)
 
 ### Features
