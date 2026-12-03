@@ -193,6 +193,12 @@ Decided by: redline
 
 Proposed below, under "Standards retrospective (proposed)". The standards approver approves the list and the implementer applies it in its own commit.
 
+### As built: the last green run is recorded by its summary
+
+The gate's JSON keeps no output for a check that exits 0, and the plan runs the harnesses only through `checks.sh`, so the loop summary line of the last green run (after step 12) was not read. It is recorded by its summary, `checks.sh: done: PASS` with `loop` at exit 0, as round 2's As built records its passing runs. The red runs' lines were read off the runs (`plan.md`, As built). The build itself follows the plan word for word.
+
+Decided by: redline
+
 ## Declined
 
 None.

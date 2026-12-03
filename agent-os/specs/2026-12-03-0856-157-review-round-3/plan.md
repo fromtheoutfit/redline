@@ -200,3 +200,53 @@ Steps 10, 11, 12 and 13 stay as written:
   - any existing check that went red, and why.
 
   Any deviation is recorded under Decisions in `shape.md`. Its files: `agent-os/specs/2026-12-03-0856-157-review-round-3/plan.md`, `agent-os/specs/2026-12-03-0856-157-review-round-3/shape.md`.
+
+---
+
+## As built
+
+Built by Redline's implementer on the head branch, from `7523c4c`, as planned. Every doc sentence and test check is the plan's, word for word. One deviation in the record, not in the build: the last green run's loop summary line was not kept by the gate (Deviations below, and `shape.md`, Decisions). Every gate run below is `.claude/redline/checks.sh` with this folder's `redline/snapshot.json`.
+
+### Commits
+
+| Task | Commit | Subject |
+|---|---|---|
+| 1 | `5c2fdef` | `redline: save review round 3 spec for PR #157 (#146)` |
+| 2 (R3-1) | `00b23bd` | `redline: R3-1 say a link or emphasis across a reply's first line break is expected to show its marks as typed, in Known limits and docs/running.md (#146)` |
+| 3 (R3-2) | `a5141b0` | `redline: R3-2 name the two kinds whose whole lines are an opening alone, a summary's and a reply posted as a PR comment's, in docs/running.md and docs/upgrading.md (#146)` |
+| 4, step 12 | `13cfb49` | `redline: record the round 3 review lessons in the standards (#146)` |
+| 4, step 13 | this commit | `redline: record the as-built state of review round 3 for PR #157 (#146)` |
+
+### Red and green
+
+| Run | Head | Tree | Loop summary line | Failing check | Result |
+|---|---|---|---|---|---|
+| 1 | `5c2fdef` | Task 2's check added, docs not yet edited | `2289 checks passed, 1 failed` | `statements: the README and docs/running.md say a link or emphasis across a reply's first line break is expected to show its marks as typed (#157, R3-1)` | Task 2 red; `loop` the only failing check |
+| 2 | `00b23bd` | Task 2 committed, Task 3's check added, docs not yet edited | `2290 checks passed, 1 failed` | `statements: docs/running.md and docs/upgrading.md name the two kinds whose whole lines are an opening alone (#157, R3-2)` | Task 2 green, Task 3 red; `loop` the only failing check |
+| 3 | `13cfb49` | Tasks 2 and 3 and step 12 committed | not kept (see Deviations) | none | `checks.sh: done: PASS` |
+
+- In runs 1 and 2, `git.uncommitted` held `tests/loop-test.mjs` alone (the check added before its docs) and `git.unexpected_files` was empty. Every other check exited 0.
+- In run 3, each of `syntax`, `validate`, `guard`, `loop`, `prefs`, `gate`, `setup`, `gh` and `background` exited 0, `ok` was `true`, `git.unexpected_files` and `git.uncommitted` were empty, and `git.formatter_touched_count` was 0.
+- Run 2's line counts Task 2's check among the passing: 2289 passed in run 1 with it failing, 2290 in run 2 with it passing and Task 3's check failing.
+- No existing check went red at any point, and no check needed a fix. The pins at the plan's 5173, 5175, 5176 and 5178 kept their words and passed.
+- The new checks sit at `tests/loop-test.mjs` 5176-5179 (R3-2, after the check that opens `statements: docs/running.md says a reader tells whose a post is by a marker`) and 5181-5184 (R3-1, after `statements: docs/running.md names the one layout the marker changes`).
+
+### Proofs
+
+- **Task 2.**
+  - `git grep -n -F "that opens on that first line and closes on a later one is expected to show its marks as typed" -- README.md docs` printed two lines, `README.md:141` and `docs/running.md:301`.
+  - `git grep -n -F "One layout changes: a reply whose free text runs on to a second line shows a paragraph break under its first line" -- docs/running.md` printed one line, `docs/running.md:301`.
+  - `git grep -n -F "A reply whose free text runs on to a second line" -- README.md` printed one line, `README.md:141`.
+- **Task 3.**
+  - `git grep -n -F "the two kinds whose whole lines are an opening alone" -- docs README.md` printed two lines, `docs/running.md:292` and `docs/upgrading.md:98`.
+  - `git grep -n -F "A reader tells whose a post is by a marker, never by who posted it or by how it opens (#146)" -- docs/running.md` printed one line, `docs/running.md:292`.
+  - `git grep -n -F "is not Redline's. Before 0.5.3 such a review counted as a posted round" -- docs/upgrading.md` printed one line, `docs/upgrading.md:98`.
+- **Step 12.** The two approved edits, as approved:
+  - `process/docs-gate.md` line 17 ends `until #157, R3-1`, with the clause after `until #144, R3-1, R3-3 and R3-4`;
+  - `process/docs-gate.md` line 23 ends `until #157, R3-2`, with the clause after `until #157, R2-2`.
+
+  Each edited line was read back whole: its parentheses close (one pair on line 17, three on line 23) and its backticks pair (4 on line 17, 16 on line 23). `git diff main` on the file shows no heading line. No edit carries a finding's fix (each finding's change is in its own task), so the commit names no finding.
+
+### Deviations
+
+- **The last green run's loop summary line was not kept.** Step 13 asks for each green run's loop summary line. The gate's JSON keeps no output for a check that exits 0, and the plan runs the harnesses only through `checks.sh`, so run 3's line was not read. Its `loop` check exited 0, and no check was added after run 2, whose line counts 2291 checks; run 3 is recorded by its summary, as round 2's As built records its passing runs.
