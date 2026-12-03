@@ -171,6 +171,26 @@
       "submittedAt": "2026-12-02T09:00:00Z",
       "includesCreatedEdit": false,
       "state": "DISMISSED"
+    },
+    {
+      "author": {
+        "login": "author"
+      },
+      "authorAssociation": "MEMBER",
+      "body": "",
+      "submittedAt": null,
+      "includesCreatedEdit": false,
+      "state": "PENDING"
+    },
+    {
+      "author": {
+        "login": "author"
+      },
+      "authorAssociation": "MEMBER",
+      "body": "Draft, not submitted: the cache key still looks wrong.",
+      "submittedAt": null,
+      "includesCreatedEdit": false,
+      "state": "PENDING"
     }
   ]
 }

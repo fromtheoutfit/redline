@@ -46,8 +46,11 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  comment. A marker on any other line, or of a kind the script
 #                                  does not post there, is printed as it is. As gh does, it
 #                                  leaves out a hidden comment and a review with no body that
-#                                  only commented; an author is the login gh's JSON gives (gh's
-#                                  own text names the Copilot reviewer "Copilot (AI)")
+#                                  only commented. It also leaves out a review not yet
+#                                  submitted (PENDING), which only its author's account sees,
+#                                  whether or not gh's own text does (not measured; #157, R1-5);
+#                                  an author is the login gh's JSON gives (gh's own text names
+#                                  the Copilot reviewer "Copilot (AI)")
 #   issues-search <query>          open issues matching the query
 #   review-comments <n>            every inline review comment on the PR as JSON:
 #                                  [{id, path, line, side, body, in_reply_to_id, pull_request_review_id}].

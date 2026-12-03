@@ -36,8 +36,11 @@
 #                                  comment. A marker on any other line, or of a kind the script
 #                                  does not post there, is printed as it is. As gh does, it
 #                                  leaves out a hidden comment and a review with no body that
-#                                  only commented; an author is the login gh's JSON gives (gh's
-#                                  own text names the Copilot reviewer "Copilot (AI)")
+#                                  only commented. It also leaves out a review not yet
+#                                  submitted (PENDING), which only its author's account sees,
+#                                  whether or not gh's own text does (not measured; #157, R1-5);
+#                                  an author is the login gh's JSON gives (gh's own text names
+#                                  the Copilot reviewer "Copilot (AI)")
 #   issues-search <query>          open issues matching the query
 #   review-comments <n>            every inline review comment on the PR as JSON:
 #                                  [{id, path, line, side, body, in_reply_to_id, pull_request_review_id}].
@@ -757,10 +760,12 @@ case "$cmd" in
         # header line can sit inside a body), and the marker comes off one line of a body only.
         # Measured byte-identical to gh's text on 46 pull requests; a review by the Copilot
         # reviewer is the one difference found, where gh prints a display name for the login.
+        # A review not yet submitted is left out: only its author's account sees it, whatever
+        # gh's own text does with it (#157, R1-5).
         gh pr view "$1" --json comments,reviews | jq -r "$MARKS"'
             def status: if .kind == "comment" then "none" else (.state | ascii_downcase | gsub("_"; " ")) end;
             [(.comments[] | select(.isMinimized | not) | . + {kind: "comment", at: .createdAt, posted: ["handoff", "cap", "summary", "body-reply"]}),
-             (.reviews[] | select((.body // "") != "" or .state != "COMMENTED") | . + {kind: "review", at: .submittedAt, posted: ["review"]})]
+             (.reviews[] | select(.state != "PENDING" and ((.body // "") != "" or .state != "COMMENTED")) | . + {kind: "review", at: .submittedAt, posted: ["review"]})]
             | sort_by(.at)
             | .[] | .posted as $posted | "author:\t\(.author.login // "")\nassociation:\t\(.authorAssociation | ascii_downcase)\nedited:\t\(.includesCreatedEdit)\nstatus:\t\(status)\n--\n\(.body | unmarked($posted))\n--"'
         ;;

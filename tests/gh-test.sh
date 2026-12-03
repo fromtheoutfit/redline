@@ -1506,13 +1506,14 @@ echo "# pr-comments, printed by position (#146)"
 # pr-comments prints the PR's comments and reviews from gh's JSON, in the layout gh's own
 # `pr view --comments` prints (measured byte-identical on 46 pull requests, but for the Copilot
 # reviewer's display name), with the marker taken off each body at the one line the script writes
-# it on. PR 33 (tests/gh-fixtures/pr-view-33.json) pins the layout and the lines, against the text
-# in pr-comments-33.json: one JSON string, since two bodies hold carriage returns, which git takes
-# out of a text file where core.autocrlf says so. PR 31's view is
-# made here from what the script posted, with the handoff and the cap-hit comment posted now.
+# it on. PR 33 (tests/gh-fixtures/pr-view-33.json) pins the layout and the lines, and two reviews
+# not yet submitted, which are left out (#157, R1-5), against the text in pr-comments-33.json: one
+# JSON string, since two bodies hold carriage returns, which git takes out of a text file where
+# core.autocrlf says so. PR 31's view is made here from what the script posted, with the handoff
+# and the cap-hit comment posted now.
 out="$(gh pr-comments 33)"; code=$?
 is "pr-comments: exits 0" "$code" "0"
-is "pr-comments: the layout, in time order: four header lines, the body between two -- lines; a review with no body is left out unless it approves, asks for changes or was dismissed, and a hidden comment is left out" "$out" "$(jq -r . "$FIX/pr-comments-33.json")"
+is "pr-comments: the layout, in time order: four header lines, the body between two -- lines; a review with no body is left out unless it approves, asks for changes or was dismissed, a review not yet submitted is left out, and a hidden comment is left out" "$out" "$(jq -r . "$FIX/pr-comments-33.json")"
 is "pr-comments: the marker is off a review, a reply posted as a PR comment (its empty line back, with the line end GitHub left on it), the cap-hit comment (its line ends kept), the handoff and the summary" "$(grep -c -e '^<!-- redline:review -->$' -e '^<!-- redline:reply -->$' -e '^<!-- redline:cap -->' -e '^<!-- redline:summary -->$' <<<"$out") $(grep -c '^<!-- redline:handoff -->$' <<<"$out")" "1 4"
 is "pr-comments: a marker quoted in a fenced block, on line 1 or line 3, of another kind, or in a review where the script writes a comment's, is printed as it is" "$(jq -r '[(.comments[], .reviews[]) | select(.author.login == "marcamos") | .body | select(test("<!-- redline:"))] | length' "$FIX/pr-view-33.json") $(grep -c '^<!-- redline:' <<<"$out")" "5 7"
 : > "$CLOG"

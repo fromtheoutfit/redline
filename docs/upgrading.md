@@ -98,7 +98,7 @@ From 0.5.3 `redline-gh.sh` writes one hidden line on every review, reply, commen
 - `prior-findings` reads a round only from a first line that is the round alone, as `has-review` and `last-round` do.
 - `defer` does not take an unmarked issue that ends with the draft's last line but lacks the `Why it is not fixed` and `Proposed fix` items. Every issue Redline filed on the two repositories holds them. The `Where` item is not read, since a draft has one only for a finding with a file.
 - `has-review`, `last-round` and `last-human-review` read their lists with `gh api --slurp`, as the other reads already did, so they need gh 2.48.0 or newer; `has-review` and `last-round` read the pull request's inline comments as well.
-- `pr-comments` is printed by the script from gh's JSON, in the layout of `gh pr view --comments` (byte-identical on every pull request of the two repositories). It names an author by login, where gh's own text names the Copilot reviewer `Copilot (AI)`.
+- `pr-comments` is printed by the script from gh's JSON, in the layout of `gh pr view --comments` (byte-identical on every pull request of the two repositories). It names an author by login, where gh's own text names the Copilot reviewer `Copilot (AI)`. It leaves out a review not yet submitted, which only its author's account sees; how gh's own text prints one was not measured.
 
 A reply or a comment posted by hand is marked when it goes through `redline-gh.sh reply` or `comment`; posted another way it is Redline's only by its whole lines. A stopped run does not cross the change: a relaunch or a resume under another version is refused, as the section on a version change says.
 
