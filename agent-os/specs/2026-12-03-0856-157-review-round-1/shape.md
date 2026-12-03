@@ -216,6 +216,18 @@ Decided by: redline
 
 Proposed below, under "Standards retrospective (proposed)"; the standards approver approves the list and the implementer applies it in its own commit.
 
+Applied: the standards approver approved all three items as drafted, and they landed in `1dbd537` (`redline: record the round 1 review lessons in the standards (#146)`), each edited line read back whole. None carries a finding's fix, so the message names no finding.
+
+### Deviations at build time
+
+Recorded in full under As built in `plan.md`. None changes what a task ships.
+
+- **Task 5's measurement was read off a second gate run.** The gate keeps the last 200 lines of a check's output and Task 5's cases sit before them, and the guard refuses running the harness directly. So for that one run the harness's `bad()` also printed to stderr, and it was put back before Task 5's commit. The counts read are the plan's: `2 2` and `1 1 1 1`.
+- **CI's shellcheck was not run.** The guard refuses `shellcheck` to the implementer, so it is left to CI or the person before the push.
+- **Two case names in `tests/gh-test.sh` still say `three items`.** Each names the `THREE` fixture's items, not the rule, and still holds as stated, so neither was changed; the plan names no change to them.
+
+Decided by: redline
+
 ## Declined
 
 None.

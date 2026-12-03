@@ -547,3 +547,72 @@ Steps 10, 11, 12 and 13 stay as written:
   - the two existing cases Task 4 changed, and any other existing check that followed a task, and why.
 
   Any deviation is recorded under Decisions in `shape.md`. Its files: `agent-os/specs/2026-12-03-0856-157-review-round-1/plan.md`, `agent-os/specs/2026-12-03-0856-157-review-round-1/shape.md`.
+
+---
+
+## As built
+
+Built by Redline's implementer on the head branch, from `37b1d3d`. Each count below is the gh harness's own summary line, read off that gate run (`.claude/redline/checks.sh` with this folder's `redline/snapshot.json`); every other check of every run exited 0, and no run listed an unexpected file.
+
+### Commits
+
+| Task | Commit | Subject |
+|---|---|---|
+| 1 | `87f0259` | `redline: save review round 1 spec for PR #157 (#146)` |
+| 2 (R1-1) | `5b29391` | `redline: R1-1 read a summary's login as any run with no space, so a bot's review gets its marker and its pass (#146)` |
+| 3 (R1-2) | `9c12ff9` | `redline: R1-2 take a round after one that changed no code by its scope sentence, as the workflow writes it (#146)` |
+| 4 (R1-3) | `8bf58de` | `redline: R1-3 take an older issue by its Why and Proposed fix items, since a draft for a finding with no file has no Where item (#146)` |
+| 5 (R1-4) | `cd31565` | `redline: R1-4 make the temp files of has-review, last-round, diff, files, threads and resolve-threads in a scratch folder their EXIT trap removes (#146)` |
+| 6 (R1-5) | `7b5a966` | `redline: R1-5 leave a review not yet submitted out of pr-comments (#146)` |
+| 7, step 12 | `1dbd537` | `redline: record the round 1 review lessons in the standards (#146)` |
+| 7, step 13 | this commit | `redline: record the as-built state of review round 1 for PR #157 (#146)` |
+
+### Red and green
+
+Each task's green run is the next task's red run, with the task committed before it (Running the plan).
+
+| Run | Tree | Summary line | What failed |
+|---|---|---|---|
+| 1 | `87f0259` + Task 2's cases | `430 passed, 4 failed` | Task 2 red: (a) and (b), each posted with no marker and the stderr line; (d) and (e), each `0` |
+| 2 | `5b29391` + Task 3's cases | `435 passed, 3 failed` | Task 2 green; Task 3 red: (a) `01`, (b) `1`, (c) review 961's body and `[961]` |
+| 3 | `9c12ff9` + Task 4's cases | `436 passed, 3 failed` | Task 3 green, (d) included; Task 4 red: (a), (b) and (c), each `[123,false] list create ` |
+| 4 | `8bf58de` + Task 5's cases | `439 passed, 2 failed` | Task 4 green; Task 5 red: (a) and (b), whose `got:` lines sit outside the 200 lines the gate keeps (deviation 1) |
+| 5 | as run 4, `bad()` also printing to stderr | `439 passed, 2 failed` | Task 5's measurement: (a) `2 2 `, (b) `1 1 1 1 ` |
+| 6 | `cd31565` + Task 6's fixture and case | `440 passed, 1 failed` | Task 5 green; Task 6 red: (a), the output opens with two `status:	pending` blocks, one with an empty body and one with the draft's text |
+| 7 | `7b5a966` + M1 and M2 | `436 passed, 5 failed` | the mutation run, below; Task 6's case green |
+| 8 | `1dbd537` | `441 passed, 0 failed` | none: every check exits 0, `git.unexpected_files` and `git.uncommitted` empty |
+
+**Task 5's measurement** (run 5) is the count the plan expected for each of the six subcommands: `has-review` 2 and `last-round` 2 (`redline_rounds`' `reviews` and `comments`), `diff` 1 and `files` 1 (`pr_files`' `err`), `threads` 1 and `resolve-threads` 1 (`review_threads`' `pages`), each sitting directly in the temp directory while its gh call was in flight. After the change both cases read all zeros (runs 6 to 8).
+
+### Mutation run (run 7)
+
+Made in place in `scripts/redline-gh.sh` with the Edit tool, after Task 6's commit, in one gate run:
+
+- **M1**, in `opening`, `review by @[^ ]*: ` made `review by @.*: `. Meant to turn red: `marker: a login is one run with no space: a first line naming two is no summary (#157, R1-1)`. It did: the two-login line was posted with the summary's marker and no stderr line.
+- **M2**, in `whole_review`, the clause `($l[1] // "-") == "" and ` taken out. Meant to turn red: `whose review, no marker: that scope sentence under a second line that is not empty is no round (#157, R1-2)` and `whose review, no marker: the scope sentence under a second line that is not empty does not`. Both did (each got `0`). Two more went red with them, each reading the same review: `whose review: last-round over them` (PR 30, got `8`, round 8 being the review with a second line that is not empty) and `whose review, no marker: last-round counts it (#157, R1-2)` (PR 36, got `3`, the teammate's round 3).
+
+The run's five failing names are those five. Both lines were put back with the Edit tool, and `git diff --stat scripts/redline-gh.sh` then printed nothing.
+
+### shellcheck
+
+Not run: the guard refuses `shellcheck` to the implementer (`'shellcheck' is not on the implementer's allowlist`), so CI's command, `shellcheck -S warning -f gcc scripts/*.sh tests/*.sh .claude/redline/checks.sh`, is left to CI or the person before the push (deviation 2).
+
+### Existing checks that changed
+
+- Task 4: the lookup cases at 1437 and 1440 are reworded and expect the issue taken (`[88,true] list `), as `shape.md` says under R1-3; the cases for no Why, no Proposed fix and each after other words are kept and still expect it opened.
+- Task 5: the fake `gh`'s REST watch is the one line the plan gives, and the existing case `place and post-review: no temp file sits outside the scratch folder while the listing is read` stayed `0 0 ` in every run.
+- Task 6: the layout case is renamed, its expectation unchanged.
+
+No other existing check followed a task.
+
+### Docs (gate step 10)
+
+As planned: Task 2 no reader-facing change; Task 3 `docs/scripts.md` and `docs/running.md` in `9c12ff9`; Task 4 `docs/scripts.md`, `docs/running.md`, `docs/upgrading.md` and `README.md` in `8bf58de`; Task 5 no reader-facing change; Task 6 `docs/scripts.md` and `docs/upgrading.md` in `7b5a966`. The three headers `docs/scripts.md` quotes (`pr-comments`, `has-review`, `defer`) were compared with the script's after Task 6 and match line for line. The standards sentences that state what the code does moved in the code's commit: `scripts/bash-conventions.md` line 44 in `8bf58de`, its line 14 and `testing/tests.md` line 22 in `cd31565`. The version stays `0.5.3`.
+
+### Deviations
+
+1. **Task 5's red `got:` lines were read off a second run.** The gate keeps the last 200 lines of a check's output, and Task 5's two cases sit before them; the guard refuses running `tests/gh-test.sh` directly. So for one gate run (run 5) the harness's `bad()` also printed its two lines to stderr, which the gate keeps apart, and was put back before Task 5's commit (`git diff tests/gh-test.sh` then held no `bad()` line). The script was the same as in run 4.
+2. **shellcheck was not run**, as above.
+3. **Two comment blocks in `tests/gh-test.sh` were reflowed** to the file's column width after the plan's words went in (the lookup block's comment, Task 4, and the PR 33 comment, Task 6); their words are as given.
+4. **The search for `three items` still finds two case names** in `tests/gh-test.sh`: `the lookup takes the issue the script filed, by its marker: the draft here holds one of the three items` and `an issue that holds the three items and ends with the draft's last line is the filed one`. Each names the `THREE` fixture's items (Where, Why, Proposed fix), not the rule, and still holds as stated, so neither was changed; the plan names no change to them.
+5. **The two pending reviews in `tests/gh-fixtures/pr-view-33.json`** are written in the file's own indented layout, with the plan's keys and values.
