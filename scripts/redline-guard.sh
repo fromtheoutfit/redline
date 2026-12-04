@@ -102,6 +102,10 @@ export REDLINE_GUARD_PLUGIN_ROOT
 # workflows/, skills/, tests/, templates/, hooks/ and the README are repository content under the
 # same prefixes. Two files stay refused for every role there, because they are the guard that
 # vets the run: scripts/redline-guard.sh and hooks/hooks.json. A person changes those.
+# The same two files are refused in any repository whose .claude-plugin/plugin.json names redline,
+# whichever copy of Redline the session loaded (#66): a cached release reviewing a Redline checkout
+# refuses the checkout's guard and hook, and goes on refusing its own directory. A manifest that
+# is missing, is not JSON or names another plugin changes nothing.
 # A repository's ask rules (askRules[].when.paths in <repo>/.claude/redline.json, #49) name the files
 # a person is always brought in for: a write under one is refused for every role, naming the rule,
 # and so is a write to a directory that holds a rule's root (rm -rf config). The target is resolved
@@ -240,7 +244,24 @@ PLUGIN_DIRS = {PLUGIN, os.path.realpath(PLUGIN)}
 # source is then repository content, except the guard and the hook that registers it.
 SELF_HOSTED = os.path.realpath(REPO) in {os.path.realpath(p) for p in PLUGIN_DIRS}
 SELF_HOSTED_FILES = ["scripts/redline-guard.sh", "hooks/hooks.json"]
-if SELF_HOSTED:
+
+
+def names_redline(repo):
+    """True when the repository's own manifest names this plugin: a Redline checkout, whichever
+    copy of Redline the session loaded (#66). A manifest that is missing, unreadable or not a
+    JSON object is not one, so those repositories keep the decision they had."""
+    try:
+        with open(os.path.join(repo, ".claude-plugin", "plugin.json")) as fh:
+            manifest = json.load(fh)
+    except Exception:
+        return False
+    return isinstance(manifest, dict) and manifest.get("name") == "redline"
+
+
+# The guard and the hook are refused in a Redline checkout however Redline was loaded. SELF_HOSTED
+# stays the in-place test alone: it is what lets the roles write the plugin's own directory, and a
+# cached release reviewing a checkout must go on refusing its own.
+if SELF_HOSTED or names_redline(REPO):
     PROTECTED_FILES = PROTECTED_FILES + SELF_HOSTED_FILES
 NEVER_WRITES = {"/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty"}
 ENV_OK = {"TMPDIR": os.environ.get("TMPDIR", "/tmp"), "CLAUDE_PROJECT_DIR": os.environ.get("CLAUDE_PROJECT_DIR", REPO)}
