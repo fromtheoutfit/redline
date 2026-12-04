@@ -77,8 +77,9 @@
 #       keeps every other value, reviewer included, as the person's: each that differs from the
 #       template's is listed under differs and left alone. When the kept checker is not the one the
 #       baseline alone gives, kept is {checker: {have, derived}} and one stderr line says so and
-#       names the flag; the exit code stays 0. A file whose checker is neither mode, or absent,
-#       gets the baseline's. Exits 1 when checker or checkerStallMs cannot be updated in place.
+#       names the flag; the exit code stays 0. A file whose checker holds neither mode gets the
+#       baseline's. Exits 1 when checker or checkerStallMs cannot be updated in place, a file with
+#       no checker included, since the update in place never adds a key.
 #       --force rewrites the whole file from the template, the checker included.
 #       --ask-rules <file> (#49) is the repository's ask rules as a JSON list of {id, when, reason}
 #       (id [a-z][a-z0-9-]*, unique; when exactly one of {paths: [globs]} or {prose: "<sentence>"};

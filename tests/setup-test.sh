@@ -264,6 +264,10 @@ same "a different reviewer: the file is untouched" "$C1/.claude/redline.json" "$
 C4="$WORK/c4"; mkdir -p "$C4/.claude"; jq 'del(.checker)' "$WORK/c1-5-ll.json" > "$C4/.claude/redline.json"; cp "$C4/.claude/redline.json" "$WORK/c4-before.json"
 expect_exit "a derived key that cannot be updated in place: exit 1" 1 config --reviewer marcamos --baseline-seconds 29 "$C4"
 same "a derived key that cannot be updated in place: untouched" "$C4/.claude/redline.json" "$WORK/c4-before.json"
+# #163, R1-8: a checker that holds neither mode gets the baseline's, in place; a file with no checker
+# exits 1 (C4, above), since the update in place never adds a key.
+C10="$WORK/c10"; mkdir -p "$C10/.claude"; sed 's/"checker": "full"/"checker": "sometimes"/' "$WORK/c1-5.json" > "$C10/.claude/redline.json"
+expect_json "a file whose checker holds neither mode gets the baseline's, in place (#163, R1-8)" '[(.updated.checker | "\(.have)->\(.want)"), (.written | tostring)] | join("|")' "sometimes->full|true" config --reviewer marcamos --baseline-seconds 29 "$C10"
 # #95: a redline.json from before deferTo. A rerun names the key under differs and writes nothing;
 # the team adds it by hand, and until then the drafts go to GitHub.
 C6="$WORK/c6"; mkdir -p "$C6/.claude"; jq 'del(.deferTo)' "$WORK/c1-want.json" > "$C6/.claude/redline.json"; cp "$C6/.claude/redline.json" "$WORK/c6-before.json"
