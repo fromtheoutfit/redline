@@ -378,6 +378,23 @@ U2="$WORK/u2.md"; cp "$FIX/shape-spec-bare.md" "$U2"
 "$SETUP" unattended "$U2" --gate-steps 1-3 --prose-steps 4 --retro-step 4 --pr-body-standard global/pr-descriptions >/dev/null 2>&1
 check "pr-body standard: point 11 names it" grep -q '^11\. \*\*The PR description\.\*\* .*(per `global/pr-descriptions`)' "$U2"
 check "a single prose step reads singular" grep -q 'Step 4 stays as written' "$U2"
+# #154: one prose step that carries a description is still one step. The sentence is singular for a bare
+# number and for a number with words after it, and plural for a list or a range.
+U6="$WORK/u6.md"; cp "$FIX/shape-spec-bare.md" "$U6"
+ONE=(--gate-steps 1-3 --prose-steps "4, the standards retrospective," --retro-step 4 --no-pr-body)
+"$SETUP" unattended "$U6" "${ONE[@]}" >/dev/null 2>&1
+check "a single prose step with words after its number reads singular (#154)" grep -q 'Step 4, the standards retrospective, stays as written' "$U6"
+expect_json "a single prose step with words: a rerun reads the fill-in back and changes nothing" '[.found.proseSteps, (.changed|tostring)] | join("|")' "4, the standards retrospective,|false" unattended "$U6" "${ONE[@]}"
+"$SETUP" unattended "$U6" --gate-steps 1-2 --prose-steps "4, the standards retrospective," --retro-step 4 --no-pr-body --force >/dev/null 2>&1
+check "a single prose step with words: --force for another range keeps the sentence singular" grep -q '(gate steps 1 to 2.*Step 4, the standards retrospective, stays as written' "$U6"
+cp "$FIX/shape-spec-bare.md" "$U6"
+"$SETUP" unattended "$U6" --gate-steps 1-3 --prose-steps "4 and the spec folder check" --retro-step 4 --no-pr-body >/dev/null 2>&1
+check "a single prose step joined to words by and reads singular" grep -q 'Step 4 and the spec folder check stays as written' "$U6"
+for several in "8 to 9" "8-9" "8, 9 and 10"; do
+    cp "$FIX/shape-spec-bare.md" "$U6"
+    "$SETUP" unattended "$U6" --gate-steps 1-7 --prose-steps "$several" --retro-step 9 --no-pr-body >/dev/null 2>&1
+    check "a range or a list of prose steps reads plural: $several" grep -q "Steps $several stay as written" "$U6"
+done
 expect_json "pr-body standard: read back" '.found.prBody' "global/pr-descriptions" unattended "$U2" --gate-steps 1-3 --prose-steps 4 --retro-step 4 --pr-body-standard global/pr-descriptions
 expect_exit "dropping point 11 later: exit 1" 1 unattended "$U2" --gate-steps 1-3 --prose-steps 4 --retro-step 4 --no-pr-body
 "$SETUP" unattended "$U2" --gate-steps 1-3 --prose-steps 4 --retro-step 4 --no-pr-body --force >/dev/null 2>&1

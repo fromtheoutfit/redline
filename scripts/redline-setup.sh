@@ -440,8 +440,12 @@ def section_end(ls, enc, i, level):
         j += 1
     return len(ls)
 
+# prose_phrase(p): the sentence for the prose steps. One step is singular, with or without words after
+# its number ("4", "4, the standards retrospective,"); a second number after the first, behind a
+# comma, "and", "to" or a hyphen, makes a list or a range, which is plural (#154).
 def prose_phrase(p):
-    return "Step %s stays as written" % p if re.fullmatch(r"\d+", p) else "Steps %s stay as written" % p
+    one = re.match(r"\d+", p) and not re.match(r"\d+\s*(?:,|-|and\b|to\b)\s*\d", p)
+    return "Step %s stays as written" % p if one else "Steps %s stay as written" % p
 
 GENERIC = "the repository\x27s standard for agent-written PR descriptions"
 want = {"gateSteps": gate, "proseSteps": prose, "retroStep": int(retro) if retro else None, "prBody": prbody if prbody else False}

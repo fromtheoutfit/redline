@@ -30,6 +30,11 @@
 # (clean.sed, write.sed) for the sed -f rows (#54); `ASK/` in a row is its path.
 # `# @cwd ASKRULESBAD` sends them from ~/.cache/redline/guard-test-askrules-bad, whose askRules
 # list is malformed (a rule with no reason).
+# `# @cwd MANIFEST`, `# @cwd MANIFESTOTHER` and `# @cwd MANIFESTBAD` send them from three more fixture
+# repositories, prepared on every run (#66): each holds scripts/redline-guard.sh, scripts/redline-gh.sh
+# and hooks/hooks.json, and a .claude-plugin/plugin.json that names redline (a Redline checkout
+# reviewed by a copy of Redline loaded from elsewhere, as a cached release reviews one), names
+# another plugin, or is not JSON.
 #
 # An optional fifth column is text the deny reason must contain; a row with one mismatches when
 # the guard denies for another reason.
@@ -72,6 +77,24 @@ ln -s config/project "$ASK/cfg"
 ln -sfn "$ASK/config/project" /tmp/redline-guard-askrules-link
 printf '{"askRules": [{"id": "no-reason", "when": {"paths": ["config/**"]}}]}\n' > "$ASKBAD/.claude/redline.json"
 
+# The manifest fixture repositories (#66), rebuilt on every run like the ones above. They sit under
+# the cache directory and never under a temp directory, where every role may write whatever the
+# manifest says.
+MAN="$CACHE/guard-test-manifest"
+MANOTHER="$CACHE/guard-test-manifest-other"
+MANBAD="$CACHE/guard-test-manifest-bad"
+for dir in "$MAN" "$MANOTHER" "$MANBAD"; do
+    rm -rf "$dir"
+    mkdir -p "$dir/.claude-plugin" "$dir/scripts" "$dir/hooks"
+    git -C "$dir" init -q
+    : > "$dir/scripts/redline-guard.sh"
+    : > "$dir/scripts/redline-gh.sh"
+    printf '{}\n' > "$dir/hooks/hooks.json"
+done
+printf '{"name": "redline", "version": "0.0.0"}\n' > "$MAN/.claude-plugin/plugin.json"
+printf '{"name": "another-plugin", "version": "0.0.0"}\n' > "$MANOTHER/.claude-plugin/plugin.json"
+printf 'not json\n' > "$MANBAD/.claude-plugin/plugin.json"
+
 cd "$REPO"
 err="$(mktemp)"
 trap 'rm -f "$err"' EXIT
@@ -85,6 +108,9 @@ while IFS=$'\t' read -r agent expect tool cmd want; do
         "# @cwd REPO") cwd="$REPO"; continue ;;
         "# @cwd ASKRULES") cwd="$ASK"; continue ;;
         "# @cwd ASKRULESBAD") cwd="$ASKBAD"; continue ;;
+        "# @cwd MANIFEST") cwd="$MAN"; continue ;;
+        "# @cwd MANIFESTOTHER") cwd="$MANOTHER"; continue ;;
+        "# @cwd MANIFESTBAD") cwd="$MANBAD"; continue ;;
     esac
     [[ -z "$agent" || "$agent" == \#* ]] && continue
     cmd="${cmd//PLUGIN\//$PLUGIN/}"
