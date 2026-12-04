@@ -79,7 +79,10 @@
 #       baseline alone gives, kept is {checker: {have, derived}} and one stderr line says so and
 #       names the flag; the exit code stays 0. A file whose checker holds neither mode gets the
 #       baseline's. Exits 1 when checker or checkerStallMs cannot be updated in place, a file with
-#       no checker included, since the update in place never adds a key.
+#       no checker included, since the update in place never adds a key. On that exit kept is
+#       reported as above, and when it holds checker the stderr line names --force --checker
+#       <the kept mode>, which rewrites the file and keeps the mode; --force alone writes the
+#       baseline's.
 #       --force rewrites the whole file from the template, the checker included.
 #       --ask-rules <file> (#49) is the repository's ask rules as a JSON list of {id, when, reason}
 #       (id [a-z][a-z0-9-]*, unique; when exactly one of {paths: [globs]} or {prose: "<sentence>"};
@@ -902,9 +905,16 @@ cmd_config() {
             if ! jq -e --argjson h "$have" --arg c "$checker" --argjson s "$stall" \
                     '. == ($h | .checker = $c | .checkerStallMs = $s)' "$tmp" >/dev/null 2>&1; then
                 rm -f "$tmp"
-                jq -n --argjson config "$config" --arg file "$file" --argjson differs "$differs" \
-                    '{config: $config, file: $file, existed: true, changed: false, written: false, updated: {}, kept: {}, differs: $differs}'
-                echo "redline-setup: $file: checker or checkerStallMs cannot be updated in place; pass --force to rewrite it from the template" >&2
+                jq -n --argjson config "$config" --arg file "$file" --argjson differs "$differs" --argjson kept "$kept" \
+                    '{config: $config, file: $file, existed: true, changed: false, written: false, updated: {}, kept: $kept, differs: $differs}'
+                # The way out is --force, the full reset, which writes the baseline's mode. When the file
+                # holds the other mode, the line names --checker with it, so the rewrite keeps the mode
+                # the file is the record of (#153; #163, R1-10).
+                if [[ "$kept" != '{}' ]]; then
+                    echo "redline-setup: $file: checker or checkerStallMs cannot be updated in place; pass --force --checker $checker to rewrite it from the template keeping checker $checker, the mode this file holds (--force alone writes $derived, the baseline's)" >&2
+                else
+                    echo "redline-setup: $file: checker or checkerStallMs cannot be updated in place; pass --force to rewrite it from the template" >&2
+                fi
                 exit 1
             fi
             updated="$(jq -n --argjson h "$have" --arg c "$checker" --argjson s "$stall" '

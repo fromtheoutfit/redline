@@ -268,6 +268,17 @@ same "a derived key that cannot be updated in place: untouched" "$C4/.claude/red
 # exits 1 (C4, above), since the update in place never adds a key.
 C10="$WORK/c10"; mkdir -p "$C10/.claude"; sed 's/"checker": "full"/"checker": "sometimes"/' "$WORK/c1-5.json" > "$C10/.claude/redline.json"
 expect_json "a file whose checker holds neither mode gets the baseline's, in place (#163, R1-8)" '[(.updated.checker | "\(.have)->\(.want)"), (.written | tostring)] | join("|")' "sometimes->full|true" config --reviewer marcamos --baseline-seconds 29 "$C10"
+# #163, R1-10: a file the update in place cannot patch (compact JSON written by hand) exits 1 and offers
+# --force. When it holds the mode the baseline would not give, kept names it there too and the line names
+# --force --checker with that mode, since --force alone writes the baseline's.
+C11="$WORK/c11"; mkdir -p "$C11/.claude"; jq -c . "$WORK/c1-5.json" > "$C11/.claude/redline.json"; cp "$C11/.claude/redline.json" "$WORK/c11-before.json"
+expect_json "a file that cannot be updated in place, holding the mode the baseline would not give: kept names it (#163, R1-10)" '.kept.checker | "\(.have)->\(.derived)"' "full->git-only" config --reviewer marcamos --baseline-seconds 1048 "$C11"
+expect_stderr "a file that cannot be updated in place, holding the mode the baseline would not give: the line names --force --checker with the mode (#163, R1-10)" "pass --force --checker full to rewrite it from the template keeping checker full" config --reviewer marcamos --baseline-seconds 1048 "$C11"
+same "a file that cannot be updated in place: untouched (#163, R1-10)" "$C11/.claude/redline.json" "$WORK/c11-before.json"
+"$SETUP" config --reviewer marcamos --baseline-seconds 1048 "$C11" --force --checker full >/dev/null 2>&1
+[[ "$(jq -r '[.checker, (.checkerStallMs|tostring)] | join("/")' "$C11/.claude/redline.json")" == "full/1800000" ]] && ok "the --force --checker the line names rewrites the file keeping its mode, with the baseline's stall window (#163, R1-10)" || bad "the --force --checker the line names rewrites the file keeping its mode, with the baseline's stall window (#163, R1-10)" "$(jq -c '[.checker, .checkerStallMs]' "$C11/.claude/redline.json")"
+expect_json "a file with no checker cannot be updated in place either, and keeps no mode apart (#163, R1-10)" '.kept | length' "0" config --reviewer marcamos --baseline-seconds 29 "$C4"
+[[ "$("$SETUP" config --reviewer marcamos --baseline-seconds 29 "$C4" 2>&1 >/dev/null | grep -c -e '--checker')" == "0" ]] && ok "a file with no checker: the line names --force alone (#163, R1-10)" || bad "a file with no checker: the line names --force alone (#163, R1-10)" "$("$SETUP" config --reviewer marcamos --baseline-seconds 29 "$C4" 2>&1 >/dev/null)"
 # #95: a redline.json from before deferTo. A rerun names the key under differs and writes nothing;
 # the team adds it by hand, and until then the drafts go to GitHub.
 C6="$WORK/c6"; mkdir -p "$C6/.claude"; jq 'del(.deferTo)' "$WORK/c1-want.json" > "$C6/.claude/redline.json"; cp "$C6/.claude/redline.json" "$WORK/c6-before.json"
