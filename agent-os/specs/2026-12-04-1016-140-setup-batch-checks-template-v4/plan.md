@@ -315,4 +315,67 @@ redline:redline-implementer	allow	Write	app/x.php
 
 ## As built
 
-Filled in as each task lands: its commit, and where it differs from the plan above.
+Each task's commit, and where it differs from the plan above. The commits are @michaelfromtheoutfit's; the guard edits and the rows of `tests/guard-cases.tsv` were applied by hand from a patch file and a rows file.
+
+### Tasks 1 and 2, and Task 3's fixtures and docs: `9b80ef9`
+
+- Built as planned: the spec folder; `prose_phrase` (#154) with its cases; the `MANIFEST`, `MANIFESTOTHER` and `MANIFESTBAD` fixtures in `tests/guard-test.sh`; #66's sentences in the README, `CLAUDE.md`, point 11 and `docs/guard.md`.
+- **Differs:** the plan stops after each slice. Tasks 1 to 3 were built before the first stop and landed as one commit, before the guard edit was pasted, so for that commit the docs said what the guard did not do yet. The guard edit followed in the next commit.
+
+### Task 3, the guard edit: `6154d2c`
+
+- The edit and the rows as the plan gives them, applied with `git apply` and appended from a rows file. Red first: the rows file against the guard as it stood mismatched on its deny rows. Proven before the hand-over on a stand-in copy of the checkout under `~/.cache/redline/`, where the whole table ran with the patch and the rows: 610 passed.
+
+### Task 4, #150: `7cf2c57`
+
+- Built as planned, the three places in one commit, with the `ASKRULESCR` and `ASKRULESCREND` fixtures. The guard table: 612 passed.
+- The sweep (`testing/tests.md`): every loop scenario under the script before the change and as built, each script in its own process, 892 scenarios and 14,731 calls. 891 scenarios are identical; the one that differs is this task's own lone-carriage-return scenario, which launched before and is refused now.
+
+### Task 5, #140 and the version: `ba01133`
+
+- Built as planned: the git block as prototyped, the name rule in `run_check`, `read-checks` taking the allowed-list line in either form, template v4, 0.6.0 in the three places, the README bullet removed.
+- **Differs:** the case for a hand-fix path pins the gate's side against the literal name, where the plan has it call `run check` and compare. The setup harness builds no run for `run check` to read; that script's own `-z` reads are pinned in `tests/prefs-test.sh` since #137 (R4-1), each name printed as it is.
+- The template lines are pinned twice, against copies of the template without the `-z` read, without the rename's source read and without the name rule.
+
+### Task 6, #142's option: `21c9ccd`
+
+- Built as planned: the step-number rule lifted, the `joined` line and field, the skill's step 3.3 and step 5.
+- **Differs:** a formatter or an Octane check may share a gate step with other checks too. Within a step the generator puts the formatter first and the Octane check last, and the other checks keep the order `checks.json` gives them.
+
+### Task 7, #153: `f96d84a`
+
+- Built as planned: `checker` kept, `--checker`, `kept` and the stderr line, the header's baseline sentence, `read-checks` reading either form, the sixteen measured cases.
+- **Differs:** five earlier cases of `tests/setup-test.sh` pinned the behaviour #153 removes (a rerun rewriting `checker`) and were edited to the kept value.
+
+### Task 8, shellcheck in this repository's gate: `a4e18d4`
+
+- Built as planned: gate step 1 lists the command, `checks.json` holds `syntax`, `hooks` and `shellcheck` on step 1, `checks.sh` regenerated and restamped, `Bash(shellcheck:*)` in `.claude/settings.json`, the two hand-written counts taken out, the macOS install step, the version line and the annotation pipe in `gate.yml`.
+- **Differs, by answer 8 in `shape.md`:** the generator now writes a dash before each check's name in the header's list, so `scripts/redline-setup.sh` and three cases of `tests/setup-test.sh` changed in this task, which the plan did not list. The new check failed on its first run, on the file that names it: shellcheck reads a comment that opens with the word `shellcheck` as a directive (SC1073).
+- **Differs:** the baseline in `checks.json` was recorded here, 169 s with its note, where the plan records it from Task 11's run. Task 11's run took 164 s, so the record stays.
+
+### Task 9, the proof and the job: `cf76a77`
+
+- The proof ran before the removal (run 47384833144, draft pull request #162, closed unmerged): the annotation from the gate step on `gate (ubuntu)` and on `gate (macos)`. Recorded in `shape.md`.
+- **Differs:** the search found no README or `docs/` sentence that names the three checks or the standalone job, so `CONTRIBUTING.md` and `agent-os/product/tech-stack.md` are the only prose changed. One comment line was added to the gate step, saying its status is the gate's own.
+
+### Task 10, Known limits and the upgrade notes: `247a68d`
+
+- The five lines and the section "The checks template, v4 (0.6.0)".
+- **Differs:** #139's line states the failure as expected, never observed, as the issue does. #121's line gives no remedy, since none was run. #118's line names the forms the loop test pins. The upgrade section also says what a release older than 0.6.0 prints against a v4 file (the cached 0.5.4's `redline-setup.sh version .`, run on this checkout, read only), the name rule for a hand-written check, that a mode an earlier rerun rewrote is not restored, and that a rerun does not read the ask rules a file already holds.
+
+### Task 11, the Verification Gate
+
+Run on `247a68d`, 2026-12-04:
+
+- `.claude/redline/checks.sh --baseline`: `ok: true`, exit 0, eleven checks, 164 s. The harnesses: guard 612 rows, loop 2294 checks, setup 645 cases.
+- `scripts/redline-gate.sh check .`: `match`, steps 1-9. `scripts/redline-setup.sh version .`: exit 0, checks template v4, unattended section v7, 0.6.0, loaded in place. CI's shellcheck command: exit 0. The tree was clean after the gate.
+- **Step 10, Docs.**
+  - `scripts/redline-setup.sh`: its header in `docs/scripts.md` in each commit that moved it; `--prose-steps` in `docs/setup.md` step 10 (`9b80ef9`); the reason rule in `docs/contract.md`, "Ask rules" (`7cf2c57`); one check per command, the `joined` line and field in `docs/setup.md` steps 3 and 5 and `docs/contract.md` (`21c9ccd`); `config --checker`, `kept` and the baseline sentence in `docs/setup.md` step 7 and `docs/contract.md`, "`redline.json`" and "Baseline" (`f96d84a`); the header's dash in `docs/upgrading.md` (`247a68d`), since no other doc shows the list.
+  - `scripts/checks-template.sh`: `docs/contract.md`, "Output contract", the exit codes and "Template version", and the README bullet removed (`ba01133`); `docs/upgrading.md` (`247a68d`).
+  - `scripts/redline-guard.sh`: `docs/guard.md`, the README's Known limits, `CLAUDE.md` and point 11 (`9b80ef9`) for #66; `docs/contract.md`, "Ask rules" (`7cf2c57`) for #150. `hooks/hooks.json` did not change.
+  - `skills/setup/SKILL.md` and `skills/redline/SKILL.md`: `docs/setup.md` carries the same steps (`9b80ef9`, `21c9ccd`, `f96d84a`); the precheck's reason rule is in `docs/contract.md` (`7cf2c57`).
+  - `workflows/redline-loop.js`: the reason test, as above; `REDLINE_VERSION`, with the manifest and the marketplace entry, is the version (`ba01133`), and the changelog entry is written at tag time.
+  - `Bash(shellcheck:*)` in this repository's `.claude/settings.json`: no reader-facing change, since it is this repository's own setting and the template's allow list did not move.
+- **Step 11, Version.** 0.6.0 in the three places, a minor bump for the template; checked free against every version `main` has carried.
+- **Step 12, Standards retrospective.** Fifteen edits drafted, asked and approved, applied in their own commit; the list is under Decisions in `shape.md`.
+- **Differs from a standard:** `process/standards-retrospective.md` has a standards sentence that states what the code does change in the commit of that code. Four such sentences were left behind their tasks' commits and are corrected in the retrospective's commit instead: the rerun rule's `config` clause and the shellcheck lines in `scripts/bash-conventions.md`, the cached-release sentence in `scripts/guard.md`, and the CI line in `testing/tests.md`.

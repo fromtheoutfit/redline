@@ -43,11 +43,32 @@ Out of scope, by the brief: #142's wording, #145, #147, #151, #152, #158, #82, #
 6. **Empty reason: declined, not deferred.** #150 lands as it proposes (a carriage return or a newline is refused in all three places; trimming stays each language's own). The two rows that disagree and the split one-line case are declined: each fails closed, each needs a hand-written reason made of invisible characters, and one list written out in three languages is a standing cost larger than the fault. Recorded under Decisions with the rows; nothing pinned, no issue.
 7. **#153: the file is the record.** A rerun never changes `checker`; a fresh setup derives it; `config --checker full|git-only` sets it; the stall window is derived on every run in either mode; when the kept mode is not the one the baseline suggests, `config` says so (`kept` in its JSON, one stderr line).
 
+### Answer 8, put while building (Task 8, 2026-12-04)
+
+Task 8 turned up a reader of a check's name that Table A did not hold: shellcheck itself. With step 1 split, the generated header listed the check as `#   shellcheck  shellcheck -S warning ...`, and shellcheck reads a comment whose text opens with the word `shellcheck` as one of its own directives. The new check failed on the file that names it: `.claude/redline/checks.sh:22:1: error: Couldn't parse this shellcheck directive [SC1073]`. Run on eight forms of the line under shellcheck 0.11.0: a comment opening `shellcheck`, `shellcheck:` or `shellcheck-all` fails, and so does a trailing `# shellcheck ...` comment on a code line; `- shellcheck`, a backticked name, `1. shellcheck` and a name that does not open with the word pass.
+
+Put as a question with its measurements: a dash before each name in the header, a rename of this repository's check, or each of them. Answered: **the dash before each name in the header.** The generator writes the list as `#   - syntax  ls scripts/*.sh | ...  (gate step 1: Syntax)`, so no name can open a directive, the check stays `shellcheck` as answer 4 has it, and a repository that names a check that way and lints its own `checks.sh` is covered. `read-checks` does not read those lines. Every repository's header moves at its v4 rerun, which `docs/upgrading.md` says.
+
+Decided by: @michaelfromtheoutfit
+
 ### Where the built form differs from a decision's words
 
 - **Decision 5** says the guard "treats a repository as self-hosted by its manifest". Built: the manifest test adds the two files to the protected list, and `SELF_HOSTED` itself stays the in-place test. `SELF_HOSTED` is also what lets the roles write the plugin's own directory, and folding the manifest test into it was run: a cached release reviewing a checkout would then let a role write the loaded copy's own files. Put in question 3's text and accepted with answer 3.
 - **Decision 6** says to count every "nine commands" line and move each. Answer 4's rider replaces it: the two hand-written lines that count commands lose the count and name the script, the generated header keeps what the generator writes, and the two lines that count steps stay as they are, since the steps are still nine.
 - **Decision 3** says "a checker the person set". Nothing in `redline.json` says who wrote the value, so answer 7 defines it: the file is the record, and a rerun never changes `checker`.
+
+### Where the build differs from the plan
+
+Each is recorded with its commit under "As built" in `plan.md`; none changes an answer above.
+
+- Tasks 1 to 3 were built before the first stop and landed as one commit, with the guard edit pasted in the commit after it.
+- Task 5's case for a hand-fix path compares the gate's list with the literal name, never through `run check`.
+- Task 6 lets a formatter or an Octane check share a gate step with other checks, the formatter first and the Octane check last within the step.
+- Task 7 edited the earlier setup cases that pinned a rerun rewriting `checker`.
+- Task 8 changed the generator and its cases for answer 8, and recorded the baseline (169 s) that the plan leaves to Task 11, whose run took 164 s.
+- Task 9 found no README or `docs/` sentence to correct.
+- Task 10's lines and section state what was run and mark what was not: #139's failure is expected, never observed, and #121's line gives no remedy.
+- The standards sentences that state what the code does were corrected in the retrospective's commit, not in their tasks' commits as `process/standards-retrospective.md` has it.
 
 ### Mechanisms chosen from the measurements (decision 10)
 
@@ -66,6 +87,32 @@ The three places that check a reason disagree on what an empty reason is, becaus
 | a newline followed by U+FEFF | trimmed away, accepted | kept, refused | not run |
 
 Declined, not deferred: each fails closed, each needs a hand-written reason made of invisible characters, and one list written out in three languages is a standing cost larger than the fault. Nothing is pinned for these rows and no issue is drafted. #150 lands as it proposes, and trimming stays each language's own.
+
+Decided by: @michaelfromtheoutfit
+
+### Standards retrospective (gate step 12)
+
+Done from the list, not from memory: every decision and answer above, every difference under "As built" in `plan.md`, and every check that went red and was fixed by learning something about the tooling (shellcheck reading the generated header as a directive; an apostrophe in Python carried in a bash single-quoted string; `read-checks` finding the baseline and the allowed list through lines this spec rewrote). Fifteen edits were drafted, put as one question with each named, and answered "Apply all fifteen". They land in the retrospective's own commit.
+
+Lines the code now contradicted:
+
+- `scripts/bash-conventions.md`, the rerun rule: `config` derives only `checkerStallMs` again; a value derived at a fresh setup that the person may change is kept, set by a flag, and reported when it is not the one the inputs would give (#153).
+- `scripts/bash-conventions.md`, the shellcheck line: shellcheck is a check of this repository's gate, in `checks.json` and never in the template; the instruction to run CI's command before a push is gone.
+- `scripts/bash-conventions.md`, the pipefail line: the shellcheck job is gone, and a step that only prints through a pipe says in a comment where its status comes from.
+- `scripts/guard.md`: the guard and the hook are refused by the manifest since 0.6.0, `SELF_HOSTED` stays the in-place test, and an older cached release treats the checkout as ordinary (#66).
+- `testing/tests.md`, the CI line: shellcheck is in the gate and no job runs beside it; a job is folded in only after a branch run with a planted failure, and a status check required by name is removed by a person before the merge.
+
+Lines added:
+
+- `scripts/bash-conventions.md`: a carriage return is refused wherever a newline is, with the decline of answer 6 cited (#150); a list of names goes to `jq` NUL-separated and stays JSON (#140); `read-checks` reads a line the generator rewrites in its older form beside the new; a comment never opens with the word `shellcheck` unless it is a directive; Python carried in a bash single-quoted string holds no apostrophe; a generator never cuts a command at `&&` (#142).
+- `scripts/guard.md`: how a spec shaped by hand hands over a guard edit and its rows.
+- `testing/tests.md`: the `# @cwd MANIFEST` fixtures and their neighbours (#66).
+- `process/docs-gate.md`: a hand-written sentence names the script that runs the gate's commands, never how many there are.
+- `process/release.md`: a new version is checked free against every value `main` has carried and every branch holds.
+
+Already in a standard, so no edit: a template line pinned by its case and by a copy without the line, escapes for a non-ASCII name and a carriage return, a stand-in checkout outside the temp directory and the sweep (`testing/tests.md`); git's lists read with `-z` and the template's version line (`scripts/bash-conventions.md`); a sentence run for each way a session loads Redline and the upgrade section for a form an older release does not read (`process/docs-gate.md`); the minor bump (`process/release.md`). No pattern was used that the standards lacked and the plan had not put first: the NUL hand-over to `jq` is the mechanism the approved plan names.
+
+One rule was not followed and is recorded as a difference: the first five edits correct sentences that state what the code does, which `process/standards-retrospective.md` has change in the commit of that code.
 
 Decided by: @michaelfromtheoutfit
 
@@ -117,6 +164,8 @@ Each was read against the tables for a reader this spec changes:
 | A14 | CI summary table | `.github/workflows/gate.yml` | read | prints any name |
 | A15 | `--verdict` | template | existing cases | any name |
 | A16 | the instruction that joins | `skills/setup/SKILL.md` step 3.3, `docs/setup.md` | read | "a step with several commands is one `run_check` with them joined by ` && `" |
+
+Found while building, a reader the table did not hold: shellcheck reads the generated header's list of checks when a repository lints its own `checks.sh`, and a line that opens with the name `shellcheck` is a directive it cannot parse (answer 8, under Decisions).
 
 Also measured: a step whose later command needs the earlier one's shell state cannot be split by a script. `cd sub && pwd` joined runs in `sub`; as two checks the second runs in the repository root (`m142.sh` 5). So the split is one check per command **the gate lists**, never a cut at `&&`.
 
