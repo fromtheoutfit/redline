@@ -10,6 +10,7 @@
       "Bash(git merge-base:*)",
       "Bash(bash -n:*)",
       "Bash(jq -e . hooks/hooks.json)",
+      "Bash(shellcheck:*)",
       "Bash(claude plugin validate:*)",
       "Bash(tests/*.sh:*)",
       "Bash(node tests/loop-test.mjs)"

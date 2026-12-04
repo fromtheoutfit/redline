@@ -465,8 +465,8 @@ B="$(grep -n '^$' "$LC" | head -1 | cut -d: -f1)"
 [[ "$(grep -c '^todo()' "$LC")" == "0" ]] && ok "generated: no todo() helper" || bad "generated: no todo() helper" "present"
 check "generated: the header names the repository" grep -q '^# Redline gate for an example Laravel application\.' "$LC"
 check "generated: the header lists the steps range" grep -q 'steps 1 to 7' "$LC"
-check "generated: the header lists a check with its gate step and title" grep -q '^#   snapshots .*(gate step 3: Pest snapshots)' "$LC"
-check "generated: a source step's header line reads as bash -c receives it, unescaped (#18)" grep -qF '#   env         base=$(git merge-base $env_base HEAD) || { echo "no merge base between $env_base and HEAD"; exit 1; }; for name in $(git diff "$base"..HEAD' "$LC"
+check "generated: the header lists a check with its gate step and title" grep -q '^#   - snapshots .*(gate step 3: Pest snapshots)' "$LC"
+check "generated: a source step's header line reads as bash -c receives it, unescaped (#18)" grep -qF '#   - env         base=$(git merge-base $env_base HEAD) || { echo "no merge base between $env_base and HEAD"; exit 1; }; for name in $(git diff "$base"..HEAD' "$LC"
 check "generated: the run_check line keeps the escapes a source step needs" grep -qF 'run_check env 0 "base=\$(git merge-base $env_base HEAD) || { echo \"no merge base' "$LC"
 check "generated: the header records the baseline and says where the checker's mode is, naming none (#153)" grep -q '^# Baseline on 2026-10-20: 412 seconds, most of it the Pest suite\. The checker.s mode is `checker` in \.claude/redline\.json\.$' "$LC"
 [[ "$(grep -c 'is the right mode' "$LC")" == "0" ]] && ok "generated: no header line says which mode is right" || bad "generated: no header line says which mode is right" "$(grep -n 'right mode' "$LC")"
@@ -861,6 +861,13 @@ brun "$AR" "$WORK/joined.sh" --baseline
 expect_json "joined: the Laravel fixture's two commands that hold && are listed, in the gate's order" '.joined | join(",")' "migrations,openapi" checks "$LJ" "$WORK/laravel-joined.sh"
 # The formatter is one of its gate step's commands, and runs first among them.
 jq '.formatter = {step: 1, name: "fix", cmd: "true", title: "Tests"}' "$WORK/split.json" > "$WORK/split-fmt.json"
+# A comment whose text begins with the word shellcheck is read by shellcheck as one of its own directives,
+# so a header line that began with a check of that name failed shellcheck on the very file that names it.
+# The header's list puts a dash before every name. (This comment had to be reworded for the same reason.)
+jq '.steps[2] = {step: 2, name: "shellcheck", recorded: 0, cmd: "shellcheck -S warning -f gcc scripts/*.sh", title: "Lint"}' "$WORK/split.json" > "$WORK/named-shellcheck.json"
+"$SETUP" checks "$WORK/named-shellcheck.json" "$WORK/named-shellcheck.sh" >/dev/null 2>&1
+check "header: each check of the list has a dash before its name" grep -q '^#   - shellcheck  shellcheck -S warning -f gcc scripts/\*\.sh  (gate step 2: Lint)$' "$WORK/named-shellcheck.sh"
+[[ -s "$WORK/named-shellcheck.sh" && "$(grep -c '^[[:space:]]*#[[:space:]]*shellcheck' "$WORK/named-shellcheck.sh")" == "0" ]] && ok "header: no comment of a generated file begins with the word shellcheck, whatever a check is called" || bad "header: no comment of a generated file begins with the word shellcheck, whatever a check is called" "$(grep -n '^[[:space:]]*#[[:space:]]*shellcheck' "$WORK/named-shellcheck.sh")"
 expect_json "split: a formatter that shares its gate step with other checks comes first among them" '.checks | join(",")' "fix,tests,browser,lint" checks "$WORK/split-fmt.json" "$WORK/split-fmt.sh"
 
 echo "# checks: bad input"

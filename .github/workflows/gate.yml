@@ -45,6 +45,13 @@ jobs:
       - name: Install Claude Code
         run: npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
 
+      # The gate's shellcheck check is required, and the macOS image carries no shellcheck; the
+      # Ubuntu image does. Homebrew gives the newest release, so a warning a new release adds can
+      # turn this leg red before Ubuntu's image has it: fix the script, never skip the check.
+      - name: Install shellcheck (the macOS image has none)
+        if: runner.os == 'macOS'
+        run: brew install shellcheck
+
       # The scripts are written for the bash 3.2 and BSD tools a stock macOS has. Homebrew's
       # bash 5 is first on the runner's PATH; put the system directories ahead of it.
       - name: Run the scripts under Apple's bash 3.2 and BSD tools
@@ -55,6 +62,7 @@ jobs:
         run: |
           command -v bash; bash --version | head -1
           jq --version; python3 --version; node --version; claude --version
+          shellcheck --version | sed -n 2p
 
       - name: Gate, as the checker runs it
         timeout-minutes: 15
@@ -66,6 +74,15 @@ jobs:
               echo '| check | result |'; echo '|---|---|'
               jq -r '.checks[] | "| \(.name) | \(if .exit == 0 then "pass" else "**fail (exit \(.exit))**" end) |"' "$RUNNER_TEMP/gate.json"
             } | tee -a "$GITHUB_STEP_SUMMARY"
+            # A failed shellcheck check's findings, each as an annotation on its line of the diff.
+            # They are read from the kept result, which holds the check's output past the few
+            # lines the printed result carries, and from the printed result when nothing was kept.
+            kept="$(jq -r '.kept // ""' "$RUNNER_TEMP/gate.json")"
+            if [ -n "$kept" ] && [ -s "$kept" ]; then
+              jq -r '.result.checks[] | select(.name == "shellcheck" and .exit != 0) | .stdout' "$kept"
+            else
+              jq -r '.checks[] | select(.name == "shellcheck" and .exit != 0) | .stdout // ""' "$RUNNER_TEMP/gate.json"
+            fi | sed -n -E 's/^([^:]+):([0-9]+):([0-9]+): (warning|error|note|style): (.*)$/::warning file=\1,line=\2,col=\3::\5/p'
           fi
           exit "$rc"
 

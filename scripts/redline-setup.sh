@@ -1142,7 +1142,9 @@ H += ["#", "# The %s checks, in the gate\x27s order:" % (WORDS[count] if count <
 w = max(len(i["name"]) for i in items)
 for i in items:
     shown = i["cmd"] if i["cmd"] is not None else unq(i["source"])
-    H.append("#   %s  %s  (gate step %d: %s%s)" % (i["name"].ljust(w), shown, i["step"], i["title"], ", recorded" if i["kind"] == "formatter" else ""))
+    # A dash before each name: shellcheck reads a comment whose text begins with the word shellcheck
+    # as one of its own directives, so a check of that name must not open its line.
+    H.append("#   - %s  %s  (gate step %d: %s%s)" % (i["name"].ljust(w), shown, i["step"], i["title"], ", recorded" if i["kind"] == "formatter" else ""))
 if fmt is None:
     H.append("# No formatter, so there is no recorded \"fix\" step.")
 if baseline is None:
