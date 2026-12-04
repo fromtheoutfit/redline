@@ -431,11 +431,17 @@ check "a single prose step with words: --force for another range keeps the sente
 cp "$FIX/shape-spec-bare.md" "$U6"
 "$SETUP" unattended "$U6" --gate-steps 1-3 --prose-steps "4 and the spec folder check" --retro-step 4 --no-pr-body >/dev/null 2>&1
 check "a single prose step joined to words by and reads singular" grep -q 'Step 4 and the spec folder check stays as written' "$U6"
-for several in "8 to 9" "8-9" "8, 9 and 10"; do
+EN=$'\342\200\223'  # an en dash, written as its UTF-8 bytes (#163, R1-9)
+for several in "8 to 9" "8-9" "8, 9 and 10" "8${EN}9" "8 through 9" "8 or 9" "8 & 9" "4, the standards retrospective, and 5"; do
     cp "$FIX/shape-spec-bare.md" "$U6"
     "$SETUP" unattended "$U6" --gate-steps 1-7 --prose-steps "$several" --retro-step 9 --no-pr-body >/dev/null 2>&1
     check "a range or a list of prose steps reads plural: $several" grep -q "Steps $several stay as written" "$U6"
 done
+# #163, R1-9: a whole number anywhere after the first makes a list, whatever joins the two; a digit
+# inside a word is no second number.
+cp "$FIX/shape-spec-bare.md" "$U6"
+"$SETUP" unattended "$U6" --gate-steps 1-3 --prose-steps "4, the v2 check" --retro-step 4 --no-pr-body >/dev/null 2>&1
+check "a digit inside a word after the step number is no second number: singular (#163, R1-9)" grep -q 'Step 4, the v2 check stays as written' "$U6"
 expect_json "pr-body standard: read back" '.found.prBody' "global/pr-descriptions" unattended "$U2" --gate-steps 1-3 --prose-steps 4 --retro-step 4 --pr-body-standard global/pr-descriptions
 expect_exit "dropping point 11 later: exit 1" 1 unattended "$U2" --gate-steps 1-3 --prose-steps 4 --retro-step 4 --no-pr-body
 "$SETUP" unattended "$U2" --gate-steps 1-3 --prose-steps 4 --retro-step 4 --no-pr-body --force >/dev/null 2>&1
