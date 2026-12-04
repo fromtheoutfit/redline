@@ -743,7 +743,7 @@ What every repository's `checks.sh` is generated from, by `redline-setup.sh chec
 # <plugin>/scripts/redline-gate.sh stamp .claude/commands/agent-os/shape-spec.md .claude/redline/checks.sh
 # The line above the stamp names the template version this file was made from; a launch warns
 # when the plugin's template is newer.
-# redline-template: checks-template.sh v3
+# redline-template: checks-template.sh v4
 # redline-gate: TODO  stamp it: <plugin>/scripts/redline-gate.sh stamp .claude/commands/agent-os/shape-spec.md .claude/redline/checks.sh
 ```
 

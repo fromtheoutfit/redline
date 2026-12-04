@@ -1142,7 +1142,7 @@ for i in items:
                   "    tree_state > \"$work/before_fix\"",
                   "    run_check %s 1 \"%s\"" % (i["name"], dq(i["cmd"])),
                   "    tree_state > \"$work/after_fix\"",
-                  "    comm -13 \"$work/before_fix\" \"$work/after_fix\" | cut -d\x27 \x27 -f2- > \"$formatter_touched\""]
+                  "    touched_between \"$work/before_fix\" \"$work/after_fix\" > \"$formatter_touched\""]
     elif i["kind"] == "octane":
         block += ["    # %d. Octane. Only when the workflow asks for it (REDLINE_OCTANE=1)." % i["step"],
                   "    if [[ \"${REDLINE_OCTANE:-0}\" == \"1\" ]]; then",
@@ -1329,8 +1329,9 @@ for idx, l in enumerate(lines):
         allowed = re.findall(r"\x27([^\x27]*)\x27|\"([^\"]*)\"|(\S+)", m.group(1))
         allowed = [a or b or c for a, b, c in allowed]
     # A hand-written git block hard-codes its allowed entries after the two fixed ones, where the
-    # template expands ALWAYS_ALLOWED (#18).
-    m = re.match(r"^\s*printf \x27%s\\n\x27 \x27agent-os/specs/\x27 \x27agent-os/standards/\x27(.*)$", l)
+    # template expands ALWAYS_ALLOWED (#18). The line prints one name a line in a file made from a
+    # template before v4, and NUL-terminated names since (#140); both are read.
+    m = re.match(r"^\s*printf \x27%s\\[n0]\x27 \x27agent-os/specs/\x27 \x27agent-os/standards/\x27(.*)$", l)
     if m:
         rest = m.group(1).replace("${ALWAYS_ALLOWED[@]+\"${ALWAYS_ALLOWED[@]}\"}", "")
         hard = [a or b or c for a, b, c in re.findall(r"\x27([^\x27]*)\x27|\"([^\"]*)\"|(\S+)", rest)]

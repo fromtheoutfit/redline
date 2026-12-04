@@ -17,7 +17,7 @@ GATE="$PLUGIN/scripts/redline-gate.sh"
 FIX="$PLUGIN/tests/setup-fixtures"
 GFIX="$PLUGIN/tests/gate-fixtures"
 TEMPLATE="$PLUGIN/scripts/checks-template.sh"
-# The template's version (v3 on 2026-11-15, #68); the version cases are relative to it, never spelled.
+# The template's version (v3 on 2026-11-15, #68; v4 on 2026-12-04, #140); the version cases are relative to it, never spelled.
 TV="$(grep -m1 '^# redline-template: checks-template.sh ' "$TEMPLATE" | awk '{print $NF}')"
 TN="${TV#v}"
 UT="$PLUGIN/templates/shape-spec-unattended.md"
@@ -483,6 +483,11 @@ sed -e 's/, steps 1 to 7)/)/' -e '/^ALWAYS_ALLOWED=(/d' -e "s/\${ALWAYS_ALLOWED\
 expect_json "read-checks: a hand-written gate gives gateFile without the parenthesis and the hard-coded allowed list (#18)" '[.input.gateFile, (.input.alwaysAllowed | join(","))] | join(" ")' ".claude/commands/agent-os/shape-spec.md openapi.json" read-checks "$WORK/hand.sh"
 expect_json "read-checks: the gate fixture's hand-written header, split across two lines, gives gateFile without the parenthesis (#18)" '.input.gateFile' ".claude/commands/agent-os/shape-spec.md" read-checks "$GFIX/checks-no-stamp.sh"
 expect_json "read-checks: the template form reads alwaysAllowed from ALWAYS_ALLOWED, not the printf line" '.input.alwaysAllowed | join(",")' "openapi.json" read-checks "$LC"
+# The allowed list's line as a template before v4 wrote it, one name a line (#140): a hand-written gate made
+# from one is still read.
+sed 's/%s\\0/%s\\n/' "$WORK/hand.sh" > "$WORK/hand-v3.sh"
+check "read-checks: the older form's line holds the newline printf" grep -q "printf '%s\\\\n' 'agent-os/specs/' 'agent-os/standards/' 'openapi.json'" "$WORK/hand-v3.sh"
+expect_json "read-checks: a hand-written gate from a template before v4 still gives its hard-coded allowed list (#140)" '.input.alwaysAllowed | join(",")' "openapi.json" read-checks "$WORK/hand-v3.sh"
 cp "$LC" "$WORK/laravel-before.sh"
 "$GATE" stamp "$GFIX/laravel-shape.md" "$LC" >/dev/null 2>&1
 check "stamp: the placeholder is replaced" grep -q '^# redline-gate: .* sha256:[0-9a-f]\{64\}$' "$LC"
@@ -686,6 +691,105 @@ brun "$PB" "$WORK/worst.sh" "$WORK/budget-300.json"; BWORST=$BBYTES
 [[ "$BCODE" == "1" && "$(jq -c '[(.checks | length), ([.checks[] | .truncated and (.stdout | length) > 0 and (.stderr | length) > 0 and (.cmd | length) <= 123] | all), (.git.commits | length)]' <<<"$BOUT" 2>/dev/null)" == "[12,true,40]" ]] && ok "budget: the worst run is 12 failing checks, each with cut output on both streams and a cut command" || bad "budget: the worst run is 12 failing checks, each with cut output on both streams and a cut command" "exit $BCODE: $(jq -c '[.checks[] | [.truncated, (.stdout | length), (.stderr | length), (.cmd | length)]]' <<<"$BOUT" 2>&1) $BERR"
 [[ "$BWORST" -lt 25000 ]] && ok "budget: that worst case is under 25 KB" || bad "budget: that worst case is under 25 KB" "$BWORST bytes"
 printf '     measured: passing %s bytes, twice the size %s bytes, every check failing %s bytes\n' "$B300" "$B600" "$BWORST"
+
+echo "# checks: the git block reads every name as it is (#140)"
+# git prints a name holding a byte above 0x7f, a double quote, a backslash or a control character in
+# quoted form unless it is asked with -z, and a line-based read splits a name at a newline and cut one
+# at " -> ". Each list is read with -z and compared as the file is named. The names are written as
+# escapes here, and a list holding one is compared through jq -a, which prints it as ASCII.
+NR="$WORK/names-repo"; NC="$NR/.claude/redline/checks.sh"
+ACCENT=$'docs/z\303\251.md'; ACCENT_DIR=$'docs/\303\251'; NEWLINE=$'docs/z\nq.md'; ARROW='docs/a -> b.md'
+# nrepo [checks.json]: a fresh repository with a generated checks.sh and one tracked file, "ab c.md".
+# NS is its start commit.
+nrepo() {
+    rm -rf "$NR"; mkdir -p "$NR/.claude/redline" "$NR/docs"
+    ( cd "$NR" && git init -q )
+    "$SETUP" checks "${1:-$WORK/scratch-pass.json}" "$NC" >/dev/null 2>&1
+    printf 'k\n' > "$NR/ab c.md"
+    bgit "$NR" add -A; bgit "$NR" commit -q -m checks
+    NS="$(git -C "$NR" rev-parse HEAD)"
+}
+# nsnap <files json> <plan paths json>: the snapshot, from the start commit.
+nsnap() { jq -n --arg s "$NS" --argjson f "$1" --argjson p "$2" '{pr: 1, start_sha: $s, base_ref: "HEAD", files: $f, plan_paths: $p}' > "$WORK/names.json"; }
+# jnames <name>...: the names as one JSON array.
+jnames() { jq -n -c '$ARGS.positional' --args "$@"; }
+# ngit <key>: one list of the git block, printed as ASCII.
+ngit() { jq -a -c ".git.$1" <<<"$BOUT" 2>/dev/null; }
+nrepo
+printf 'x\n' > "$NR/$ACCENT"; bgit "$NR" add -A; bgit "$NR" commit -q -m "redline: R1-1 an accented name (#140)"
+nsnap "$(jnames "$ACCENT")" '[]'
+brun "$NR" "$NC" --git-only "$WORK/names.json"
+[[ "$BCODE" == "0" && "$(ngit unexpected_files)" == "[]" ]] && ok "names: a pull request whose one file has an accented name passes the git block (#140)" || bad "names: a pull request whose one file has an accented name passes the git block (#140)" "exit $BCODE: $(ngit unexpected_files) $BERR"
+nsnap '[]' '[]'
+brun "$NR" "$NC" --git-only "$WORK/names.json"
+[[ "$BCODE" == "1" && "$(ngit unexpected_files)" == '["docs/z\u00e9.md"]' ]] && ok "names: the same file outside the allowed list is unexpected, and named as it is" || bad "names: the same file outside the allowed list is unexpected, and named as it is" "exit $BCODE: $(ngit unexpected_files)"
+# The same case against a template that asks git diff without -z: the name comes back quoted, so the case above is -z's.
+sed 's/git diff -z --name-only/git diff --name-only/' "$TEMPLATE" > "$WORK/noz-template.sh"
+REDLINE_TEMPLATE="$WORK/noz-template.sh" "$SETUP" checks "$WORK/scratch-pass.json" "$WORK/noz.sh" >/dev/null 2>&1
+nsnap "$(jnames "$ACCENT")" '[]'
+brun "$NR" "$WORK/noz.sh" --git-only "$WORK/names.json"
+[[ "$BCODE" == "1" && "$(ngit 'unexpected_files | length')" == "1" ]] && ok "names, with -z taken off the template's git diff: the allowed file is unexpected again" || bad "names, with -z taken off the template's git diff: the allowed file is unexpected again" "exit $BCODE: $(ngit unexpected_files)"
+nrepo
+mkdir -p "$NR/$ACCENT_DIR"; printf 'x\n' > "$NR/$ACCENT_DIR/a.md"; bgit "$NR" add -A; bgit "$NR" commit -q -m "redline: R1-1 under an accented directory (#140)"
+nsnap '[]' "$(jnames "$ACCENT_DIR/")"
+brun "$NR" "$NC" --git-only "$WORK/names.json"
+[[ "$BCODE" == "0" && "$(ngit unexpected_files)" == "[]" ]] && ok "names: a file under a plan path that is an accented prefix is allowed" || bad "names: a file under a plan path that is an accented prefix is allowed" "exit $BCODE: $(ngit unexpected_files)"
+nrepo
+printf 'x\n' > "$NR/$NEWLINE"; bgit "$NR" add -A; bgit "$NR" commit -q -m "redline: R1-1 a name holding a newline (#140)"
+nsnap "$(jnames "$NEWLINE")" '[]'
+brun "$NR" "$NC" --git-only "$WORK/names.json"
+[[ "$BCODE" == "0" && "$(ngit unexpected_files)" == "[]" ]] && ok "names: a name holding a newline is one entry of the allowed list and one changed file" || bad "names: a name holding a newline is one entry of the allowed list and one changed file" "exit $BCODE: $(ngit unexpected_files)"
+nsnap '[]' '[]'
+brun "$NR" "$NC" --git-only "$WORK/names.json"
+[[ "$(ngit unexpected_files)" == '["docs/z\nq.md"]' ]] && ok "names: outside the list, a name holding a newline is one string" || bad "names: outside the list, a name holding a newline is one string" "$(ngit unexpected_files)"
+nrepo
+printf 'x\n' > "$NR/$ARROW"; printf 'x\n' > "$NR/$NEWLINE"
+nsnap "$(jnames "$ARROW" "$NEWLINE")" '[]'
+brun "$NR" "$NC" --git-only "$WORK/names.json"
+[[ "$BCODE" == "1" && "$(ngit uncommitted)" == '["docs/a -> b.md","docs/z\nq.md"]' ]] && ok "names: an uncommitted name holding \" -> \" or a newline is listed whole" || bad "names: an uncommitted name holding \" -> \" or a newline is listed whole" "exit $BCODE: $(ngit uncommitted)"
+nrepo
+bgit "$NR" mv "ab c.md" docs/moved.md
+nsnap "$(jnames "ab c.md" docs/moved.md)" '[]'
+brun "$NR" "$NC" --git-only "$WORK/names.json"
+[[ "$(ngit uncommitted)" == '["docs/moved.md"]' ]] && ok "names: a staged rename is listed by its destination alone, whatever its source is called" || bad "names: a staged rename is listed by its destination alone, whatever its source is called" "$(ngit uncommitted)"
+# The same case against a template that does not read a rename's source: the source is taken for an entry.
+grep -v '# a rename.s source' "$TEMPLATE" > "$WORK/norename-template.sh"
+REDLINE_TEMPLATE="$WORK/norename-template.sh" "$SETUP" checks "$WORK/scratch-pass.json" "$WORK/norename.sh" >/dev/null 2>&1
+brun "$NR" "$WORK/norename.sh" --git-only "$WORK/names.json"
+[[ "$(ngit 'uncommitted | length')" == "2" ]] && ok "names, with the source read taken off the template: the rename's source is listed as an entry" || bad "names, with the source read taken off the template: the rename's source is listed as an entry" "$(ngit uncommitted)"
+# The formatter's list: what it touched outside the allowed list, each name as it is.
+jq -n --arg cmd "printf y >> '$ACCENT'; printf y >> docs/plain.md" '{repo: "a scratch repository", gateFile: "gate.md", baseline: {seconds: 1, date: "2026-12-04"}, formatter: {step: 1, name: "fix", cmd: $cmd}, steps: [{step: 2, name: "passes", recorded: 0, cmd: "echo fine"}]}' > "$WORK/names-fmt.json"
+nrepo "$WORK/names-fmt.json"
+printf 'x\n' > "$NR/$ACCENT"; printf 'x\n' > "$NR/docs/plain.md"; bgit "$NR" add -A; bgit "$NR" commit -q -m "redline: R1-1 two files (#140)"
+NS="$(git -C "$NR" rev-parse HEAD)"
+nsnap '[]' '[]'
+brun "$NR" "$NC" "$WORK/names.json"
+[[ "$(ngit formatter_touched_count)" == "2" && "$(jq -a -c '.result.git.formatter_touched_outside_pr' "$(jq -r '.kept' <<<"$BOUT" 2>/dev/null)" 2>/dev/null)" == '["docs/plain.md","docs/z\u00e9.md"]' ]] && ok "names: the files the formatter touched are counted and kept, each named as it is" || bad "names: the files the formatter touched are counted and kept, each named as it is" "$(ngit formatter_touched_count) $(jq -a -c '.result.git.formatter_touched_outside_pr' "$(jq -r '.kept' <<<"$BOUT" 2>/dev/null)" 2>&1)"
+# A hand fix under .claude/ is excused by the workflow by exact string against unexpected_files, and
+# redline-prefs.sh run check prints its paths as the files are named (#137, R4-1). The gate's side of that
+# comparison: the entry is the name itself.
+nrepo
+HANDFIX=$'.claude/z\303\251.json'
+printf '{}\n' > "$NR/$HANDFIX"; bgit "$NR" add -A; bgit "$NR" commit -q -m "Fix the config by hand"
+nsnap '[]' '[]'
+brun "$NR" "$NC" --git-only "$WORK/names.json"
+[[ "$(jq -c '.git.unexpected_files' <<<"$BOUT" 2>/dev/null)" == "$(jnames "$HANDFIX")" ]] && ok "names: a hand fix whose name git would quote is listed as run check lists it, the name itself" || bad "names: a hand fix whose name git would quote is listed as run check lists it, the name itself" "$(ngit unexpected_files)"
+
+echo "# checks: a check's name is the name of the files its output is kept in"
+# The generator takes [a-z][a-z0-9-]* only; a hand-written line can hold anything. A name with a slash
+# ended the script with no JSON and exit 1, which read as a failing gate.
+nrepo
+sed 's#run_check passes 0#run_check tests/unit 0#' "$NC" > "$WORK/slash-name.sh"; chmod +x "$WORK/slash-name.sh"
+brun "$NR" "$WORK/slash-name.sh" --baseline
+[[ "$BCODE" == "2" && -z "$BOUT" && "$BERR" == *"check name 'tests/unit'"* ]] && ok "a hand-written check name holding a slash is a usage error, exit 2, named" || bad "a hand-written check name holding a slash is a usage error, exit 2, named" "exit $BCODE: $BOUT $BERR"
+grep -v '# the name rule' "$TEMPLATE" > "$WORK/noname-template.sh"
+REDLINE_TEMPLATE="$WORK/noname-template.sh" "$SETUP" checks "$WORK/scratch-pass.json" "$WORK/noname.sh" >/dev/null 2>&1
+sed 's#run_check passes 0#run_check tests/unit 0#' "$WORK/noname.sh" > "$WORK/noname-slash.sh"; chmod +x "$WORK/noname-slash.sh"
+brun "$NR" "$WORK/noname-slash.sh" --baseline
+[[ "$BCODE" == "1" && -z "$BOUT" ]] && ok "the same line with the name rule taken off the template: exit 1 and no JSON" || bad "the same line with the name rule taken off the template: exit 1 and no JSON" "exit $BCODE: $BOUT"
+sed 's#run_check passes 0#run_check unit_tests-2 0#' "$NC" > "$WORK/under-name.sh"; chmod +x "$WORK/under-name.sh"
+brun "$NR" "$WORK/under-name.sh" --baseline
+[[ "$BCODE" == "0" && "$(jq -r '.checks[0].name' <<<"$BOUT" 2>/dev/null)" == "unit_tests-2" ]] && ok "a hand-written name of letters, digits, an underscore and a hyphen still runs" || bad "a hand-written name of letters, digits, an underscore and a hyphen still runs" "exit $BCODE: $BOUT $BERR"
 
 echo "# checks: bad input"
 jq '.steps[0].name = "snapshots"' "$LJ" > "$WORK/dup.json"
