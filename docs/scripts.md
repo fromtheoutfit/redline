@@ -576,10 +576,11 @@ The scriptable parts of `/redline:setup`. The setup skill runs the writing subco
 #       and one run_check per entry of steps, in the gate's order. Entries may share a gate step
 #       number, one check per command the step lists (#142): they keep the file's order within the
 #       step, the formatter first. A command is never cut here: for each check whose command holds
-#       && it prints one stderr line saying the command stays one check and how to get one check
-#       per command (list each on its own in the gate step, rerun setup), and lists the name under
-#       joined; the line changes nothing in checks.sh. Deterministic; nothing is written when the
-#       bytes are unchanged. With --dry-run, nothing is written, not even the target's directory.
+#       && it prints one stderr line saying the command stays one check and, if its parts are
+#       separate commands, how to get one check per command (list each on its own in the gate
+#       step, rerun setup), and lists the name under joined; the line changes nothing in
+#       checks.sh. Deterministic; nothing is written when the bytes are unchanged. With
+#       --dry-run, nothing is written, not even the target's directory.
 #       Prints {file, written, changed, stampKept, checks, joined, templateVersion}.
 #   redline-setup.sh read-checks <checks.sh>
 #       Read the run_check lines, guards, variables, ALWAYS_ALLOWED (or the allowed list a
