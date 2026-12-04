@@ -93,9 +93,14 @@
 #       the checks (each command as a person types it, a source step unescaped; each var as
 #       ENV=<name>   doc (default value)) and the baseline, the template version line, the stamp
 #       (an existing one is kept, else the TODO placeholder), the template's functions verbatim,
-#       and one run_check per step. Deterministic; nothing is written when the bytes are
-#       unchanged. With --dry-run, nothing is written, not even the target's directory. Prints
-#       {file, written, changed, stampKept, checks, templateVersion}.
+#       and one run_check per entry of steps, in the gate's order. Entries may share a gate step
+#       number, one check per command the step lists (#142): they keep the file's order within the
+#       step, the formatter first. A command is never cut here: for each check whose command holds
+#       && it prints one stderr line saying the command stays one check and how to get one check
+#       per command (list each on its own in the gate step, rerun setup), and lists the name under
+#       joined; the line changes nothing in checks.sh. Deterministic; nothing is written when the
+#       bytes are unchanged. With --dry-run, nothing is written, not even the target's directory.
+#       Prints {file, written, changed, stampKept, checks, joined, templateVersion}.
 #   redline-setup.sh read-checks <checks.sh>
 #       Read the run_check lines, guards, variables, ALWAYS_ALLOWED (or the allowed list a
 #       hand-written git block hard-codes after 'agent-os/specs/' 'agent-os/standards/') and header
@@ -156,11 +161,14 @@
 #   "octane": {"step": 7, "cmd": "composer test:octane"} | null,
 #   "baseline": {"seconds": 412, "date": "2026-10-20", "note": "..."} | null,
 #   "steps": [{"step": 2, "name": "check", "recorded": 0, "cmd": "composer check", "title": "Check"},
+#             {"step": 3, "name": "tests", "recorded": 0, "cmd": "composer test", "title": "Tests"},
+#             {"step": 3, "name": "browser", "recorded": 0, "cmd": "composer browsertest", "title": "Tests"},
 #             {"step": 6, "name": "env", "recorded": 0, "kind": "base-diff", "source": "...$env_base..."}]}
-# A step's "cmd" is the exact string bash -c runs (quoted for you); "source" is emitted verbatim
-# inside double quotes for a step that must expand a shell variable. "kind": "base-diff" wraps the
-# step in the template's base_ref guard. Every text field is a single line; a var's default holds
-# none of " $ ` \ }, and an alwaysAllowed entry no '.
+# An entry of steps is one check; a gate step that lists several commands has one entry per command,
+# each with the step's number and a name of its own. "cmd" is the exact string bash -c runs (quoted
+# for you); "source" is emitted verbatim inside double quotes for a step that must expand a shell
+# variable. "kind": "base-diff" wraps the step in the template's base_ref guard. Every text field is
+# a single line; a var's default holds none of " $ ` \ }, and an alwaysAllowed entry no '.
 #
 # Exit codes: 0; 1 when a compared file differs without --force (for config, when checker or
 # checkerStallMs cannot be updated in place), a template anchor is missing, the version line or the
@@ -1035,15 +1043,20 @@ names = [i["name"] for i in items]
 for n in sorted(set(names)):
     if names.count(n) > 1:
         errors.append("check name %s is used more than once" % n)
+# A gate step number may be used by several checks: one check per command the step lists (#142).
 nums = [i["step"] for i in items]
-for n in sorted(set(nums)):
-    if nums.count(n) > 1:
-        errors.append("gate step %s is used by more than one check" % n)
 if errors:
     for e in errors:
         print("redline-setup: " + e, file=sys.stderr)
     sys.exit(2)
-items.sort(key=lambda i: i["step"])
+# The order of the gate. Within one gate step the formatter comes first and the long-lived suite last;
+# the other checks keep the order checks.json gives them.
+items.sort(key=lambda i: (i["step"], {"formatter": 0, "octane": 2}.get(i["kind"], 1)))
+# A command that holds && is one check, never cut here: its later part may need the shell state
+# the earlier part set (cd sub && npm test). One line says so and how to get one check per command.
+joined = [i for i in items if "&&" in (i["cmd"] if i["cmd"] is not None else i["source"])]
+for i in joined:
+    print("redline-setup: check %s (gate step %d) runs one command that holds &&, so it stays one check: a part after one that fails does not run, and a failure at baseline covers every part. For one check per command, list each command on its own in gate step %d and rerun /redline:setup" % (i["name"], i["step"], i["step"]), file=sys.stderr)
 
 with open(tpl_path, encoding="utf-8") as f:
     tpl = f.read().split("\n")
@@ -1175,7 +1188,7 @@ if not text.endswith("\n"):
     text += "\n"
 with open(out, "w", encoding="utf-8") as f:
     f.write(text)
-print(json.dumps({"checks": [i["name"] for i in items], "stampKept": stamp_kept, "templateVersion": version_line.split()[-1]}))
+print(json.dumps({"checks": [i["name"] for i in items], "joined": [i["name"] for i in joined], "stampKept": stamp_kept, "templateVersion": version_line.split()[-1]}))
 '
 cmd_checks() {
     local pos=() dry=false
@@ -1233,7 +1246,7 @@ cmd_checks() {
         abs="$(cd "$(dirname "$target")" && pwd)/$(basename "$target")"
     fi
     jq --arg file "$abs" --argjson changed "$changed" --argjson written "$written" \
-        '{file: $file, written: $written, changed: $changed, stampKept: .stampKept, checks: .checks, templateVersion: .templateVersion}' <<<"$res"
+        '{file: $file, written: $written, changed: $changed, stampKept: .stampKept, checks: .checks, joined: .joined, templateVersion: .templateVersion}' <<<"$res"
 }
 
 # ---------------------------------------------------------------------------------------------

@@ -562,9 +562,14 @@ The scriptable parts of `/redline:setup`. The setup skill runs the writing subco
 #       the checks (each command as a person types it, a source step unescaped; each var as
 #       ENV=<name>   doc (default value)) and the baseline, the template version line, the stamp
 #       (an existing one is kept, else the TODO placeholder), the template's functions verbatim,
-#       and one run_check per step. Deterministic; nothing is written when the bytes are
-#       unchanged. With --dry-run, nothing is written, not even the target's directory. Prints
-#       {file, written, changed, stampKept, checks, templateVersion}.
+#       and one run_check per entry of steps, in the gate's order. Entries may share a gate step
+#       number, one check per command the step lists (#142): they keep the file's order within the
+#       step, the formatter first. A command is never cut here: for each check whose command holds
+#       && it prints one stderr line saying the command stays one check and how to get one check
+#       per command (list each on its own in the gate step, rerun setup), and lists the name under
+#       joined; the line changes nothing in checks.sh. Deterministic; nothing is written when the
+#       bytes are unchanged. With --dry-run, nothing is written, not even the target's directory.
+#       Prints {file, written, changed, stampKept, checks, joined, templateVersion}.
 #   redline-setup.sh read-checks <checks.sh>
 #       Read the run_check lines, guards, variables, ALWAYS_ALLOWED (or the allowed list a
 #       hand-written git block hard-codes after 'agent-os/specs/' 'agent-os/standards/') and header
@@ -625,11 +630,14 @@ The scriptable parts of `/redline:setup`. The setup skill runs the writing subco
 #   "octane": {"step": 7, "cmd": "composer test:octane"} | null,
 #   "baseline": {"seconds": 412, "date": "2026-10-20", "note": "..."} | null,
 #   "steps": [{"step": 2, "name": "check", "recorded": 0, "cmd": "composer check", "title": "Check"},
+#             {"step": 3, "name": "tests", "recorded": 0, "cmd": "composer test", "title": "Tests"},
+#             {"step": 3, "name": "browser", "recorded": 0, "cmd": "composer browsertest", "title": "Tests"},
 #             {"step": 6, "name": "env", "recorded": 0, "kind": "base-diff", "source": "...$env_base..."}]}
-# A step's "cmd" is the exact string bash -c runs (quoted for you); "source" is emitted verbatim
-# inside double quotes for a step that must expand a shell variable. "kind": "base-diff" wraps the
-# step in the template's base_ref guard. Every text field is a single line; a var's default holds
-# none of " $ ` \ }, and an alwaysAllowed entry no '.
+# An entry of steps is one check; a gate step that lists several commands has one entry per command,
+# each with the step's number and a name of its own. "cmd" is the exact string bash -c runs (quoted
+# for you); "source" is emitted verbatim inside double quotes for a step that must expand a shell
+# variable. "kind": "base-diff" wraps the step in the template's base_ref guard. Every text field is
+# a single line; a var's default holds none of " $ ` \ }, and an alwaysAllowed entry no '.
 #
 # Exit codes: 0; 1 when a compared file differs without --force (for config, when checker or
 # checkerStallMs cannot be updated in place), a template anchor is missing, the version line or the

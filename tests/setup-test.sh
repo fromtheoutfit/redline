@@ -791,6 +791,42 @@ sed 's#run_check passes 0#run_check unit_tests-2 0#' "$NC" > "$WORK/under-name.s
 brun "$NR" "$WORK/under-name.sh" --baseline
 [[ "$BCODE" == "0" && "$(jq -r '.checks[0].name' <<<"$BOUT" 2>/dev/null)" == "unit_tests-2" ]] && ok "a hand-written name of letters, digits, an underscore and a hyphen still runs" || bad "a hand-written name of letters, digits, an underscore and a hyphen still runs" "exit $BCODE: $BOUT $BERR"
 
+echo "# checks: one check per command of a gate step (#142)"
+# A gate step that lists several commands is one check per command, each with the step's number, so a
+# command that fails does not hide the ones after it. A command the gate writes with && in it stays
+# one check, and the generator says so in one line: it never cuts a command itself.
+cat > "$WORK/split.json" <<'JSON'
+{"repo": "a scratch repository", "gateFile": "gate.md", "baseline": {"seconds": 1, "date": "2026-12-04"},
+ "steps": [{"step": 1, "name": "tests", "recorded": 0, "cmd": "false", "title": "Tests"},
+           {"step": 1, "name": "browser", "recorded": 0, "cmd": "touch ran-browser", "title": "Tests"},
+           {"step": 2, "name": "lint", "recorded": 0, "cmd": "echo fine", "title": "Lint"}]}
+JSON
+expect_exit "split: two checks on one gate step generate" 0 checks "$WORK/split.json" "$WORK/split.sh"
+expect_json "split: the checks keep the file's order within the step, and none is joined" '[(.checks | join(",")), (.joined | length | tostring)] | join("|")' "tests,browser,lint|0" checks "$WORK/split.json" "$WORK/split.sh"
+[[ "$(grep -c '(gate step 1: Tests)$' "$WORK/split.sh" 2>/dev/null)" == "2" ]] && ok "split: the header lists both checks under the one gate step" || bad "split: the header lists both checks under the one gate step" "$(grep -n 'gate step' "$WORK/split.sh" 2>&1)"
+[[ "$(grep -c '^    # 1\. Tests\.$' "$WORK/split.sh" 2>/dev/null)" == "2" && "$(grep -c '^    run_check \(tests\|browser\) 0 ' "$WORK/split.sh" 2>/dev/null)" == "2" ]] && ok "split: the check block holds one run_check per command, each under the step's comment" || bad "split: the check block holds one run_check per command, each under the step's comment" "$(grep -n 'run_check\|# 1\.' "$WORK/split.sh" 2>&1)"
+[[ "$("$SETUP" checks "$WORK/split.json" "$WORK/split.sh" 2>&1 >/dev/null | wc -l | tr -d ' ')" == "0" ]] && ok "split: nothing is said on stderr" || bad "split: nothing is said on stderr" "$("$SETUP" checks "$WORK/split.json" "$WORK/split.sh" 2>&1 >/dev/null)"
+rm -f "$AR/ran-browser"
+brun "$AR" "$WORK/split.sh" --baseline
+[[ "$(jq -r '[.checks[] | "\(.name):\(.exit)"] | join(",")' <<<"$BOUT" 2>/dev/null)" == "tests:1,browser:0,lint:0" && -e "$AR/ran-browser" ]] && ok "split: the second command of the step runs though the first failed, and each has its own result" || bad "split: the second command of the step runs though the first failed, and each has its own result" "$(jq -c '.checks' <<<"$BOUT" 2>&1) $BERR"
+"$SETUP" read-checks "$WORK/split.sh" 2>/dev/null | jq '.input' > "$WORK/split-back.json"
+"$SETUP" checks "$WORK/split-back.json" "$WORK/split-back.sh" >/dev/null 2>&1
+same "split: read-checks reads both checks with their step, and regenerating reproduces the file" "$WORK/split-back.sh" "$WORK/split.sh"
+# The same two commands as one command holding &&: one check, the second part never runs, and one line says so.
+jq '.steps = [{step: 1, name: "tests", recorded: 0, cmd: "false && touch ran-browser", title: "Tests"}, .steps[2]]' "$WORK/split.json" > "$WORK/joined.json"
+JERR="$("$SETUP" checks "$WORK/joined.json" "$WORK/joined.sh" 2>&1 >/dev/null)"
+[[ "$JERR" == "redline-setup: check tests (gate step 1) runs one command that holds &&, so it stays one check: a part after one that fails does not run, and a failure at baseline covers every part. For one check per command, list each command on its own in gate step 1 and rerun /redline:setup" ]] && ok "joined: a command holding && gets one stderr line, naming the check and its gate step" || bad "joined: a command holding && gets one stderr line, naming the check and its gate step" "$JERR"
+expect_json "joined: the check is listed under joined, and the rerun changes nothing" '[(.joined | join(",")), (.changed | tostring)] | join("|")' "tests|false" checks "$WORK/joined.json" "$WORK/joined.sh"
+[[ "$("$SETUP" checks "$WORK/joined.json" "$WORK/joined.sh" 2>&1 >/dev/null)" == "$JERR" ]] && ok "joined: the line is printed on every regenerate, with the file unchanged" || bad "joined: the line is printed on every regenerate, with the file unchanged" "$("$SETUP" checks "$WORK/joined.json" "$WORK/joined.sh" 2>&1 >/dev/null)"
+[[ "$(grep -c '^    run_check tests 0 "false && touch ran-browser"$' "$WORK/joined.sh" 2>/dev/null)" == "1" && "$(grep -c '^    run_check ' "$WORK/joined.sh" 2>/dev/null)" == "2" ]] && ok "joined: the command is written whole, as one check" || bad "joined: the command is written whole, as one check" "$(grep -n 'run_check ' "$WORK/joined.sh" 2>&1)"
+rm -f "$AR/ran-browser"
+brun "$AR" "$WORK/joined.sh" --baseline
+[[ "$(jq -r '[.checks[] | "\(.name):\(.exit)"] | join(",")' <<<"$BOUT" 2>/dev/null)" == "tests:1,lint:0" && ! -e "$AR/ran-browser" ]] && ok "joined: its second part did not run" || bad "joined: its second part did not run" "$(jq -c '.checks' <<<"$BOUT" 2>&1)"
+expect_json "joined: the Laravel fixture's two commands that hold && are listed, in the gate's order" '.joined | join(",")' "migrations,openapi" checks "$LJ" "$WORK/laravel-joined.sh"
+# The formatter is one of its gate step's commands, and runs first among them.
+jq '.formatter = {step: 1, name: "fix", cmd: "true", title: "Tests"}' "$WORK/split.json" > "$WORK/split-fmt.json"
+expect_json "split: a formatter that shares its gate step with other checks comes first among them" '.checks | join(",")' "fix,tests,browser,lint" checks "$WORK/split-fmt.json" "$WORK/split-fmt.sh"
+
 echo "# checks: bad input"
 jq '.steps[0].name = "snapshots"' "$LJ" > "$WORK/dup.json"
 expect_exit "duplicate names: exit 2" 2 checks "$WORK/dup.json" "$WORK/x.sh"
