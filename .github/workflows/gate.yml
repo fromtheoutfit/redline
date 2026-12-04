@@ -77,6 +77,7 @@ jobs:
             # A failed shellcheck check's findings, each as an annotation on its line of the diff.
             # They are read from the kept result, which holds the check's output past the few
             # lines the printed result carries, and from the printed result when nothing was kept.
+            # The step's status is the gate's own (`rc`), never this pipe's: the pipe only prints.
             kept="$(jq -r '.kept // ""' "$RUNNER_TEMP/gate.json")"
             if [ -n "$kept" ] && [ -s "$kept" ]; then
               jq -r '.result.checks[] | select(.name == "shellcheck" and .exit != 0) | .stdout' "$kept"
@@ -108,22 +109,3 @@ jobs:
           path: ${{ runner.temp }}/gate.json
           if-no-files-found: ignore
           retention-days: 14
-
-  shellcheck:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-
-      # A finding at warning severity, or a missing shellcheck, fails the job. The block opens
-      # with `set -euo pipefail` because GitHub runs a step with no `shell:` as `bash -e`,
-      # without pipefail: a pipe would exit with sed's status and pass on every finding, or
-      # with no shellcheck at all (#47, R1-1).
-      - name: shellcheck
-        run: |
-          set -euo pipefail
-          shellcheck --version | sed -n 2p
-          shellcheck -S warning -f gcc scripts/*.sh tests/*.sh .claude/redline/checks.sh \
-            | sed -E 's/^([^:]+):([0-9]+):([0-9]+): (warning|error|note|style): (.*)$/::warning file=\1,line=\2,col=\3::\5/'

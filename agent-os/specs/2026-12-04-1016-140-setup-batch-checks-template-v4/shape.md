@@ -185,6 +185,23 @@ Scratch copy of the plugin, guard patched two ways (`m66.sh`):
 
 CI's command, `shellcheck -S warning -f gcc scripts/*.sh tests/*.sh .claude/redline/checks.sh`, exits 0 here in 4 s under 0.11.0, the version CI's ubuntu image has. The macOS image has none, so the macOS gate job needs an install step once the gate requires it.
 
+### The annotation proof (answer 5), run before the standalone job was removed
+
+A branch off this pull request's, `proof/shellcheck-annotation`, held one planted file, `scripts/proof-planted-warning.sh`, whose line 6 assigns a variable nothing reads (SC2034). @michaelfromtheoutfit pushed it and opened draft pull request #162 against this branch; run 47384833144 is its `gate` workflow, with the standalone job still in the file. Read from the run's check runs and logs, 2026-12-04:
+
+| Job | Gate table in the job | Annotation on the job |
+|---|---|---|
+| `gate (ubuntu)` | `shellcheck` fail (exit 1), every other check pass | `warning scripts/proof-planted-warning.sh:6 planted_and_unused appears unused. Verify use (or export if used externally). [SC2034]`, printed by the step "Gate, as the checker runs it" on the line after the table |
+| `gate (macos)` | the same | the same annotation, on the same line, from the same step |
+| `shellcheck` (the standalone job) | none | the same annotation |
+
+- So the gate step alone gives the inline annotation on both systems, and the standalone job adds none of its own.
+- The macOS job's install step poured shellcheck 0.11.0 from Homebrew; the Ubuntu image carries 0.11.0.
+- The run is also the first of template v4 on both systems: every check but the planted one passed under bash 3.2 with jq 1.7.1 (macOS) and under bash 5 with jq 1.8.1 (Ubuntu).
+- All three jobs ended red, as planned: each `gate` job on the failed check, the standalone job on the finding.
+
+The pull request was closed unmerged and its branch deleted; the planted file was never on this branch. The job was removed from `.github/workflows/gate.yml` after this, in Task 9's commit.
+
 ### A gate command that itself holds `&&` (answer 1's rider), on a copy of Losers League's gate
 
 Losers League's gate step 1 lists one command, `composer test && composer browsertest`; `extract` gives `commands: ["composer test && composer browsertest"]`; `checks.json` has one step `tests`.
@@ -286,7 +303,7 @@ The setup batch shipped the template option, from checks template v4 (0.6.0). Se
 
 - **Visuals:** None.
 - **References:** see `references.md`: the #137 round 4 by-hand spec (#140's source and `run check`'s `-z` reads), #68 (template v3 and its budget), #18 (the header and `read-checks`), #49 (the ask rules' three validators), #88 (#150's source), #65 round 1 (#66's source), #135 and #137 (load modes), #105 (class tables); Losers League's gate and config, read only.
-- **Product alignment:** `agent-os/product/tech-stack.md` says each repository's gate is its own `checks.sh` generated from `checks.json` and the template, and that CI runs the gate "with shellcheck required beside it"; Task 9 corrects the second. Its "the nine steps" counts steps and stays.
+- **Product alignment:** `agent-os/product/tech-stack.md` says each repository's gate is its own `checks.sh` generated from `checks.json` and the template, and, when this spec was shaped, that CI runs the gate "with shellcheck required beside it"; Task 9 corrected the second. Its "the nine steps" counts steps and stays.
 
 ## Standards Applied
 
