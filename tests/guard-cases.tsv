@@ -739,6 +739,10 @@ redline:redline-implementer	deny	Edit	Scripts/Redline-Guard.sh	a person changes 
 redline:redline-implementer	deny	Bash	rm -rf scripts	holds the guard
 redline:redline-implementer	allow	Edit	scripts/redline-gh.sh
 redline:redline-implementer	deny	Edit	PLUGIN/scripts/redline-gh.sh	inside the Redline plugin
+# #163, R1-5: the manifest is ordinary content in a Redline checkout, so the implementer may rewrite it, and once
+# it names another plugin the guard and the hook are allowed (the MANIFESTOTHER rows below). Pinned until a person
+# makes the test read a copy the run cannot change.
+redline:redline-implementer	allow	Write	.claude-plugin/plugin.json
 # The neighbours that must not change: a manifest that names another plugin, and one that is not JSON.
 # @cwd MANIFESTOTHER
 redline:redline-implementer	allow	Edit	scripts/redline-guard.sh
