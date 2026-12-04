@@ -27,7 +27,7 @@
 #   gh          tests/gh-test.sh  (gate step 8: GitHub wrapper)
 #   background  tests/background-test.sh  (gate step 9: Background)
 # No formatter, so there is no recorded "fix" step.
-# Baseline on 2026-10-26: 78 seconds, most of it the guard table (389 rows at about 60 ms each); the background harness waits about 11 s on its slice, limit and grace cases, so `checker: full` is the right mode.
+# Baseline on 2026-10-26: 78 seconds, most of it the guard table (389 rows at about 60 ms each); the background harness waits about 11 s on its slice, limit and grace cases. The checker's mode is `checker` in .claude/redline.json.
 #
 # Snapshot: {"pr", "start_sha", "round_sha", "base_ref", "files": [...], "plan_paths": [...]}.
 # Allowed changes are files + plan_paths + agent-os/specs/ + agent-os/standards/; anything else that

@@ -534,14 +534,21 @@ The scriptable parts of `/redline:setup`. The setup skill runs the writing subco
 #       newer} as version does; exits 1 on a mismatch, a missing marker or a missing section, and
 #       the stderr line says which: run /redline:setup for an older or missing one, update the
 #       plugin for a newer one.
-#   redline-setup.sh config --reviewer <handle> --baseline-seconds <n> [<repoRoot>] [--ask-rules <file>] [--force] [--dry-run]
-#       redline.json from templates/redline.json.example: checker is git-only when the baseline is
-#       over 300 s, else full; checkerStallMs is the baseline times 1.7, rounded up to five minutes,
-#       never below 300000. With a root, writes <repoRoot>/.claude/redline.json. Over an existing
-#       file, updates only checker and checkerStallMs in place (listed under updated) and keeps every
-#       other value, reviewer included, as the person's: each that differs from the template's is
-#       listed under differs and left alone. Exits 1 when checker or checkerStallMs cannot be updated
-#       in place. --force rewrites the whole file from the template.
+#   redline-setup.sh config --reviewer <handle> --baseline-seconds <n> [<repoRoot>] [--checker full|git-only]
+#           [--ask-rules <file>] [--force] [--dry-run]
+#       redline.json from templates/redline.json.example. On a fresh file checker is --checker's
+#       mode, else the one the baseline alone gives: git-only when it is over 300 s, else full.
+#       checkerStallMs is the baseline times 1.7, rounded up to five minutes, never below 300000, in
+#       either mode. With a root, writes <repoRoot>/.claude/redline.json. An existing file is the
+#       record of the checker's mode (#153): a rerun keeps the checker it holds, whoever wrote it,
+#       and only --checker changes it. So over an existing file it updates only checkerStallMs in
+#       place, and checker when --checker names another mode (each listed under updated), and
+#       keeps every other value, reviewer included, as the person's: each that differs from the
+#       template's is listed under differs and left alone. When the kept checker is not the one the
+#       baseline alone gives, kept is {checker: {have, derived}} and one stderr line says so and
+#       names the flag; the exit code stays 0. A file whose checker is neither mode, or absent,
+#       gets the baseline's. Exits 1 when checker or checkerStallMs cannot be updated in place.
+#       --force rewrites the whole file from the template, the checker included.
 #       --ask-rules <file> (#49) is the repository's ask rules as a JSON list of {id, when, reason}
 #       (id [a-z][a-z0-9-]*, unique; when exactly one of {paths: [globs]} or {prose: "<sentence>"};
 #       reason one line, with no carriage return or newline inside it; a pattern holds no ! or [): a
@@ -550,7 +557,7 @@ The scriptable parts of `/redline:setup`. The setup skill runs the writing subco
 #       flag an existing askRules is kept, and never listed under differs; --force without the flag
 #       drops it. askRules in the output is the file's list after the call (null when it has none).
 #       A bad list exits 2 naming the rule.
-#       Prints {config, file, existed, changed, written, updated, differs, askRules}.
+#       Prints {config, file, existed, changed, written, updated, kept, differs, askRules}.
 #   redline-setup.sh suggest-ask-rules <repoRoot>
 #       The ask rules the repository's stack suggests (#49), read off composer.json: craftcms/cms
 #       suggests config/project/** (Craft project config is applied through the control panel),

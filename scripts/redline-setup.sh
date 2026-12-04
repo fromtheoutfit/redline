@@ -65,14 +65,21 @@
 #       newer} as version does; exits 1 on a mismatch, a missing marker or a missing section, and
 #       the stderr line says which: run /redline:setup for an older or missing one, update the
 #       plugin for a newer one.
-#   redline-setup.sh config --reviewer <handle> --baseline-seconds <n> [<repoRoot>] [--ask-rules <file>] [--force] [--dry-run]
-#       redline.json from templates/redline.json.example: checker is git-only when the baseline is
-#       over 300 s, else full; checkerStallMs is the baseline times 1.7, rounded up to five minutes,
-#       never below 300000. With a root, writes <repoRoot>/.claude/redline.json. Over an existing
-#       file, updates only checker and checkerStallMs in place (listed under updated) and keeps every
-#       other value, reviewer included, as the person's: each that differs from the template's is
-#       listed under differs and left alone. Exits 1 when checker or checkerStallMs cannot be updated
-#       in place. --force rewrites the whole file from the template.
+#   redline-setup.sh config --reviewer <handle> --baseline-seconds <n> [<repoRoot>] [--checker full|git-only]
+#           [--ask-rules <file>] [--force] [--dry-run]
+#       redline.json from templates/redline.json.example. On a fresh file checker is --checker's
+#       mode, else the one the baseline alone gives: git-only when it is over 300 s, else full.
+#       checkerStallMs is the baseline times 1.7, rounded up to five minutes, never below 300000, in
+#       either mode. With a root, writes <repoRoot>/.claude/redline.json. An existing file is the
+#       record of the checker's mode (#153): a rerun keeps the checker it holds, whoever wrote it,
+#       and only --checker changes it. So over an existing file it updates only checkerStallMs in
+#       place, and checker when --checker names another mode (each listed under updated), and
+#       keeps every other value, reviewer included, as the person's: each that differs from the
+#       template's is listed under differs and left alone. When the kept checker is not the one the
+#       baseline alone gives, kept is {checker: {have, derived}} and one stderr line says so and
+#       names the flag; the exit code stays 0. A file whose checker is neither mode, or absent,
+#       gets the baseline's. Exits 1 when checker or checkerStallMs cannot be updated in place.
+#       --force rewrites the whole file from the template, the checker included.
 #       --ask-rules <file> (#49) is the repository's ask rules as a JSON list of {id, when, reason}
 #       (id [a-z][a-z0-9-]*, unique; when exactly one of {paths: [globs]} or {prose: "<sentence>"};
 #       reason one line, with no carriage return or newline inside it; a pattern holds no ! or [): a
@@ -81,7 +88,7 @@
 #       flag an existing askRules is kept, and never listed under differs; --force without the flag
 #       drops it. askRules in the output is the file's list after the call (null when it has none).
 #       A bad list exits 2 naming the rule.
-#       Prints {config, file, existed, changed, written, updated, differs, askRules}.
+#       Prints {config, file, existed, changed, written, updated, kept, differs, askRules}.
 #   redline-setup.sh suggest-ask-rules <repoRoot>
 #       The ask rules the repository's stack suggests (#49), read off composer.json: craftcms/cms
 #       suggests config/project/** (Craft project config is applied through the control panel),
@@ -188,7 +195,7 @@ UNATTENDED_HISTORY="$(dirname "$UNATTENDED_TEMPLATE")/history"
 CLAUDE_BIN="${REDLINE_CLAUDE:-claude}"
 
 usage() {
-    echo "usage: redline-setup.sh settings <repoRoot> [--allow <entry>]... [--remove-stale] [--dry-run] | gitignore <repoRoot> [--dry-run] | command <repoRoot> <redline|redline-revise> [--force] [--dry-run] | unattended <shape-spec.md> --gate-steps <m>-<n> --prose-steps <text> --retro-step <n> (--pr-body-standard <name> | --no-pr-body) [--force] [--merge [--pick <n>=ours|theirs]... | --keep] [--dry-run] | unattended --version <shape-spec.md> | config --reviewer <handle> --baseline-seconds <n> [<repoRoot>] [--ask-rules <file>] [--force] [--dry-run] | suggest-ask-rules <repoRoot> | checks <checks.json> <checks.sh> [--dry-run] | read-checks <checks.sh> | version <checks.sh|repoRoot>" >&2
+    echo "usage: redline-setup.sh settings <repoRoot> [--allow <entry>]... [--remove-stale] [--dry-run] | gitignore <repoRoot> [--dry-run] | command <repoRoot> <redline|redline-revise> [--force] [--dry-run] | unattended <shape-spec.md> --gate-steps <m>-<n> --prose-steps <text> --retro-step <n> (--pr-body-standard <name> | --no-pr-body) [--force] [--merge [--pick <n>=ours|theirs]... | --keep] [--dry-run] | unattended --version <shape-spec.md> | config --reviewer <handle> --baseline-seconds <n> [<repoRoot>] [--checker full|git-only] [--ask-rules <file>] [--force] [--dry-run] | suggest-ask-rules <repoRoot> | checks <checks.json> <checks.sh> [--dry-run] | read-checks <checks.sh> | version <checks.sh|repoRoot>" >&2
     exit 2
 }
 die2() { echo "redline-setup: $*" >&2; exit 2; }
@@ -817,12 +824,13 @@ JQ
 }
 
 cmd_config() {
-    local reviewer="" seconds="" root="" force=false dry=false rules_file="" rules=""
+    local reviewer="" seconds="" root="" force=false dry=false rules_file="" rules="" chosen=""
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --reviewer) [[ $# -ge 2 ]] || die2 "--reviewer needs a handle"; reviewer="$2"; shift 2 ;;
             --baseline-seconds) [[ $# -ge 2 ]] || die2 "--baseline-seconds needs a number"; seconds="$2"; shift 2 ;;
             --ask-rules) [[ $# -ge 2 ]] || die2 "--ask-rules needs a file"; rules_file="$2"; shift 2 ;;
+            --checker) [[ $# -ge 2 ]] || die2 "--checker needs full or git-only"; chosen="$2"; shift 2 ;;
             --force) force=true; shift ;;
             --dry-run) dry=true; shift ;;
             -*) usage ;;
@@ -832,8 +840,20 @@ cmd_config() {
     reviewer="${reviewer#@}"
     [[ "$reviewer" =~ ^[A-Za-z0-9-]+$ ]] || die2 "--reviewer must be a GitHub login; got '$reviewer'"
     [[ "$seconds" =~ ^[0-9]+$ ]] || die2 "--baseline-seconds must be a non-negative integer; got '$seconds'"
-    local checker=full stall
-    (( seconds > 300 )) && checker=git-only
+    [[ -z "$chosen" || "$chosen" == full || "$chosen" == git-only ]] || die2 "--checker must be full or git-only; got '$chosen'"
+    # The checker's mode (#153). The baseline alone gives one: git-only over five minutes, else full.
+    # That is what a fresh file gets. An existing file is the record of the mode: a rerun keeps
+    # what it holds, whoever wrote it, and --checker is the one way to change it.
+    local derived=full checker stall have_checker="" kept='{}'
+    (( seconds > 300 )) && derived=git-only
+    checker="${chosen:-$derived}"
+    if [[ -z "$chosen" && "$force" == false && -n "$root" && -f "$root/.claude/redline.json" ]]; then
+        have_checker="$(jq -r '.checker // "" | tostring' "$root/.claude/redline.json" 2>/dev/null || true)"
+        if [[ "$have_checker" == full || "$have_checker" == git-only ]]; then
+            checker="$have_checker"
+            [[ "$checker" == "$derived" ]] || kept="$(jq -cn --arg h "$checker" --arg d "$derived" '{checker: {have: $h, derived: $d}}')"
+        fi
+    fi
     stall=$(( seconds * 1700 ))
     stall=$(( (stall + 299999) / 300000 * 300000 ))
     (( stall < 300000 )) && stall=300000
@@ -852,7 +872,7 @@ cmd_config() {
     fi
     local config; config="$(jq -c . <<<"$content")"
     if [[ -z "$root" ]]; then
-        jq -n --argjson config "$config" '{config: $config, file: null, existed: false, changed: false, written: false, updated: {}, differs: {}, askRules: ($config.askRules // null)}'
+        jq -n --argjson config "$config" '{config: $config, file: null, existed: false, changed: false, written: false, updated: {}, kept: {}, differs: {}, askRules: ($config.askRules // null)}'
         return 0
     fi
     [[ -d "$root" ]] || die2 "$root is not a directory"
@@ -869,8 +889,9 @@ cmd_config() {
             fi
         else
             ask_rules="$(jq -c '.askRules // null' <<<"$have")"
-            # A rerun updates only the two values derived from the baseline, in place, so the file's
-            # formatting and every other value, reviewer included, stay the person's (#12, R1-5).
+            # A rerun updates only the stall window, derived from the baseline, and the checker when
+            # --checker names one or the file holds none of the two modes, in place, so the file's
+            # formatting and every other value, reviewer included, stay the person's (#12, R1-5; #153).
             tmp="$(tmp_beside "$file")"
             sed -e "s/\"checker\": \"[^\"]*\"/\"checker\": \"$checker\"/" \
                 -e "s/\"checkerStallMs\": [0-9]*/\"checkerStallMs\": $stall/" "$file" > "$tmp"
@@ -878,7 +899,7 @@ cmd_config() {
                     '. == ($h | .checker = $c | .checkerStallMs = $s)' "$tmp" >/dev/null 2>&1; then
                 rm -f "$tmp"
                 jq -n --argjson config "$config" --arg file "$file" --argjson differs "$differs" \
-                    '{config: $config, file: $file, existed: true, changed: false, written: false, updated: {}, differs: $differs}'
+                    '{config: $config, file: $file, existed: true, changed: false, written: false, updated: {}, kept: {}, differs: $differs}'
                 echo "redline-setup: $file: checker or checkerStallMs cannot be updated in place; pass --force to rewrite it from the template" >&2
                 exit 1
             fi
@@ -911,8 +932,11 @@ cmd_config() {
         rm -f "$tmp"
     fi
     jq -n --argjson config "$config" --arg file "$file" --argjson existed "$existed" --argjson changed "$changed" \
-        --argjson written "$written" --argjson updated "$updated" --argjson differs "$differs" --argjson rules "$ask_rules" \
-        '{config: $config, file: $file, existed: $existed, changed: $changed, written: $written, updated: $updated, differs: $differs, askRules: $rules}'
+        --argjson written "$written" --argjson updated "$updated" --argjson kept "$kept" --argjson differs "$differs" --argjson rules "$ask_rules" \
+        '{config: $config, file: $file, existed: $existed, changed: $changed, written: $written, updated: $updated, kept: $kept, differs: $differs, askRules: $rules}'
+    if [[ "$kept" != '{}' ]]; then
+        echo "redline-setup: $file: checker stays $checker, the mode this file holds; the baseline alone ($seconds s) would give $derived. Pass --checker $derived to change it" >&2
+    fi
 }
 # config_differs <have> <want>: {<key>: {have, want}} for each top-level key whose values differ.
 # askRules is the person's list, never the template's, so it is never drift (#49).
@@ -1124,9 +1148,9 @@ if fmt is None:
 if baseline is None:
     H.append("# Baseline: not recorded yet; /redline:setup records it after the first green run and regenerates this file.")
 else:
-    mode = "git-only" if baseline["seconds"] > 300 else "full"
+    # The header names no mode (#153): the repository chooses it, and .claude/redline.json records it.
     note = (", " + baseline["note"].strip()) if baseline.get("note") else ""
-    H.append("# Baseline on %s: %d seconds%s, so `checker: %s` is the right mode." % (baseline["date"], baseline["seconds"], note, mode))
+    H.append("# Baseline on %s: %d seconds%s. The checker\x27s mode is `checker` in .claude/redline.json." % (baseline["date"], baseline["seconds"], note))
 H += ["#", "# Snapshot: {\"pr\", \"start_sha\", \"round_sha\", \"base_ref\", \"files\": [...], \"plan_paths\": [...]}."]
 extra = "".join(" + " + a for a in allowed)
 H += wrap("Allowed changes are files + plan_paths + agent-os/specs/ + agent-os/standards/%s; anything else that changed since start_sha is unexpected. git.commits lists round_sha..HEAD, the round\x27s own commits, or start_sha..HEAD when the snapshot has no round_sha." % extra)
@@ -1283,7 +1307,9 @@ if m:
     gate_file = m.group(1)
 self_hosted = "See README.md for" in htext
 baseline = None
-m = re.search(r"Baseline on (\d{4}-\d\d-\d\d): (\d+) seconds(?:, (.*?))?, so `checker", htext)
+# The sentence ends "The checker\x27s mode is ..." since #153; a header written before named a mode
+# there (", so `checker: full` is the right mode"), and a file made then is still read.
+m = re.search(r"Baseline on (\d{4}-\d\d-\d\d): (\d+) seconds(?:, (.*?))?(?:, so `checker|\. The checker\x27s mode is `checker`)", htext)
 if m:
     baseline = {"seconds": int(m.group(2)), "date": m.group(1)}
     if m.group(3):

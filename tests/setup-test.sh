@@ -225,11 +225,40 @@ expect_exit "a hand-changed maxRounds: exit 0" 0 config --reviewer marcamos --ba
 expect_json "a hand-changed maxRounds: differs names it" '.differs.maxRounds | "\(.have)->\(.want)"' "5->3" config --reviewer marcamos --baseline-seconds 29 "$C1"
 expect_json "a hand-changed maxRounds: nothing to update" '[(.changed|tostring), (.written|tostring), (.updated|tojson)] | join(",")' "false,false,{}" config --reviewer marcamos --baseline-seconds 29 "$C1"
 same "a hand-changed maxRounds: untouched" "$C1/.claude/redline.json" "$WORK/c1-5.json"
-expect_json "a baseline move, dry run: updated names checker and stall" '.updated | keys | join(",")' "checker,checkerStallMs" config --reviewer marcamos --baseline-seconds 1048 "$C1" --dry-run
+# #153: the file is the record of the checker's mode. A rerun keeps the mode it finds, derives the stall
+# window from the baseline in either mode, and says so when the baseline alone would give the other.
+expect_json "a baseline move, dry run: only the stall window is updated, and the kept checker is named beside the baseline's (#153)" '[(.updated | keys | join(",")), (.kept.checker | "\(.have)->\(.derived)")] | join("|")' "checkerStallMs|full->git-only" config --reviewer marcamos --baseline-seconds 1048 "$C1" --dry-run
 same "a baseline move, dry run: untouched" "$C1/.claude/redline.json" "$WORK/c1-5.json"
 expect_json "a baseline move: changed, written" '[.changed, .written] | join(",")' "true,true" config --reviewer marcamos --baseline-seconds 1048 "$C1"
-sed -e 's/"checker": "full"/"checker": "git-only"/' -e 's/"checkerStallMs": 300000/"checkerStallMs": 1800000/' "$WORK/c1-5.json" > "$WORK/c1-5-ll.json"
-same "a baseline move: only checker and stall change, maxRounds 5 and the formatting survive" "$C1/.claude/redline.json" "$WORK/c1-5-ll.json"
+sed -e 's/"checkerStallMs": 300000/"checkerStallMs": 1800000/' "$WORK/c1-5.json" > "$WORK/c1-5-ll.json"
+same "a baseline move: only the stall window changes; checker, maxRounds 5 and the formatting survive" "$C1/.claude/redline.json" "$WORK/c1-5-ll.json"
+expect_exit "a kept checker that is not the baseline's: exit 0" 0 config --reviewer marcamos --baseline-seconds 1048 "$C1"
+expect_stderr "a kept checker that is not the baseline's: one line says which mode stays and how to change it" "checker stays full, the mode this file holds; the baseline alone (1048 s) would give git-only. Pass --checker git-only to change it" config --reviewer marcamos --baseline-seconds 1048 "$C1"
+[[ "$("$SETUP" config --reviewer marcamos --baseline-seconds 1048 "$C1" 2>&1 >/dev/null | wc -l | tr -d ' ')" == "1" ]] && ok "a kept checker that is not the baseline's: one stderr line" || bad "a kept checker that is not the baseline's: one stderr line" "$("$SETUP" config --reviewer marcamos --baseline-seconds 1048 "$C1" 2>&1 >/dev/null)"
+expect_json "a kept checker is the person's, never drift: differs does not list it, and nothing is left to update" '[(.differs | has("checker") | tostring), (.changed | tostring)] | join(",")' "false,false" config --reviewer marcamos --baseline-seconds 1048 "$C1"
+[[ "$("$SETUP" config --reviewer marcamos --baseline-seconds 29 "$C2" 2>&1 >/dev/null | grep -c 'checker stays git-only, the mode this file holds; the baseline alone (29 s) would give full')" == "1" && "$(jq -r '[.checker, (.checkerStallMs|tostring)] | join("/")' "$C2/.claude/redline.json")" == "git-only/300000" ]] && ok "the other way: a git-only file under a short baseline stays git-only, its stall window derived" || bad "the other way: a git-only file under a short baseline stays git-only, its stall window derived" "$(jq -c '[.checker, .checkerStallMs]' "$C2/.claude/redline.json")"
+C9="$WORK/c9"; mkdir -p "$C9"; "$SETUP" config --reviewer marcamos --baseline-seconds 29 "$C9" >/dev/null 2>&1
+expect_json "a checker that is the baseline's own: nothing is kept apart" '.kept | length' "0" config --reviewer marcamos --baseline-seconds 29 "$C9"
+[[ -z "$("$SETUP" config --reviewer marcamos --baseline-seconds 29 "$C9" 2>&1 >/dev/null)" ]] && ok "a checker that is the baseline's own: no stderr line" || bad "a checker that is the baseline's own: no stderr line" "$("$SETUP" config --reviewer marcamos --baseline-seconds 29 "$C9" 2>&1 >/dev/null)"
+# --checker sets the mode: on an existing file it is the one way a rerun changes it, on a fresh one it
+# replaces the derived mode. The stall window is the baseline's in either mode.
+C7="$WORK/c7"; mkdir -p "$C7/.claude"; cp "$WORK/c1-5.json" "$C7/.claude/redline.json"
+expect_json "--checker git-only on an existing file: updated names it, nothing is kept apart" '[(.updated.checker | "\(.have)->\(.want)"), (.kept | length | tostring), (.written | tostring)] | join("|")' "full->git-only|0|true" config --reviewer marcamos --baseline-seconds 1048 "$C7" --checker git-only
+sed -e 's/"checker": "full"/"checker": "git-only"/' -e 's/"checkerStallMs": 300000/"checkerStallMs": 1800000/' "$WORK/c1-5.json" > "$WORK/c7-want.json"
+same "--checker git-only on an existing file: checker and the stall window change in place, the rest survives" "$C7/.claude/redline.json" "$WORK/c7-want.json"
+expect_json "--checker full on a fresh file over five minutes: full, with the baseline's stall window" '[.config.checker, (.config.checkerStallMs|tostring)] | join(" / ")' "full / 900000" config --reviewer sam --baseline-seconds 401 --checker full
+expect_exit "--checker with a word that is no mode: exit 2" 2 config --reviewer sam --baseline-seconds 29 --checker sometimes
+expect_exit "--checker without a value: exit 2" 2 config --reviewer sam --baseline-seconds 29 --checker
+# The sixteen cases measured before the change (the #153 spec): every one keeps the mode it had.
+for have in "full 300000" "full 900000" "git-only 900000" "git-only 300000"; do
+    for secs in 120 291 401 700; do
+        C8="$WORK/c8"; rm -rf "$C8"; mkdir -p "$C8/.claude"
+        sed -e "s/\"checker\": \"[^\"]*\"/\"checker\": \"${have% *}\"/" -e "s/\"checkerStallMs\": [0-9]*/\"checkerStallMs\": ${have#* }/" "$WORK/c1-want.json" > "$C8/.claude/redline.json"
+        "$SETUP" config --reviewer marcamos --baseline-seconds "$secs" "$C8" >/dev/null 2>&1
+        want_stall=$(( (secs * 1700 + 299999) / 300000 * 300000 )); [[ $want_stall -lt 300000 ]] && want_stall=300000
+        [[ "$(jq -r '[.checker, (.checkerStallMs|tostring)] | join("/")' "$C8/.claude/redline.json")" == "${have% *}/$want_stall" ]] && ok "kept: ${have% *} with a stall window of ${have#* } at $secs s stays ${have% *}, the stall window $want_stall" || bad "kept: ${have% *} with a stall window of ${have#* } at $secs s stays ${have% *}, the stall window $want_stall" "$(jq -c '[.checker, .checkerStallMs]' "$C8/.claude/redline.json")"
+    done
+done
 expect_json "a different reviewer: kept, listed under differs" '.differs.reviewer | "\(.have)->\(.want)"' "marcamos->sam" config --reviewer sam --baseline-seconds 1048 "$C1"
 same "a different reviewer: the file is untouched" "$C1/.claude/redline.json" "$WORK/c1-5-ll.json"
 C4="$WORK/c4"; mkdir -p "$C4/.claude"; jq 'del(.checker)' "$WORK/c1-5-ll.json" > "$C4/.claude/redline.json"; cp "$C4/.claude/redline.json" "$WORK/c4-before.json"
@@ -263,8 +292,8 @@ expect_json "the same list again: unchanged" '[(.changed|tostring), (.updated|ha
 jq '.[0:1]' "$FIX/ask-rules.json" > "$WORK/one-rule.json"
 expect_json "a changed list, dry run: updated names askRules with have and want, nothing written" '[(.updated.askRules.have|length|tostring), (.updated.askRules.want|length|tostring), (.written|tostring)] | join(",")' "2,1,false" config --reviewer marcamos --baseline-seconds 29 "$C5" --ask-rules "$WORK/one-rule.json" --dry-run
 same "a changed list, dry run: untouched" "$C5/.claude/redline.json" "$WORK/c5-before.json"
-expect_json "a changed list with a baseline move: all three updated, written" '[(.updated|keys|join("+")), (.written|tostring), (.askRules|length|tostring)] | join(",")' "askRules+checker+checkerStallMs,true,1" config --reviewer marcamos --baseline-seconds 1048 "$C5" --ask-rules "$WORK/one-rule.json"
-[[ "$(jq -c '[.checker, .checkerStallMs, (.askRules|length), .maxRounds]' "$C5/.claude/redline.json")" == '["git-only",1800000,1,3]' ]] && ok "a changed list with a baseline move: the file carries all three and keeps the rest" || bad "a changed list with a baseline move: the file" "$(jq -c . "$C5/.claude/redline.json")"
+expect_json "a changed list with a baseline move: the list and the stall window updated, the checker kept, written" '[(.updated|keys|join("+")), (.written|tostring), (.askRules|length|tostring)] | join(",")' "askRules+checkerStallMs,true,1" config --reviewer marcamos --baseline-seconds 1048 "$C5" --ask-rules "$WORK/one-rule.json"
+[[ "$(jq -c '[.checker, .checkerStallMs, (.askRules|length), .maxRounds]' "$C5/.claude/redline.json")" == '["full",1800000,1,3]' ]] && ok "a changed list with a baseline move: the file carries both and keeps the rest" || bad "a changed list with a baseline move: the file" "$(jq -c . "$C5/.claude/redline.json")"
 printf '[]\n' > "$WORK/no-rules.json"
 expect_json "an empty list removes every rule: only askRules updated, written" '[(.updated|keys|join("+")), (.written|tostring), (.askRules|length|tostring)] | join(",")' "askRules,true,0" config --reviewer marcamos --baseline-seconds 1048 "$C5" --ask-rules "$WORK/no-rules.json"
 [[ "$(jq -c .askRules "$C5/.claude/redline.json")" == '[]' ]] && ok "an empty list removes every rule: the file holds askRules []" || bad "an empty list removes every rule: the file holds askRules []" "$(jq -c .askRules "$C5/.claude/redline.json")"
@@ -439,7 +468,8 @@ check "generated: the header lists the steps range" grep -q 'steps 1 to 7' "$LC"
 check "generated: the header lists a check with its gate step and title" grep -q '^#   snapshots .*(gate step 3: Pest snapshots)' "$LC"
 check "generated: a source step's header line reads as bash -c receives it, unescaped (#18)" grep -qF '#   env         base=$(git merge-base $env_base HEAD) || { echo "no merge base between $env_base and HEAD"; exit 1; }; for name in $(git diff "$base"..HEAD' "$LC"
 check "generated: the run_check line keeps the escapes a source step needs" grep -qF 'run_check env 0 "base=\$(git merge-base $env_base HEAD) || { echo \"no merge base' "$LC"
-check "generated: the header records the baseline" grep -q '^# Baseline on 2026-10-20: 412 seconds, most of it the Pest suite, so `checker: git-only` is the right mode\.' "$LC"
+check "generated: the header records the baseline and says where the checker's mode is, naming none (#153)" grep -q '^# Baseline on 2026-10-20: 412 seconds, most of it the Pest suite\. The checker.s mode is `checker` in \.claude/redline\.json\.$' "$LC"
+[[ "$(grep -c 'is the right mode' "$LC")" == "0" ]] && ok "generated: no header line says which mode is right" || bad "generated: no header line says which mode is right" "$(grep -n 'right mode' "$LC")"
 check "generated: a var's line reads ENV=<name>   doc (default value) (#18)" grep -q '^#   REDLINE_MIGRATE_DB=<name>   scratch database for the migrations check (default chalkboard_redline_migrate)$' "$LC"
 check "generated: the environment block says octane runs" grep -q 'Runs `composer test:octane` here (gate step 7)' "$LC"
 check "generated: allowed names the always-allowed file" grep -q '^# Allowed changes are files + plan_paths + agent-os/specs/ + agent-os/standards/ + openapi.json;' "$LC"
@@ -505,7 +535,13 @@ jq '.baseline = null' "$LJ" > "$WORK/nobase.json"
 check "baseline null: the header says it is not recorded yet" grep -q '^# Baseline: not recorded yet' "$WORK/nobase.sh"
 jq '.baseline = {seconds: 61, date: "2026-10-22"}' "$LJ" > "$WORK/base.json"
 "$SETUP" checks "$WORK/base.json" "$WORK/nobase.sh" >/dev/null 2>&1
-check "baseline filled: the header records it without a note" grep -q '^# Baseline on 2026-10-22: 61 seconds, so `checker: full` is the right mode\.' "$WORK/nobase.sh"
+check "baseline filled: the header records it without a note" grep -q '^# Baseline on 2026-10-22: 61 seconds\. The checker.s mode is `checker` in \.claude/redline\.json\.$' "$WORK/nobase.sh"
+expect_json "read-checks: the baseline is read back from the header without a note" '.input.baseline | [(.seconds|tostring), .date, (has("note")|tostring)] | join(",")' "61,2026-10-22,false" read-checks "$WORK/nobase.sh"
+# A header written before 0.6.0 named a mode after the baseline; a file made then is still read (#153).
+sed 's/^# Baseline on \(.*\)\. The checker.s mode is .*$/# Baseline on \1, so `checker: git-only` is the right mode./' "$LC" > "$WORK/old-baseline.sh"
+check "read-checks: the older header's baseline line names a mode" grep -q '^# Baseline on 2026-10-20: 412 seconds, most of it the Pest suite, so `checker: git-only` is the right mode\.$' "$WORK/old-baseline.sh"
+expect_json "read-checks: the baseline is read back from a header that names a mode, as it is from one that does not" '.input.baseline | [(.seconds|tostring), .date, .note] | join(",")' "412,2026-10-20,most of it the Pest suite" read-checks "$WORK/old-baseline.sh"
+expect_json "read-checks: and from the header as it is written now" '.input.baseline | [(.seconds|tostring), .date, .note] | join(",")' "412,2026-10-20,most of it the Pest suite" read-checks "$LC"
 
 echo "# checks: a generated file runs"
 # A run keeps its full result under TMPDIR/redline-checks/ (#68), so every run from here on keeps it
