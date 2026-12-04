@@ -220,6 +220,12 @@ Proposed, not applied: the list is under "Standards retrospective (proposed)" be
 
 Decided by: redline
 
+### As built: the red runs' failing names
+
+The plan asks As built to list each red run's failing names. The gate keeps each check's last 200 lines, and the setup harness prints its `FAIL` lines before them, so no run showed a name, and the implementer may run the harness only through the gate. The record keeps the counts, each equal to the plan's expected count, and names the failing cases from what each change can reach (`plan.md`, As built). No test or code changed for it.
+
+Decided by: redline
+
 ## Declined
 
 - **R1-6.** The pull request's spec handed this wording to the person who pasted the guard edit and left the rewording to them (its plan.md, Task 3: "Reword it when you paste if you want"), the edit was pasted as written, and the part of the refusal a role acts on, that a person changes the file, holds in every load mode.

@@ -596,3 +596,54 @@ Steps 10, 11, 12 and 13 stay as written:
   - the existing case Task 10 changed, and any other existing check that followed a task, and why.
 
   Any deviation is recorded under Decisions in `shape.md`. Its files: `agent-os/specs/2026-12-04-1603-163-review-round-1/plan.md`, `agent-os/specs/2026-12-04-1603-163-review-round-1/shape.md`.
+
+## As built
+
+Built on 2026-12-04 on `ac67db0`, every task as written. Every count below is the harness's own summary line, read off the gate's kept result (named under `kept` in its JSON).
+
+### Commits
+
+| Task | Finding | Commit |
+|---|---|---|
+| 1 | spec folder | `2b20c84` redline: save review round 1 spec for PR #163 (#140) |
+| 2 | R1-1 | `9ca9e8a` redline: R1-1 point the gate text at the header for what takes the baseline time (#140) |
+| 3 | R1-2 (defer) | `e46f472` redline: R1-2 name the shared check name gap under Known limits, a person's template change (#140) |
+| 4 | R1-3 (defer) | `30f6a44` redline: R1-3 name the staged rename gap in uncommitted under Known limits, a person's template change (#140) |
+| 5 | R1-4 (defer) | `b5939b5` redline: R1-4 name the rename detection gap in the changed-files list under Known limits, a person's template change (#140) |
+| 6 | R1-5 (defer) | `4e21c17` redline: R1-5 pin the implementer's write of the manifest and say how far the manifest test reaches (#140) |
+| 7 | R1-8 | `570dafa` redline: R1-8 say in the config header that a redline.json with no checker exits 1 (#140) |
+| 8 | R1-9 | `47d8691` redline: R1-9 write a prose range as plural whatever joins its numbers (#140) |
+| 9 | R1-10 | `21d4da9` redline: R1-10 name the kept checker and --force --checker on the exit that offers --force (#140) |
+| 10 | R1-11 | `2a442ca` redline: R1-11 make the && line's advice conditional on separate commands (#140) |
+| 12 | retrospective | `ba0a74c` redline: record the round 1 review lessons in the standards (#140), the six approved edits, each line read back whole |
+| 13 | spec folder | this commit |
+
+### Gate runs
+
+1. **Tasks 1 to 7 committed, Task 8's cases added (Task 8's red run).** `setup` 647 passed, 5 failed: 652 cases, the 645 at `ac67db0` plus Task 7's pin and Task 8's six. The five are the five new loop forms; the other new cases (Task 7's pin and Task 8's singular neighbour) hold before their change, as planned. `guard` 613 passed, 0 mismatched, Task 6's row among them (`Write .claude-plugin/plugin.json`, allow). `gate` exited 0, so Task 2 moved no stamp. Every other check exited 0.
+2. **Task 8 committed, Task 9's cases added (Task 8 green, Task 9 red).** `setup` 656 passed, 2 failed: the two Task 9 cases planned red (`kept` names the mode; the line names `--force --checker`).
+3. **Task 9 committed, Task 10's case changed (Task 9 green, Task 10 red).** `setup` 657 passed, 1 failed: the `joined` case, now at line 875.
+4. **Task 10 committed, M1, M2 and M3 in place (the mutation run).** `setup` 655 passed, 3 failed. After the three lines were put back, `git diff --stat scripts/redline-setup.sh` printed nothing.
+5. **The standards commit made.** `ok: true`; `setup` 658 passed, 0 failed; `guard` 613 passed, 0 mismatched; `gate` 117 passed, 0 failed; every check exited 0; `git.unexpected_files` and `git.uncommitted` empty.
+
+The counts are the plan's: setup 645 to 658, guard 612 to 613.
+
+### The mutation run
+
+| Mutation | Meant to turn red |
+|---|---|
+| M1, `r"\b\d+\b"` to `r"\d"` in `prose_phrase` | `a digit inside a word after the step number is no second number: singular (#163, R1-9)` |
+| M2, `[[ "$kept" != '{}' ]]` to `true` in the exit-1 branch | `a file with no checker: the line names --force alone (#163, R1-10)` |
+| M3, the keep test to `[[ -n "$have_checker" ]]` | `a file whose checker holds neither mode gets the baseline's, in place (#163, R1-8)` |
+
+Three failed, and each mutation reaches one case of the harness alone: M1 only the one prose fill-in with a digit inside a word after its first number (every other one has no digit there, or is plural either way); M2 only C4, the one file that reaches the exit-1 branch with nothing kept, and only the case that reads its line; M3 only C10, the one file whose `checker` holds neither mode. So each turned its own case red.
+
+### Existing checks
+
+- Task 10 changed one existing expectation, the `joined` case (`joined: a command holding && gets one stderr line, naming the check and its gate step`), to the new line, as planned. `joined: the line is printed on every regenerate, with the file unchanged` compares two runs and stayed green.
+- No other existing check changed or went red outside the mutation run.
+
+### Deviations
+
+- **The red runs' failing names were not read.** The kept result holds each check's last 200 lines, and the setup harness prints its `FAIL` lines well before them, so no run showed the names; the implementer may not run `redline-setup.sh unattended` or the harness outside the gate (the guard refused the first). Each red count matches the plan's expected count exactly, and which cases failed is read from which cases each change can reach (above, and `shape.md`, Decisions, "As built: the red runs' failing names").
+- **Header lines reflowed.** Task 9's sentence and Task 10's words were reflowed to the `redline-setup.sh` header's width, as the Conventions allow; Task 10's reflow moved `Deterministic; ... target's directory.` onto two new lines, its words unchanged. `docs/scripts.md` quotes the same lines.
