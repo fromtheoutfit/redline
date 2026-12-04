@@ -544,11 +544,12 @@ The scriptable parts of `/redline:setup`. The setup skill runs the writing subco
 #       in place. --force rewrites the whole file from the template.
 #       --ask-rules <file> (#49) is the repository's ask rules as a JSON list of {id, when, reason}
 #       (id [a-z][a-z0-9-]*, unique; when exactly one of {paths: [globs]} or {prose: "<sentence>"};
-#       reason one line; a pattern holds no ! or [): a fresh file carries it as askRules; an existing
-#       file whose askRules differ is rewritten with the list (listed under updated.askRules), one
-#       whose list is equal is left alone. Without the flag an existing askRules is kept, and never
-#       listed under differs; --force without the flag drops it. askRules in the output is the
-#       file's list after the call (null when it has none). A bad list exits 2 naming the rule.
+#       reason one line, with no carriage return or newline inside it; a pattern holds no ! or [): a
+#       fresh file carries it as askRules; an existing file whose askRules differ is rewritten with
+#       the list (listed under updated.askRules), one whose list is equal is left alone. Without the
+#       flag an existing askRules is kept, and never listed under differs; --force without the flag
+#       drops it. askRules in the output is the file's list after the call (null when it has none).
+#       A bad list exits 2 naming the rule.
 #       Prints {config, file, existed, changed, written, updated, differs, askRules}.
 #   redline-setup.sh suggest-ask-rules <repoRoot>
 #       The ask rules the repository's stack suggests (#49), read off composer.json: craftcms/cms

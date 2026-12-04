@@ -187,7 +187,9 @@ askRules.forEach((rule, i) => {
   if (kind === 'prose' && (typeof when.prose !== 'string' || when.prose.trim() === '')) {
     fail(`${at}: rule '${rule.id}': prose must be a non-empty string`)
   }
-  if (typeof rule.reason !== 'string' || rule.reason.trim() === '' || rule.reason.trim().includes('\n')) {
+  // One line holds no carriage return and no newline (#150): GitHub draws a lone carriage return
+  // as a line break. The guard and redline-setup.sh config test the same two.
+  if (typeof rule.reason !== 'string' || rule.reason.trim() === '' || /[\r\n]/.test(rule.reason.trim())) {
     fail(`${at}: rule '${rule.id}': reason must be one non-empty line`)
   }
 })

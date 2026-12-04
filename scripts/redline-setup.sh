@@ -75,11 +75,12 @@
 #       in place. --force rewrites the whole file from the template.
 #       --ask-rules <file> (#49) is the repository's ask rules as a JSON list of {id, when, reason}
 #       (id [a-z][a-z0-9-]*, unique; when exactly one of {paths: [globs]} or {prose: "<sentence>"};
-#       reason one line; a pattern holds no ! or [): a fresh file carries it as askRules; an existing
-#       file whose askRules differ is rewritten with the list (listed under updated.askRules), one
-#       whose list is equal is left alone. Without the flag an existing askRules is kept, and never
-#       listed under differs; --force without the flag drops it. askRules in the output is the
-#       file's list after the call (null when it has none). A bad list exits 2 naming the rule.
+#       reason one line, with no carriage return or newline inside it; a pattern holds no ! or [): a
+#       fresh file carries it as askRules; an existing file whose askRules differ is rewritten with
+#       the list (listed under updated.askRules), one whose list is equal is left alone. Without the
+#       flag an existing askRules is kept, and never listed under differs; --force without the flag
+#       drops it. askRules in the output is the file's list after the call (null when it has none).
+#       A bad list exits 2 naming the rule.
 #       Prints {config, file, existed, changed, written, updated, differs, askRules}.
 #   redline-setup.sh suggest-ask-rules <repoRoot>
 #       The ask rules the repository's stack suggests (#49), read off composer.json: craftcms/cms
@@ -784,7 +785,8 @@ cmd_unattended() {
 # the guard's (rule_fault in redline-guard.sh) and the workflow's, so a person reads one message.
 # It tests what they test: a key's presence, never a non-null value, and the id of an object only
 # (#52, R1-2), matched against the whole string with \A and \z, since jq's $ also matches before a
-# final newline, which the guard's fullmatch and the workflow's /^...$/ refuse (#52, R2-1).
+# final newline, which the guard's fullmatch and the workflow's /^...$/ refuse (#52, R2-1). A reason
+# is one line when, trimmed, it holds no carriage return and no newline (#150).
 ask_rules_fault() {
     local prog
     prog="$(cat <<'JQ'
@@ -798,7 +800,7 @@ if type != "array" then "askRules is not a list" else
       elif ($r.when | has("paths")) and (($r.when.paths | type) != "array" or ($r.when.paths | length) == 0 or ($r.when.paths | any(type != "string" or clean == ""))) then "askRules[\($i + 1)]: rule '\($r.id)': paths must be a non-empty list of non-empty strings"
       elif ($r.when | has("paths")) and ($r.when.paths | any(test("[!\\[]"))) then "askRules[\($i + 1)]: rule '\($r.id)': a path pattern may not hold ! or ["
       elif ($r.when | has("prose")) and (($r.when.prose | type) != "string" or ($r.when.prose | clean) == "") then "askRules[\($i + 1)]: rule '\($r.id)': prose must be a non-empty string"
-      elif ($r.reason | type) != "string" or ($r.reason | clean) == "" or ($r.reason | clean | test("\n")) then "askRules[\($i + 1)]: rule '\($r.id)': reason must be one non-empty line"
+      elif ($r.reason | type) != "string" or ($r.reason | clean) == "" or ($r.reason | clean | test("[\r\n]")) then "askRules[\($i + 1)]: rule '\($r.id)': reason must be one non-empty line"
       else empty end] | first // empty)
 end
 JQ

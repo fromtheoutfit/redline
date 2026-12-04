@@ -138,7 +138,7 @@ The file is one of Redline's own: the guard refuses it to every role. `tests/set
 
 ### Ask rules
 
-A repository declares what a person is always brought in for as `askRules` in `.claude/redline.json` (#49): a list of `{id, when, reason}`, where `id` matches `[a-z][a-z0-9-]*` and is unique, `when` is `{"paths": ["config/project/**"]}` or `{"prose": "the change alters what a customer is charged"}`, and `reason` is one line written for the review ("Craft project config is applied through the control panel"). Absent or empty, nothing changes. `/redline:setup` asks for them and writes them; a rule edit needs no setup rerun, since `/redline:redline` reads the list at every fresh launch and passes it as `args.askRules` (a relaunch keeps the list the run started with).
+A repository declares what a person is always brought in for as `askRules` in `.claude/redline.json` (#49): a list of `{id, when, reason}`, where `id` matches `[a-z][a-z0-9-]*` and is unique, `when` is `{"paths": ["config/project/**"]}` or `{"prose": "the change alters what a customer is charged"}`, and `reason` is one line written for the review ("Craft project config is applied through the control panel"): once trimmed it holds no carriage return and no newline, since GitHub draws either as a line break (#150). Absent or empty, nothing changes. `/redline:setup` asks for them and writes them; a rule edit needs no setup rerun, since `/redline:redline` reads the list at every fresh launch and passes it as `args.askRules` (a relaunch keeps the list the run started with).
 
 ```json
 "askRules": [

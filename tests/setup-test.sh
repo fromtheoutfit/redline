@@ -287,6 +287,14 @@ printf '[{"id": "a", "when": {"paths": ["!x"]}, "reason": "r"}]\n' > "$WORK/rule
 expect_stderr "a negated pattern: exit 2" "a path pattern may not hold ! or \[" config --reviewer sam --baseline-seconds 29 --ask-rules "$WORK/rules-neg.json"
 printf '[{"id": "a", "when": {"paths": ["x"]}, "reason": " "}]\n' > "$WORK/rules-reason.json"
 expect_stderr "an empty reason: exit 2" "rule 'a': reason must be one non-empty line" config --reviewer sam --baseline-seconds 29 --ask-rules "$WORK/rules-reason.json"
+# #150: a reason holding a lone carriage return is not one line, as the guard and the workflow now read
+# it; one that only ends in a carriage return and a newline is trimmed and stays accepted. The byte is
+# a JSON escape in each fixture.
+printf '[{"id": "a", "when": {"paths": ["x"]}, "reason": "first\\rsecond"}]\n' > "$WORK/rules-reason-cr.json"
+expect_stderr "a reason holding a lone carriage return: exit 2 naming the rule (#150)" "rule 'a': reason must be one non-empty line" config --reviewer sam --baseline-seconds 29 --ask-rules "$WORK/rules-reason-cr.json"
+expect_exit "a reason holding a lone carriage return: exit 2" 2 config --reviewer sam --baseline-seconds 29 --ask-rules "$WORK/rules-reason-cr.json"
+printf '[{"id": "a", "when": {"paths": ["x"]}, "reason": "one line\\r\\n"}]\n' > "$WORK/rules-reason-crend.json"
+expect_json "a reason that only ends in a carriage return and a newline: still accepted" '.askRules[0].id' "a" config --reviewer sam --baseline-seconds 29 --ask-rules "$WORK/rules-reason-crend.json"
 printf '{"id": "a"}\n' > "$WORK/rules-obj.json"
 expect_stderr "not a list: exit 2" "askRules is not a list" config --reviewer sam --baseline-seconds 29 --ask-rules "$WORK/rules-obj.json"
 printf '[{"id": "a", "when": {"paths": null}, "reason": "r"}]\n' > "$WORK/rules-paths-null.json"

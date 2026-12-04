@@ -1665,6 +1665,16 @@ function samePrefix(name, first, second, n) {
   check('rules: no rule text reaches a prompt when there are no rules', noKey.calls.every((c) => !c.prompt.includes('ask rule') && !c.prompt.includes('Repository ask rules')), noKey.calls.filter((c) => c.prompt.includes('ask rule')).map((c) => c.label))
   const bad = await go('rules: a malformed rule', { ...baseArgs, askRules: [{ id: 'Bad', when: { paths: ['x'] }, reason: 'r' }] }, plain)
   check('rules: a malformed list stops the launch before any agent runs', !!bad.thrown && bad.thrown.message.includes('args.askRules[0]: id must match [a-z][a-z0-9-]*') && bad.calls.length === 0, [bad.thrown && bad.thrown.message, labels(bad.calls)])
+  // #150: one line means no carriage return and no newline inside the reason. GitHub draws a lone
+  // carriage return as a line break, and the check tested for a newline alone. A reason that only
+  // ends in one is trimmed first, as before.
+  const reasonRule = (reason) => ({ ...baseArgs, askRules: [{ id: 'billing', when: { paths: ['x'] }, reason }] })
+  const lone = await go('rules: a reason holding a lone carriage return', reasonRule('first\rsecond'), plain)
+  check('rules: a reason holding a lone carriage return stops the launch as one holding a newline does', !!lone.thrown && lone.thrown.message.includes("args.askRules[0]: rule 'billing': reason must be one non-empty line") && lone.calls.length === 0, [lone.thrown && lone.thrown.message, labels(lone.calls)])
+  const broken = await go('rules: a reason holding a newline', reasonRule('first\nsecond'), plain)
+  check('rules: a reason holding a newline still stops the launch', !!broken.thrown && broken.thrown.message.includes("rule 'billing': reason must be one non-empty line") && broken.calls.length === 0, [broken.thrown && broken.thrown.message, labels(broken.calls)])
+  const ended = await go('rules: a reason that ends in a carriage return and a newline', reasonRule('one line\r\n'), plain)
+  check('rules: a reason that only ends in a carriage return and a newline still launches', !ended.thrown && ended.calls.length > 0, [ended.thrown && ended.thrown.message, labels(ended.calls)])
 
   // The plan dial: the forced finding is shown with its rule, and an override to fix is refused.
   const planFirst = await go('rules: plan dial', { ...ruleArgs, interrupt: 'plan' }, scenario)

@@ -346,7 +346,7 @@ def rule_fault(rule, ids):
     elif not isinstance(when["prose"], str) or not when["prose"].strip():
         return f"rule '{rid}': prose must be a non-empty string"
     reason = rule.get("reason")
-    if not isinstance(reason, str) or not reason.strip() or "\n" in reason.strip():
+    if not isinstance(reason, str) or not reason.strip() or "\n" in reason.strip() or "\r" in reason.strip():
         return f"rule '{rid}': reason must be one non-empty line"
     return None
 

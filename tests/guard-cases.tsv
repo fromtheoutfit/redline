@@ -746,3 +746,10 @@ redline:redline-implementer	allow	Write	hooks/hooks.json
 # @cwd MANIFESTBAD
 redline:redline-implementer	allow	Edit	scripts/redline-guard.sh
 # @cwd REPO
+# #150: a reason holding a lone carriage return is malformed, as one holding a newline is.
+# @cwd ASKRULESCR
+redline:redline-implementer	deny	Write	app/x.php	reason must be one non-empty line
+# The neighbour: a reason that only ends in a carriage return and a newline is trimmed and is one line.
+# @cwd ASKRULESCREND
+redline:redline-implementer	allow	Write	app/x.php
+# @cwd REPO
