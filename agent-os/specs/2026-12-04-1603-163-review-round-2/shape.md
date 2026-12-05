@@ -134,6 +134,16 @@ The re-read, with every file's lines joined and the tests' comments searched as 
 
 Decided by: redline
 
+### As built
+
+Built as planned (`plan.md`, As built). Three deviations of record, none of them a change to what a task builds:
+
+- **The red runs' failing names were not read.** The gate's result keeps a failing check's last lines, and the setup harness prints its `FAIL` lines well before them. Each red count (659/5, 665/3, the mutation run's 662/6) matches the plan's exactly, and which cases failed is read from which cases each change and each mutation can reach, traced against every `--prose-steps` value the harness passes (`plan.md`, As built, "The mutation run").
+- **The gate ran through `scripts/redline-background.sh`.** Every run outlasted the Bash tool's foreground cap; the same `checks.sh` with the same snapshot ran through the helper's `start` and `wait`.
+- **The `docs-gate.md` line went after line 24.** The proposal above says after line 23; the approved edit says after line 24, the file's last line, and the approved edit was applied.
+
+Decided by: redline
+
 ### Standards retrospective
 
 Proposed, not applied: the list is under "Standards retrospective (proposed)" below. The standards approver approves it and the implementer applies it in its own commit.

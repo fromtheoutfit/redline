@@ -433,3 +433,60 @@ Steps 10, 11, 12 and 13 stay as written:
   - any existing check that followed a task, and why.
 
   Any deviation is recorded under Decisions in `shape.md`. Its files: `agent-os/specs/2026-12-04-1603-163-review-round-2/plan.md`, `agent-os/specs/2026-12-04-1603-163-review-round-2/shape.md`.
+
+---
+
+## As built
+
+Built on 2026-12-04 and 2026-12-05 on `76f70c4`, every task as written. Every count below is the harness's own summary line, read off the gate's result.
+
+### Commits
+
+| Task | Finding | Commit |
+|---|---|---|
+| 1 | spec folder | `59a983b` redline: save review round 2 spec for PR #163 (#140) |
+| 2 | R2-1 | `3873566` redline: R2-1 read a number inside one prose step's words as no second step (#140) |
+| 3 | R2-2 | `bb5e95e` redline: R2-2 say in the && line only what holds for the formatter, the Octane suite and a recorded step (#140) |
+| 4 | R2-3 | `70c7283` redline: R2-3 say in the skill, the docs and the comments that a rerun writes the baseline's mode over a checker that holds neither mode (#140) |
+| 5 (step 12) | retrospective | `07e1a95` redline: record the round 2 review lessons in the standards (#140), the three approved edits, each line read back whole |
+| 5 (step 13) | spec folder | this commit |
+
+The retrospective's message names no finding: `shape.md` plans every part of each fix in its task's commit, and the three edits are lessons.
+
+### Gate runs
+
+1. **Task 1 committed, Task 2's cases added (Task 2's red run).** `setup` 659 passed, 5 failed: 664 cases, the 658 at `76f70c4` plus Task 2's six. The five are the five singular forms; the plural neighbour (`8 (the tests) and 9`) holds before the change, as planned. Every other check exited 0; `git.uncommitted` named `tests/setup-test.sh`, the cases not yet committed.
+2. **Task 2 committed, Task 3's cases added (Task 2 green, Task 3 red).** `setup` 665 passed, 3 failed: 668 cases; the three are Task 3's line cases, and the `joined` list case holds before the change, as planned. Task 2's six pass. Every other check exited 0.
+3. **Task 4 committed, M1, M2 and M3 in place (the mutation run).** `setup` 662 passed, 6 failed. After the three lines were put back, `git diff --stat scripts/redline-setup.sh` printed nothing.
+4. **The standards commit made (the final run).** `ok: true`; `setup` 668 passed, 0 failed; `guard` 613 passed, 0 mismatched; `gate` 117 passed, 0 failed; `prefs` 246 passed, `gh` 441 passed, `background` 39 passed, each 0 failed; every check exited 0; `git.unexpected_files` and `git.uncommitted` empty.
+
+The counts are the plan's: setup 658 to 668, guard 613 unmoved.
+
+### Task 4's proof
+
+- `grep -c -e 'holds neither' -e 'neither mode' ...` printed `skills/setup/SKILL.md:1`, `docs/setup.md:1`, `docs/contract.md:2`, `docs/upgrading.md:1`, `scripts/redline-setup.sh:2`, `tests/setup-test.sh:4`.
+- `grep -n -e 'one way' scripts/redline-setup.sh tests/setup-test.sh` printed two lines, `scripts/redline-setup.sh:859` (`the one way to change a mode it holds`) and `tests/setup-test.sh:244` (`on an existing file that holds a mode it is the one way`).
+- `grep -n -e 'updates only' -e 're-derived' README.md docs/setup.md docs/contract.md skills/setup/SKILL.md` printed `docs/setup.md:85`, `docs/contract.md:123` and `skills/setup/SKILL.md:109`, each of which the first grep counts as naming a `checker` that holds neither mode.
+- `grep -n -e 'mode it finds' docs/contract.md docs/upgrading.md` printed `docs/contract.md:130` and `docs/upgrading.md:132`, and each line holds `neither mode`.
+
+### The mutation run
+
+| Mutation | Meant to turn red |
+|---|---|
+| M1, the description clause dropped from `one` in `prose_phrase` | `a range or a list of prose steps reads plural: 4, the standards retrospective, and 5` |
+| M2, `rest` without the parentheses set aside | `a range or a list of prose steps reads plural: 8 (the tests) and 9`; `a number inside the words of one prose step is no second step, singular: 4 (#154) (#163, R2-1)` |
+| M3, `joined` built from `command` and `base-diff` items only | `joined: the formatter's line offers no split and says nothing of the baseline (#163, R2-2)`; `joined: the Octane suite's line offers no split and says nothing of the baseline (#163, R2-2)`; `joined: the formatter, a recorded step and the Octane suite are each listed under joined, in the gate's order (#163, R2-2)` |
+
+Six failed, the plan's count. M1 reaches only a value with a description a comma opens and closes before a second number, and of the harness's values only `4, the standards retrospective, and 5` reads plural through that clause alone. M2 reaches only a value with words in parentheses: `8 (the tests) and 9` reads singular without them set aside, `4 (#154)` reads `154` as a second number, and `4, the standards retrospective (#154),` stays singular, since no number comes next after its first, with M1 in place or not. M3 reaches only the formatter and the Octane suite: their two lines are not printed, the list reads `lint` alone, and the recorded step's line is unchanged. With M1 and M2 together, no other value changes its number.
+
+### Existing checks
+
+- No existing expectation changed. The unrecorded step's line case (`joined: a command holding && gets one stderr line, naming the check and its gate step`) stayed green, byte for byte, as planned.
+- No existing check went red outside the mutation run.
+
+### Deviations
+
+- **The gate ran through the background helper.** The gate outlasted the Bash tool's ten-minute foreground cap on every run (the setup harness alone ran for over half an hour). Run 1 was started with the prompt's command, moved to the background by the tool, and read off its output and its kept result; runs 2 to 4 ran the same `checks.sh` with the same snapshot through `scripts/redline-background.sh start` and `wait`, the plugin's own form for a gate that long.
+- **The red runs' failing names were not read.** The kept result holds a failing check's last lines, and the setup harness prints its `FAIL` lines well before them, so no run showed the names. Each red count matches the plan's expected count exactly, and which cases failed is read from which cases each change can reach (above, and `shape.md`, Decisions, "As built").
+- **The `docs-gate.md` line's place.** `shape.md`'s proposal put the new line after line 23; the approved edit puts it after line 24, the file's last line, and it was applied there, as approved.
+- **Line numbers.** The #154 block's plural loop was at line 446, not 447; every edit was found by its text, as the Conventions say.
