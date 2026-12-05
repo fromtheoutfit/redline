@@ -120,14 +120,14 @@ The header line above the stamp, `# redline-template: checks-template.sh v4`, na
 
 ## `redline.json`
 
-The run's configuration, written by `redline-setup.sh config` from `templates/redline.json.example` and kept as the person's on a rerun (only `checkerStallMs` is re-derived; see [setup.md](setup.md), step 7). The keys:
+The run's configuration, written by `redline-setup.sh config` from `templates/redline.json.example` and kept as the person's on a rerun (only `checkerStallMs` is re-derived, and `checker` when it holds neither `full` nor `git-only`; see [setup.md](setup.md), step 7). The keys:
 
 | key | what | default |
 | --- | --- | --- |
 | `maxRounds` | the round cap: how many revise rounds a run makes before it stops with the cap-hit comment | `3` |
 | `maxPlanAdjustments` | how many times a plan the plan approver bounced is reshaped before the run stops | `2` |
 | `reviewer` | the GitHub login the handoff requests review from; never the person who runs Redline | asked at setup |
-| `checker` | `full` runs the whole gate on every round's check; `git-only` runs only the git block there (the baseline and the implementer's runs are always full). A fresh setup derives it, `git-only` when the baseline is over five minutes; after that the file is the record: a rerun keeps the mode it finds and says so when the baseline alone would give the other, and `redline-setup.sh config --checker <mode>`, or an edit by hand, changes it (#153) | derived once, then kept |
+| `checker` | `full` runs the whole gate on every round's check; `git-only` runs only the git block there (the baseline and the implementer's runs are always full). A fresh setup derives it, `git-only` when the baseline is over five minutes; after that the file is the record: a rerun keeps the mode it finds (a value that is neither mode gets the baseline's) and says so when the baseline alone would give the other, and `redline-setup.sh config --checker <mode>`, or an edit by hand, changes it (#153) | derived once, then kept |
 | `checkerStallMs` | the stall watchdog's window for the checker: 1.7 times the baseline, rounded up to five minutes, never below 300000, in either mode | derived on every rerun |
 | `push` | whether the GitHub agent pushes; `no push` on the command line overrides it for one run | `true` |
 | `deferTo` | where a deferred item's draft goes for a person who has typed and saved no choice of their own (#95): `github` (Redline opens an issue per item), `spec` (the draft stays a file in the round's spec folder) or `print` (the same, and its title and body are printed when the run ends). `github` needs GitHub Issues turned on in the repository: a repository with Issues off, or one that tracks its work in another tracker, sets `spec` or `print`. It is the first option of the launch question and what a headless run uses; the command line and the person's saved setting come before it. Any other value stops the launch with one line, since the key says where an issue is opened. Setup asks nothing about it: the template writes `github`, a team edits the key by hand, and a rerun on a file without the key lists it under `differs` and writes nothing. When a deferred item is raised with the person has no repository default; it is each person's setting | `github` |

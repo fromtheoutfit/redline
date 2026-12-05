@@ -226,7 +226,8 @@ expect_json "a hand-changed maxRounds: differs names it" '.differs.maxRounds | "
 expect_json "a hand-changed maxRounds: nothing to update" '[(.changed|tostring), (.written|tostring), (.updated|tojson)] | join(",")' "false,false,{}" config --reviewer marcamos --baseline-seconds 29 "$C1"
 same "a hand-changed maxRounds: untouched" "$C1/.claude/redline.json" "$WORK/c1-5.json"
 # #153: the file is the record of the checker's mode. A rerun keeps the mode it finds, derives the stall
-# window from the baseline in either mode, and says so when the baseline alone would give the other.
+# window from the baseline in either mode, and says so when the baseline alone would give the other. A
+# checker that holds neither mode is no mode to keep: it gets the baseline's (C10, below; #163, R2-3).
 expect_json "a baseline move, dry run: only the stall window is updated, and the kept checker is named beside the baseline's (#153)" '[(.updated | keys | join(",")), (.kept.checker | "\(.have)->\(.derived)")] | join("|")' "checkerStallMs|full->git-only" config --reviewer marcamos --baseline-seconds 1048 "$C1" --dry-run
 same "a baseline move, dry run: untouched" "$C1/.claude/redline.json" "$WORK/c1-5.json"
 expect_json "a baseline move: changed, written" '[.changed, .written] | join(",")' "true,true" config --reviewer marcamos --baseline-seconds 1048 "$C1"
@@ -240,7 +241,8 @@ expect_json "a kept checker is the person's, never drift: differs does not list 
 C9="$WORK/c9"; mkdir -p "$C9"; "$SETUP" config --reviewer marcamos --baseline-seconds 29 "$C9" >/dev/null 2>&1
 expect_json "a checker that is the baseline's own: nothing is kept apart" '.kept | length' "0" config --reviewer marcamos --baseline-seconds 29 "$C9"
 [[ -z "$("$SETUP" config --reviewer marcamos --baseline-seconds 29 "$C9" 2>&1 >/dev/null)" ]] && ok "a checker that is the baseline's own: no stderr line" || bad "a checker that is the baseline's own: no stderr line" "$("$SETUP" config --reviewer marcamos --baseline-seconds 29 "$C9" 2>&1 >/dev/null)"
-# --checker sets the mode: on an existing file it is the one way a rerun changes it, on a fresh one it
+# --checker sets the mode: on an existing file that holds a mode it is the one way a rerun changes it (a
+# checker that holds neither mode gets the baseline's, C10 below; #163, R2-3), and on a fresh one it
 # replaces the derived mode. The stall window is the baseline's in either mode.
 C7="$WORK/c7"; mkdir -p "$C7/.claude"; cp "$WORK/c1-5.json" "$C7/.claude/redline.json"
 expect_json "--checker git-only on an existing file: updated names it, nothing is kept apart" '[(.updated.checker | "\(.have)->\(.want)"), (.kept | length | tostring), (.written | tostring)] | join("|")' "full->git-only|0|true" config --reviewer marcamos --baseline-seconds 1048 "$C7" --checker git-only

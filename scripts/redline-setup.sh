@@ -856,7 +856,8 @@ cmd_config() {
     [[ -z "$chosen" || "$chosen" == full || "$chosen" == git-only ]] || die2 "--checker must be full or git-only; got '$chosen'"
     # The checker's mode (#153). The baseline alone gives one: git-only over five minutes, else full.
     # That is what a fresh file gets. An existing file is the record of the mode: a rerun keeps
-    # what it holds, whoever wrote it, and --checker is the one way to change it.
+    # what it holds, whoever wrote it, and --checker is the one way to change a mode it holds. A
+    # value that is neither mode records none and gets the mode the baseline gives (#163, R2-3).
     local derived=full checker stall have_checker="" kept='{}'
     (( seconds > 300 )) && derived=git-only
     checker="${chosen:-$derived}"
