@@ -107,11 +107,12 @@
 #       and one run_check per entry of steps, in the gate's order. Entries may share a gate step
 #       number, one check per command the step lists (#142): they keep the file's order within the
 #       step, the formatter first. A command is never cut here: for each check whose command holds
-#       && it prints one stderr line saying the command stays one check and, if its parts are
-#       separate commands, how to get one check per command (list each on its own in the gate
-#       step, rerun setup), and lists the name under joined; the line changes nothing in
-#       checks.sh. Deterministic; nothing is written when the bytes are unchanged. With
-#       --dry-run, nothing is written, not even the target's directory.
+#       && it prints one stderr line saying the command stays one check and, for a step whose parts
+#       are separate commands, how to get one check per command (list each on its own in the gate
+#       step, rerun setup); the formatter and the Octane suite are one command each, so their line
+#       says their parts cannot be checks of their own. It lists the name under joined; the line
+#       changes nothing in checks.sh. Deterministic; nothing is written when the bytes are
+#       unchanged. With --dry-run, nothing is written, not even the target's directory.
 #       Prints {file, written, changed, stampKept, checks, joined, templateVersion}.
 #   redline-setup.sh read-checks <checks.sh>
 #       Read the run_check lines, guards, variables, ALWAYS_ALLOWED (or the allowed list a
@@ -1096,12 +1097,24 @@ if errors:
 # the other checks keep the order checks.json gives them.
 items.sort(key=lambda i: (i["step"], {"formatter": 0, "octane": 2}.get(i["kind"], 1)))
 # A command that holds && is one check, never cut here: its later part may need the shell state
-# the earlier part set (cd sub && npm test). One line says so and, since the script cannot tell that
-# case from separate commands joined by hand, how to get one check per command if the parts are
-# separate (#163, R1-11).
+# the earlier part set (cd sub && npm test). One line says so, and only what holds for the check it
+# names (#163, R1-11, R2-2). A failure at the baseline of a run hides the later parts only of a check
+# that can fail there: never a recorded one, and never the Octane suite, which that baseline does not
+# run. Since the script cannot tell a command that needs its earlier part from separate commands
+# joined by hand, the line says how to get one check per command if the parts are separate, for a
+# step only: checks.json holds one formatter and one Octane suite. The line is built in says, since
+# line is the single-line test above.
 joined = [i for i in items if "&&" in (i["cmd"] if i["cmd"] is not None else i["source"])]
 for i in joined:
-    print("redline-setup: check %s (gate step %d) runs one command that holds &&, so it stays one check: a part after one that fails does not run, and a failure at baseline covers every part. If its parts are separate commands, not one whose later part needs what the earlier part set (cd frontend && npm test), list each on its own in gate step %d and rerun /redline:setup for one check per command" % (i["name"], i["step"], i["step"]), file=sys.stderr)
+    step_kind = i["kind"] in ("command", "base-diff")
+    says = "redline-setup: check %s (gate step %d) runs one command that holds &&, so it stays one check: a part after one that fails does not run" % (i["name"], i["step"])
+    if step_kind and not i["recorded"]:
+        says += ", and a failure at baseline covers every part"
+    if step_kind:
+        says += ". If its parts are separate commands, not one whose later part needs what the earlier part set (cd frontend && npm test), list each on its own in gate step %d and rerun /redline:setup for one check per command" % i["step"]
+    else:
+        says += ". checks.json holds one %s command, so its parts cannot be checks of their own" % ("formatter" if i["kind"] == "formatter" else "Octane")
+    print(says, file=sys.stderr)
 
 with open(tpl_path, encoding="utf-8") as f:
     tpl = f.read().split("\n")

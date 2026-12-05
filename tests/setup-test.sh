@@ -887,6 +887,19 @@ rm -f "$AR/ran-browser"
 brun "$AR" "$WORK/joined.sh" --baseline
 [[ "$(jq -r '[.checks[] | "\(.name):\(.exit)"] | join(",")' <<<"$BOUT" 2>/dev/null)" == "tests:1,lint:0" && ! -e "$AR/ran-browser" ]] && ok "joined: its second part did not run" || bad "joined: its second part did not run" "$(jq -c '.checks' <<<"$BOUT" 2>&1)"
 expect_json "joined: the Laravel fixture's two commands that hold && are listed, in the gate's order" '.joined | join(",")' "migrations,openapi" checks "$LJ" "$WORK/laravel-joined.sh"
+# #163, R2-2: the line says only what holds for the check it names. The formatter and the Octane suite are
+# one command each in checks.json, so their line offers no split; a recorded check never fails the run,
+# and the run's baseline does not run the Octane suite, so neither is said to hide a failure at baseline.
+# Each case finds its line by the check's name, so it reads its own line whatever the others print.
+jq '.formatter = {step: 1, name: "fix", cmd: "true && true", title: "Tests"} | .octane = {step: 2, cmd: "true && true"} | .steps[2] = {step: 2, name: "lint", recorded: 1, cmd: "true && true", title: "Lint"}' "$WORK/split.json" > "$WORK/joined-kinds.json"
+KERR="$("$SETUP" checks "$WORK/joined-kinds.json" "$WORK/joined-kinds.sh" 2>&1 >/dev/null)"
+KFMT="redline-setup: check fix (gate step 1) runs one command that holds &&, so it stays one check: a part after one that fails does not run. checks.json holds one formatter command, so its parts cannot be checks of their own"
+[[ "$(grep -F 'check fix (gate step 1)' <<<"$KERR")" == "$KFMT" ]] && ok "joined: the formatter's line offers no split and says nothing of the baseline (#163, R2-2)" || bad "joined: the formatter's line offers no split and says nothing of the baseline (#163, R2-2)" "$KERR"
+KOCT="redline-setup: check octane (gate step 2) runs one command that holds &&, so it stays one check: a part after one that fails does not run. checks.json holds one Octane command, so its parts cannot be checks of their own"
+[[ "$(grep -F 'check octane (gate step 2)' <<<"$KERR")" == "$KOCT" ]] && ok "joined: the Octane suite's line offers no split and says nothing of the baseline (#163, R2-2)" || bad "joined: the Octane suite's line offers no split and says nothing of the baseline (#163, R2-2)" "$KERR"
+KREC="redline-setup: check lint (gate step 2) runs one command that holds &&, so it stays one check: a part after one that fails does not run. If its parts are separate commands, not one whose later part needs what the earlier part set (cd frontend && npm test), list each on its own in gate step 2 and rerun /redline:setup for one check per command"
+[[ "$(grep -F 'check lint (gate step 2)' <<<"$KERR")" == "$KREC" ]] && ok "joined: a recorded step's line keeps the split advice and says nothing of the baseline (#163, R2-2)" || bad "joined: a recorded step's line keeps the split advice and says nothing of the baseline (#163, R2-2)" "$KERR"
+expect_json "joined: the formatter, a recorded step and the Octane suite are each listed under joined, in the gate's order (#163, R2-2)" '.joined | join(",")' "fix,lint,octane" checks "$WORK/joined-kinds.json" "$WORK/joined-kinds.sh"
 # The formatter is one of its gate step's commands, and runs first among them.
 jq '.formatter = {step: 1, name: "fix", cmd: "true", title: "Tests"}' "$WORK/split.json" > "$WORK/split-fmt.json"
 # A comment whose text begins with the word shellcheck is read by shellcheck as one of its own directives,
