@@ -462,13 +462,17 @@ def section_end(ls, enc, i, level):
     return len(ls)
 
 # prose_phrase(p): the sentence for the prose steps. One step is singular, with or without words after
-# its number ("4", "4, the standards retrospective,"); a whole number anywhere after the first makes a
-# list or a range, which is plural, whatever joins the two ("8 and 9", "8-9", an en dash, "8 through
-# 9", "4, the standards retrospective, and 5"). A digit inside a word ("v2") is no second number
-# (#154; #163, R1-9).
+# its number ("4", "4, the standards retrospective,", "4 and the spec folder check"). It is plural when
+# a second number comes next: after the first number, or after a description a comma opens and the
+# next comma closes, with only marks or one word between, whatever they are ("8 and 9", "8-9", an en
+# dash, "8 through 9", "8, 9 and 10", "4, the standards retrospective, and 5"). Words in parentheses
+# are set aside first. So a number inside the words of one step ("4, the step 3 review,", "4 and the
+# step 3 review", "4 (#154)") or inside a word ("v2") is no second step (#154; #163, R1-9, R2-1).
+NEXT_STEP = r"(?:\W*|\s+[^\W\d_]+\W+)\d+\b"
 def prose_phrase(p):
     m = re.match(r"\d+", p)
-    one = m and not re.search(r"\b\d+\b", p[m.end():])
+    rest = re.sub(r"\([^)]*\)", "", p[m.end():]) if m else ""
+    one = m and not (re.match(NEXT_STEP, rest) or re.match(r"\s*,[^,]*," + NEXT_STEP, rest))
     return "Step %s stays as written" % p if one else "Steps %s stay as written" % p
 
 GENERIC = "the repository\x27s standard for agent-written PR descriptions"

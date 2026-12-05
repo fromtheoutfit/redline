@@ -443,7 +443,7 @@ cp "$FIX/shape-spec-bare.md" "$U6"
 "$SETUP" unattended "$U6" --gate-steps 1-3 --prose-steps "4 and the spec folder check" --retro-step 4 --no-pr-body >/dev/null 2>&1
 check "a single prose step joined to words by and reads singular" grep -q 'Step 4 and the spec folder check stays as written' "$U6"
 EN=$'\342\200\223'  # an en dash, written as its UTF-8 bytes (#163, R1-9)
-for several in "8 to 9" "8-9" "8, 9 and 10" "8${EN}9" "8 through 9" "8 or 9" "8 & 9" "4, the standards retrospective, and 5"; do
+for several in "8 to 9" "8-9" "8, 9 and 10" "8${EN}9" "8 through 9" "8 or 9" "8 & 9" "4, the standards retrospective, and 5" "8 (the tests) and 9"; do
     cp "$FIX/shape-spec-bare.md" "$U6"
     "$SETUP" unattended "$U6" --gate-steps 1-7 --prose-steps "$several" --retro-step 9 --no-pr-body >/dev/null 2>&1
     check "a range or a list of prose steps reads plural: $several" grep -q "Steps $several stay as written" "$U6"
@@ -453,6 +453,13 @@ done
 cp "$FIX/shape-spec-bare.md" "$U6"
 "$SETUP" unattended "$U6" --gate-steps 1-3 --prose-steps "4, the v2 check" --retro-step 4 --no-pr-body >/dev/null 2>&1
 check "a digit inside a word after the step number is no second number: singular (#163, R1-9)" grep -q 'Step 4, the v2 check stays as written' "$U6"
+# #163, R2-1: a number inside the words of one step is no second step, after a comma, after a word or in
+# parentheses; a second step is a number that comes next, after the first or after its description.
+for one in "4, the standards retrospective (#154)," "4, the step 3 review," "4, step 3," "4 and the step 3 review" "4 (#154)"; do
+    cp "$FIX/shape-spec-bare.md" "$U6"
+    "$SETUP" unattended "$U6" --gate-steps 1-3 --prose-steps "$one" --retro-step 4 --no-pr-body >/dev/null 2>&1
+    check "a number inside the words of one prose step is no second step, singular: $one (#163, R2-1)" grep -q "Step $one stays as written" "$U6"
+done
 expect_json "pr-body standard: read back" '.found.prBody' "global/pr-descriptions" unattended "$U2" --gate-steps 1-3 --prose-steps 4 --retro-step 4 --pr-body-standard global/pr-descriptions
 expect_exit "dropping point 11 later: exit 1" 1 unattended "$U2" --gate-steps 1-3 --prose-steps 4 --retro-step 4 --no-pr-body
 "$SETUP" unattended "$U2" --gate-steps 1-3 --prose-steps 4 --retro-step 4 --no-pr-body --force >/dev/null 2>&1
