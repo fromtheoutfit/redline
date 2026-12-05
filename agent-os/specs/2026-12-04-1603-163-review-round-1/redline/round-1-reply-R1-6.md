@@ -1,0 +1,1 @@
+Redline round 1: declined: The pull request's spec handed this wording to the person who pasted the guard edit and left the rewording to them (its plan.md, Task 3: 'Reword it when you paste if you want'), the edit was pasted as written, and the part of the refusal a role acts on, that a person changes the file, holds in every load mode · decided by: redline

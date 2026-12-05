@@ -1,0 +1,1 @@
+Redline round 2: fixed in 70c7283 (redline: R2-3 say in the skill, the docs and the comments that a rerun writes the baseline's mode over a checker that holds neither mode (#140)). · decided by: redline

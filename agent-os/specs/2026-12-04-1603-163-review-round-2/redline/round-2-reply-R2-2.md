@@ -1,0 +1,1 @@
+Redline round 2: fixed in bb5e95e (redline: R2-2 say in the &amp;&amp; line only what holds for the formatter, the Octane suite and a recorded step (#140)). · decided by: redline

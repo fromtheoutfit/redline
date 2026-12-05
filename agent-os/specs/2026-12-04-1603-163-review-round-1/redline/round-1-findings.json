@@ -1,0 +1,357 @@
+{
+  "round": 1,
+  "reviewed": "pr",
+  "range": {
+    "from": "ac67db0f87c227ab495556c2a01d46c4c3096ba4",
+    "to": "ac67db0f87c227ab495556c2a01d46c4c3096ba4"
+  },
+  "summary": "The pull request reads every git list NUL-separated and keeps file names as JSON from there on, and it pins each behaviour twice, against its case and against a template copy without the line. All eleven candidates hold. The correctness findings are edges of the new protections and checks: a moved file's source still slips past both git lists (R1-3, R1-4), a role can switch off the manifest-based guard protection by editing the manifest (R1-5), the three reason checks still trim differently (R1-7), and --force resets a kept checker mode without saying so (R1-10). The nits are messages and docs that say more than the code does. This repository has no scheduled commands or queued jobs, so there is no overlap to report. The plan's Docs entries name a doc for every touched file, and the version moves from 0.5.4 to 0.6.0.",
+  "findings": [
+    {
+      "id": "R1-1",
+      "file": ".claude/commands/agent-os/shape-spec.md",
+      "line": 272,
+      "side": "RIGHT",
+      "category": "nit",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "Gate text still says the baseline is almost all the guard table",
+      "description": "Line 272 of the Verification Gate says \"The script's header records the baseline time, almost all of it the guard table.\" This PR records the baseline again at 169 s with the note \"the guard table and the setup test are most of it, about 50 s each, then the GitHub wrapper test at about 30 s; shellcheck takes about 4 s\" (.claude/redline/checks.json:12, .claude/redline/checks.sh:32). The guard table is now about 50 of 169 s, so the sentence contradicts the header it points to. Line 272 is outside the PR's hunks (they are at 89, 224 and 260). The clause holds no backticked text, and redline-gate.sh:26-28 says prose outside backticks never changes the stamp, so a rewording needs no restamp.",
+      "proposedFix": "Reword to \"most of it the guard table and the setup test\", or drop the breakdown and say the header records the baseline time and what takes it.",
+      "wouldConfirm": "",
+      "outsideDiff": true,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R1-2",
+      "file": "scripts/checks-template.sh",
+      "line": 196,
+      "side": "RIGHT",
+      "category": "correctness",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "Name rule still lets two checks share one output file",
+      "description": "The comment on the new name rule (lines 191-193) justifies it by the name being the name of the check's output files, but `^[A-Za-z0-9_-]+$` still accepts two names that share those files: one name used twice, or two names that differ only in case (`Tests`, `tests`). run_check writes `$work/<name>.out.raw` and `.err.raw`, then `.out` and `.err` (199-204). emit_checks reads `$work/<name>.out` only after every check has run (222-263, called at 475). On a case-insensitive volume (the macOS default for `${TMPDIR:-/tmp}`, where `work` is made at line 128), the later check overwrites the earlier one's files, so a failing `Tests` is reported with the stdout and stderr of `tests`. Exit codes stay right, since each is recorded in checks.ran.jsonl. Only a hand-written checks.sh can do this: the generator refuses a repeated name (redline-setup.sh:1069) and requires `[a-z][a-z0-9-]*` (1003, 1039). The sharing predates this PR (v3 ran any name unchecked); the new rule is only where a check would sit. Traced; the reviewer role cannot run checks.sh.",
+      "proposedFix": "In run_check, refuse a name that an earlier check of the run already used, compared case-folded (read the names from checks.ran.jsonl with jq and lower-case them with tr, since bash 3.2 has no case-folding expansion). Or key the output files by run index rather than by name.",
+      "wouldConfirm": "",
+      "outsideDiff": true,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R1-3",
+      "file": "scripts/checks-template.sh",
+      "line": 288,
+      "side": "RIGHT",
+      "category": "correctness",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "uncommitted drops a staged rename's source, hiding a deletion",
+      "description": "tree_state reads and discards a rename's or copy's source field (line 288), so a staged rename shows up as its destination alone. The uncommitted list (line 426) then drops every path under agent-os/specs/. Take a staged, uncommitted `git mv docs/keep.md agent-os/specs/x/keep.md`: the deletion of docs/keep.md is missing from `uncommitted`, and `git diff`'s rename detection (R1-4) keeps it out of unexpected_files too. The git block exits 0 with a deletion outside agent-os/specs/ that the push leaves behind. setup-test.sh:786-790 pins \"a staged rename is listed by its destination alone, whatever its source is called\". The v3 pipeline also dropped the source, for any name whose third character is not a space (`sed -n 's/^.. //p'`), so the gap predates this PR, which now drops the source on purpose. For it to happen, an agent has to stage a move into agent-os/specs/ and leave it uncommitted. The generated copy has the same line at .claude/redline/checks.sh:288. Traced through the code and the pinned case; the reviewer role cannot run checks.sh.",
+      "proposedFix": "For an R entry, also print `deleted <source>` (a C entry's source is unchanged, so it can stay dropped). Change setup-test.sh:790 to expect both paths, and add a case that stages a rename from outside agent-os/specs/ into it and expects the source under uncommitted.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R1-4",
+      "file": "scripts/checks-template.sh",
+      "line": 401,
+      "side": "RIGHT",
+      "category": "correctness",
+      "severity": "medium",
+      "confidence": "confirmed",
+      "title": "git diff's rename detection hides a moved file's source",
+      "description": "`git diff -z --name-only \"$start_sha\"` runs with git's default rename detection (diff.renames is unset here, git 2.54), and --name-only prints only the destination of a rename. Run on two trees whose one file moved from docs/keep.md to agent-os/specs/x/keep.md, `git diff --no-index -z --name-only` printed the destination alone, and with --no-renames it printed both sides. So a commit that moves a file from outside the allowed list into an allowed prefix (agent-os/specs/, agent-os/standards/, any plan path ending in /), or onto an allowed exact name, deletes the source with no unexpected_files entry, and the git block passes. This PR touched the line only to add -z. The removed v3 line `git diff --name-only \"$start_sha\"` behaved the same, so the gap predates the PR. The generated copy has the same line at .claude/redline/checks.sh:412. A repository that sets diff.renames=false is not affected.",
+      "proposedFix": "`git diff -z --name-only --no-renames \"$start_sha\"`, so a rename lists both its source and its destination. Add a setup-test case that commits a `git mv` of a file outside the list into agent-os/specs/ and expects the source under unexpected_files, and the same case against a template copy without --no-renames.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R1-5",
+      "file": "scripts/redline-guard.sh",
+      "line": 264,
+      "side": "RIGHT",
+      "category": "correctness",
+      "severity": "medium",
+      "confidence": "confirmed",
+      "title": "A role can switch off the #66 protection by editing the manifest",
+      "description": "Under a cached release, the guard refuses scripts/redline-guard.sh and hooks/hooks.json only while the working tree's .claude-plugin/plugin.json names redline. names_redline reads that file again on every call (249-258). The manifest itself is not protected: PROTECTED_FILES (238-239) holds .claude/redline*.json and the other .claude/ entries but nothing under .claude-plugin/, the implementer may write anywhere under REPO (table line 124), and guard-cases.tsv:579 pins the implementer's Edit of .claude-plugin/plugin.json as allowed. So in two calls the implementer can Write plugin.json with another name (or rm it) and then Edit scripts/redline-guard.sh or hooks/hooks.json. On the second call names_redline is False and SELF_HOSTED is False, and the MANIFESTOTHER rows (guard-cases.tsv:744-745) pin that edit as allowed. One Bash command doing both is still refused, since the manifest is read before the command runs. Loaded in place, SELF_HOSTED holds and nothing changes. Before this PR a cached release refused neither file, so nothing that was there is lost, but the claim the PR body, CLAUDE.md and point 11 now make, that from 0.6.0 the guard refuses the two files to every role, holds only while no role rewrites the manifest. For it to happen, a role has to rewrite the manifest's name off-plan. Every PR bumps the manifest's version, so it is in the PR's files and the checker's unexpected list does not flag it. Traced; the reviewer role cannot run the guard harness.",
+      "proposedFix": "Decide from a copy the run cannot change: also treat the checkout as Redline's when the manifest on the default branch names redline (`git show origin/HEAD:.claude-plugin/plugin.json`), or refuse a write that changes the manifest's `name` while it names redline. Pin each with a row and its neighbour (a version-only edit stays allowed). The guard file and its rows are a person's change.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R1-6",
+      "file": "scripts/redline-guard.sh",
+      "line": 264,
+      "side": "RIGHT",
+      "category": "nit",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "Cached-release refusal calls the checkout's file the guard vetting the run",
+      "description": "Line 264 now adds SELF_HOSTED_FILES to the protected list when only the manifest names redline, which reuses the in-place wording. The deny reason reads \"'scripts/redline-guard.sh' is the guard that vets this run (scripts/redline-guard.sh); a person changes it, never a Redline role\" (lines 464 and 468, and 511 for a pattern that could reach it). Under a cached release, the guard that vets the run is the release's own copy under the plugin directory; the checkout's file is the guard the next release will ship. The spec's plan (plan.md:204) notes that the reason still reads this way and leaves the rewording open. The rows pin only \"a person changes it\".",
+      "proposedFix": "When SELF_HOSTED is False, say \"this Redline checkout's guard (scripts/redline-guard.sh); a person changes it, never a Redline role\" at 464 and 511. This is a person's change to the guard.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R1-7",
+      "file": "scripts/redline-guard.sh",
+      "line": 349,
+      "side": "RIGHT",
+      "category": "correctness",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "Reason checks still split on a CR followed by U+FEFF or U+0085",
+      "description": "#150's three checks test the same two characters, but each first trims with its own language's whitespace. Python's str.strip() removes U+0085 and not U+FEFF. JS trim() removes U+FEFF and not U+0085. jq's `\\s` matched Python on both: setup's `clean` under jq 1.8.2 kept \"x\\r﻿\" and found a CR, and cleaned \"x\\r\\u0085\" to \"x\". So a reason \"x\\r﻿\" makes `config --ask-rules` exit 2 and makes the guard refuse every write by a role (rule_fault, 349), while the launch check (redline-loop.js:192) trims it to \"x\" and launches, and the run then has every write refused. \"x\\r\\u0085\" is the reverse: the guard and setup accept it and the launch stops. Before this PR all three accepted \"x\\r﻿\", since the guard tested only \"\\n\", so the PR adds this disagreement. The comment at redline-loop.js:190-191 says \"The guard and redline-setup.sh config test the same two.\" The spec declines the same cause for an empty reason and for \"a newline followed by U+FEFF\" (shape.md, \"Declined, with the reason (answer 6)\"); this is that row's carriage-return twin, which its table does not list. For it to happen, a hand-written reason needs an invisible character right after a carriage return. Each side fails closed, the launch side only once the run is under way.",
+      "proposedFix": "Trim one explicit set in all three places (for example only space, tab, CR and LF), or test for CR and LF before trimming and accept only a trailing run of them. Pin \"x\\r﻿\" and \"x\\r\\u0085\" in guard-cases.tsv, loop-test.mjs and setup-test.sh. The guard part is a person's change.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R1-8",
+      "file": "scripts/redline-setup.sh",
+      "line": 80,
+      "side": "RIGHT",
+      "category": "nit",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "Header says an absent checker gets the baseline's mode; it exits 1",
+      "description": "The new header sentence says \"A file whose checker is neither mode, or absent, gets the baseline's.\" The in-place sed (896-897) cannot add a missing key, so the comparison at 898-899 fails and config exits 1 with \"cannot be updated in place; pass --force\". setup-test.sh:264-266 (C4) pins exit 1 and the file left untouched for a file with no checker. A checker holding some other string is replaced in place and does get the baseline's mode, so only the \"or absent\" half is wrong. The same sentence is in docs/scripts.md:549, which quotes the header verbatim.",
+      "proposedFix": "Say that a checker holding neither mode gets the baseline's, and that a file with no checker exits 1 like any key that cannot be updated in place (--force writes it). Change docs/scripts.md:549 to match.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R1-9",
+      "file": "scripts/redline-setup.sh",
+      "line": 463,
+      "side": "RIGHT",
+      "category": "nit",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "prose_phrase writes an en-dash range or a later step as singular",
+      "description": "prose_phrase treats the text as a list only when a comma, a hyphen-minus, `and` or `to` follows the first number and a digit follows that. So \"8–9\" (en dash), \"8 through 9\", \"8 or 9\", \"8 & 9\" and \"4, the standards retrospective, and 5\" are written singular, for example \"Step 8–9 stays as written\". Before this PR (`re.fullmatch(r\"\\d+\", p)`) each of them came out plural, so for an en-dash range the PR turns a correct sentence into a wrong one. The skill's examples (skills/setup/SKILL.md:129) use \"8 and 9\", so the person has to type one of these other forms.",
+      "proposedFix": "Treat the text as plural when any second step number appears after the first (`re.search(r\"\\d\", p[m.end():])`), or add the en dash, `through`, `or` and `&` to the separators. Add cases for \"8–9\" and \"4, the standards retrospective, and 5\".",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R1-10",
+      "file": "scripts/redline-setup.sh",
+      "line": 850,
+      "side": "RIGHT",
+      "category": "correctness",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "--force after an in-place failure resets the kept checker without saying so",
+      "description": "The keep branch runs only when --force is false. When the in-place update fails, config exits 1 and says to pass --force. That output carries `kept: {}` hard-coded (902), and its differs is computed against a config that already holds the kept mode (885), so neither one names the checker. The setup skill offers --force on exit 1 (skills/setup/SKILL.md:109). Under --force the file gets the derived mode, kept stays {} and the kept stderr line is not printed; only the --force call's own differs shows the checker's have and want. Example: a compact redline.json (`\"checker\":\"full\",\"checkerStallMs\":900000`, which the sed at 896-897 cannot match) with a baseline now at 600 s (derived stall 1200000) exits 1, and --force then writes git-only. The candidate's own example (900000 at 401 s) does not exit 1, because the derived stall is 900000 and the comparison passes. The header (lines 76-81) documents that \"--force rewrites the whole file from the template, the checker included\", the skill says --force drops every hand-set value, and the PR body says a rerun keeps the mode and only --checker or a hand edit changes it. There are two readings. (a) --force is the documented reset and this is intended, so at most the exit-1 output should name the mode the reset will change. (b) #153's record should survive a --force taken only to get past a formatting failure, so --force without --checker should keep a valid mode too.",
+      "proposedFix": "For (b): let the keep test at 850 run under --force too (keep a valid existing mode unless --checker is given), and report it under kept. For (a): put the computed kept into the exit-1 JSON at 902 and the --force output, and print the kept line there.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R1-11",
+      "file": "scripts/redline-setup.sh",
+      "line": 1081,
+      "side": "RIGHT",
+      "category": "nit",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "&& line tells the person to split commands that must stay joined",
+      "description": "`joined` holds every check whose cmd or source contains the substring \"&&\". The stderr line at 1083 ends \"For one check per command, list each command on its own in gate step N and rerun /redline:setup\", and the skill repeats it as it is (skills/setup/SKILL.md:37, 63, 73). For `cd frontend && npm test`, which skills/setup/SKILL.md:37 and the PR body say must stay one check, that advice gives `cd frontend` and `npm test` as two checks, and `npm test` then runs at the repository root. The line also fires for && inside a quoted argument (`grep '&&' f`), and again on every regenerate. Setup itself cuts nothing; the line is only advice.",
+      "proposedFix": "Word the line so it does not prescribe a split, for example \"...stays one check; if its parts are separate commands, list each on its own in gate step N and rerun /redline:setup\". Or skip the advice for a command whose first part is a `cd`.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    }
+  ],
+  "coverage": {
+    "head": "ac67db0f87c227ab495556c2a01d46c4c3096ba4",
+    "candidates": 11,
+    "counts": {
+      "verified": 11,
+      "unconfirmed": 0,
+      "refuted": 0,
+      "duplicate": 0,
+      "settled": 0,
+      "known": 0
+    },
+    "accounting": [
+      {
+        "index": 1,
+        "outcome": "verified",
+        "ref": "R1-5"
+      },
+      {
+        "index": 2,
+        "outcome": "verified",
+        "ref": "R1-3"
+      },
+      {
+        "index": 3,
+        "outcome": "verified",
+        "ref": "R1-4"
+      },
+      {
+        "index": 4,
+        "outcome": "verified",
+        "ref": "R1-7"
+      },
+      {
+        "index": 5,
+        "outcome": "verified",
+        "ref": "R1-10"
+      },
+      {
+        "index": 6,
+        "outcome": "verified",
+        "ref": "R1-8"
+      },
+      {
+        "index": 7,
+        "outcome": "verified",
+        "ref": "R1-11"
+      },
+      {
+        "index": 8,
+        "outcome": "verified",
+        "ref": "R1-9"
+      },
+      {
+        "index": 9,
+        "outcome": "verified",
+        "ref": "R1-6"
+      },
+      {
+        "index": 10,
+        "outcome": "verified",
+        "ref": "R1-1"
+      },
+      {
+        "index": 11,
+        "outcome": "verified",
+        "ref": "R1-2"
+      }
+    ],
+    "list": [
+      {
+        "index": 1,
+        "file": "scripts/redline-guard.sh",
+        "line": 264,
+        "summary": "The #66 protection can be switched off by the run it is meant to hold. Whether the guard and hook are refused under a cached release depends only on the working-tree `.claude-plugin/plugin.json`, which the implementer may Write, Edit or `rm` (checked: allow from the MANIFEST fixture). Once the name is changed or the file removed, the next call's names_redline() returns False and `scripts/redline-guard.sh` and `hooks/hooks.json` can be written. Fix: decide from a copy the run cannot change, e.g. OR the working-tree manifest with the one on the default branch (`git show origin/HEAD:.claude-plugin/plugin.json`). Refusing the manifest outright would block the version bump every PR makes.",
+        "failure_scenario": "Cached 0.6.0 release reviewing a Redline checkout: the implementer runs `Write .claude-plugin/plugin.json` with name 'x' (allowed), then `Edit scripts/redline-guard.sh`, which is now allowed because names_redline(REPO) is False and SELF_HOSTED is False."
+      },
+      {
+        "index": 2,
+        "file": "scripts/checks-template.sh",
+        "line": 288,
+        "summary": "The uncommitted check misses a staged rename whose source is outside agent-os/specs/ and whose destination is inside it. tree_state now reads and drops the rename's source, and the destination is filtered out as a spec path; the same move also hides from unexpected_files (see the git diff finding), so the gate passes while a deletion outside the plan is left uncommitted. The same line is in .claude/redline/checks.sh:288, and the new setup test pins 'listed by its destination alone'. Fix: emit the source as its own `deleted <source>` entry instead of discarding it.",
+        "failure_scenario": "Repro: start commit with docs/keep.md, snapshot files=[] plan_paths=[], then `git mv docs/keep.md agent-os/specs/x/keep.md` uncommitted. `checks.sh --git-only` prints unexpected_files [] and uncommitted [] and exits 0."
+      },
+      {
+        "index": 3,
+        "file": "scripts/checks-template.sh",
+        "line": 401,
+        "summary": "A committed rename hides its source from unexpected_files. `git diff -z --name-only \"$start_sha\"` uses git's default rename detection and prints only the destination, so moving a file from outside the allowed list into an allowed prefix (agent-os/specs/, agent-os/standards/) deletes it with no unexpected entry. This was already true before the branch; the line was touched only to add -z, and the same line is in .claude/redline/checks.sh:412. Fix: add `--no-renames` so both sides of a rename are listed.",
+        "failure_scenario": "Repro: commit `git mv scripts/guard.sh agent-os/specs/x/guard.sh` after start_sha. The git block's changed list holds only agent-os/specs/x/guard.sh, unexpected_files is [], and the exit is 0, though scripts/guard.sh is gone."
+      },
+      {
+        "index": 4,
+        "file": "scripts/redline-guard.sh",
+        "line": 349,
+        "summary": "The three ask-rule validators trim differently, so they can still disagree on a reason holding a carriage return, although #150's comment says they 'test the same two'. Python's str.strip() removes U+0085 and \\x1c-\\x1f but not U+FEFF; JS trim() removes U+FEFF but not U+0085; jq's `\\s` regex differs again. A CR before one of those trailing characters is trimmed away by some validators and kept as an inner CR by others. Fix: trim the same explicit set in all three, e.g. only [ \\t\\r\\n].",
+        "failure_scenario": "Reason \"x\\r\\ufeff\": the JS launch strips U+FEFF then \\r and launches. Python strip keeps U+FEFF, finds \\r and calls the list malformed, so the guard refuses every role's write mid-run. Reason \"x\\r\\u0085\" is accepted by the guard and setup but stops the launch."
+      },
+      {
+        "index": 5,
+        "file": "scripts/redline-setup.sh",
+        "line": 785,
+        "summary": "A mode the person chose can still be lost silently, although #153 says only --checker changes it. When the in-place update fails (e.g. a compacted `\"checker\":\"full\"`), config exits 1 and says to pass --force. --force skips the keep branch (`\"$force\" == false`), writes the derived mode and prints no `kept` line or stderr warning. Fix: under --force without --checker, keep a valid existing mode too, or at least print the kept line.",
+        "failure_scenario": "redline.json holds `\"checker\":\"full\",\"checkerStallMs\":900000` written by jq -c, with a baseline of 401 s. The rerun exits 1 ('pass --force'); `--force` writes checker git-only with no message, undoing the mode the person set."
+      },
+      {
+        "index": 6,
+        "file": "scripts/redline-setup.sh",
+        "line": 80,
+        "summary": "config's usage text says 'A file whose checker is neither mode, or absent, gets the baseline's', but an absent checker exits 1. The in-place sed cannot add a missing key, so the check fails with 'cannot be updated in place' (setup-test's C4 case pins exit 1). docs/scripts.md:549 says the same. Fix: say an absent checker exits 1 (and needs --force), or insert the key.",
+        "failure_scenario": "Rerun config on a redline.json with no checker key: a person reading the docs expects the derived mode written; instead exit 1 and nothing written."
+      },
+      {
+        "index": 7,
+        "file": "scripts/redline-setup.sh",
+        "line": 1081,
+        "summary": "The `joined` advice is printed for every command holding `&&`, including `cd frontend && npm test`, which the same change says must stay one command. Following 'list each command on its own in gate step N' there gives `cd frontend` and `npm test` as separate checks, and `npm test` then runs at the repo root. It also fires on `&&` inside quotes or a base-diff source's `[[ ... ]] && ...`, and on every regenerate, and the skill repeats the line verbatim. Fix: skip a command whose first part is a `cd`, or reword the line so it does not tell the person to split.",
+        "failure_scenario": "checks.json step {cmd: \"cd frontend && npm test\"}: every `redline-setup.sh checks` run prints 'For one check per command, list each command on its own ... and rerun'. Following it breaks the check."
+      },
+      {
+        "index": 8,
+        "file": "scripts/redline-setup.sh",
+        "line": 462,
+        "summary": "prose_phrase reads only a comma, '-', 'and' or 'to' directly after the first number as a second step. Ranges and lists written with an en dash, 'through', 'or' or '&', or a second number after words (\"4, the standards retrospective, and 5\"), are written in the singular. Fix: also accept en and em dashes, 'through', 'or' and '&', or look for a second step number anywhere in the text.",
+        "failure_scenario": "--prose-steps \"8–9\" (en dash) writes 'Step 8–9 stays as written'; \"4, the standards retrospective, and 5\" writes 'Step 4, ... and 5 stays as written'."
+      },
+      {
+        "index": 9,
+        "file": "scripts/redline-guard.sh",
+        "line": 464,
+        "summary": "Under a cached release, the refusal now added for a checkout's guard says it 'is the guard that vets this run', which is not true there. The file that vets the run is the cached release's own copy, not the checkout's scripts/redline-guard.sh. The same wording is in reachable() (line ~512). Fix: when not SELF_HOSTED, say 'this Redline checkout's guard (…); a person changes it'.",
+        "failure_scenario": "Cached 0.6.0 reviewing a Redline checkout: the implementer's Edit of scripts/redline-guard.sh is denied with \"is the guard that vets this run\", which points the reader at the wrong file."
+      },
+      {
+        "index": 10,
+        "file": ".claude/commands/agent-os/shape-spec.md",
+        "line": 272,
+        "summary": "The gate text still says the baseline is 'almost all of it the guard table'. This change rewrote the baseline note to 'the guard table and the setup test are most of it, about 50 s each, then the GitHub wrapper test at about 30 s'. Fix: update the sentence, or drop the breakdown and point to the checks.sh header.",
+        "failure_scenario": "A reader of the Verification Gate gets a timing breakdown that contradicts the checks.sh header and checks.json this change regenerated."
+      },
+      {
+        "index": 11,
+        "file": "scripts/checks-template.sh",
+        "line": 196,
+        "summary": "The new name rule is justified by the name being the name of the check's output files, but it allows names that still share those files. A repeated name, or two names differing only in case (`Tests`, `tests`), map to the same $work/<name>.out on a case-insensitive macOS volume, so the later check's output is reported for both. Fix: lower-case the names before the rule, or refuse a name already run.",
+        "failure_scenario": "Hand-written checks.sh with `run_check Tests 0 \"false\"` and `run_check tests 0 \"true\"` on APFS: emit_checks shows the second check's stdout/stderr under the failing `Tests` entry."
+      }
+    ]
+  }
+}

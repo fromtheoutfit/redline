@@ -1,0 +1,10 @@
+{
+  "round": 3,
+  "reviewed": "final-nit-pass",
+  "range": {
+    "from": "76f70c49cd2dd8f1447b19b287315b723606472b",
+    "to": "7a35595146d00cc0839c60166eeb366338f90dc5"
+  },
+  "summary": "The round 2 fixes do what their findings asked. R2-3 is a docs and comments change, and its new sentences match `cmd_config`: a `checker` that holds neither mode gets the baseline's mode and is listed under `updated`. R2-2 builds the `&&` line from the check's kind and its `recorded` flag. Every item carries both keys, and the new cases in `tests/setup-test.sh` pin all three line shapes. R2-1's `NEXT_STEP` rule, traced by hand, gives every case in the description and the tests the right number. A few uncommon phrasings come out singular (\"8, then 9\", \"8 and step 9\"). That is the same nit class as R1-9 and R2-1, so this pass does not report it. The fix diff introduces no correctness bug.",
+  "findings": []
+}
