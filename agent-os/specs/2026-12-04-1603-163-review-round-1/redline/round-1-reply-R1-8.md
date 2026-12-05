@@ -1,0 +1,1 @@
+Redline round 1: fixed in 570dafa (redline: R1-8 say in the config header that a redline.json with no checker exits 1 (#140)). · decided by: redline

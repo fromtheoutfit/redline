@@ -17,7 +17,7 @@ GATE="$PLUGIN/scripts/redline-gate.sh"
 FIX="$PLUGIN/tests/setup-fixtures"
 GFIX="$PLUGIN/tests/gate-fixtures"
 TEMPLATE="$PLUGIN/scripts/checks-template.sh"
-# The template's version (v3 on 2026-11-15, #68); the version cases are relative to it, never spelled.
+# The template's version (v3 on 2026-11-15, #68; v4 on 2026-12-04, #140); the version cases are relative to it, never spelled.
 TV="$(grep -m1 '^# redline-template: checks-template.sh ' "$TEMPLATE" | awk '{print $NF}')"
 TN="${TV#v}"
 UT="$PLUGIN/templates/shape-spec-unattended.md"
@@ -225,16 +225,62 @@ expect_exit "a hand-changed maxRounds: exit 0" 0 config --reviewer marcamos --ba
 expect_json "a hand-changed maxRounds: differs names it" '.differs.maxRounds | "\(.have)->\(.want)"' "5->3" config --reviewer marcamos --baseline-seconds 29 "$C1"
 expect_json "a hand-changed maxRounds: nothing to update" '[(.changed|tostring), (.written|tostring), (.updated|tojson)] | join(",")' "false,false,{}" config --reviewer marcamos --baseline-seconds 29 "$C1"
 same "a hand-changed maxRounds: untouched" "$C1/.claude/redline.json" "$WORK/c1-5.json"
-expect_json "a baseline move, dry run: updated names checker and stall" '.updated | keys | join(",")' "checker,checkerStallMs" config --reviewer marcamos --baseline-seconds 1048 "$C1" --dry-run
+# #153: the file is the record of the checker's mode. A rerun keeps the mode it finds, derives the stall
+# window from the baseline in either mode, and says so when the baseline alone would give the other. A
+# checker that holds neither mode is no mode to keep: it gets the baseline's (C10, below; #163, R2-3).
+expect_json "a baseline move, dry run: only the stall window is updated, and the kept checker is named beside the baseline's (#153)" '[(.updated | keys | join(",")), (.kept.checker | "\(.have)->\(.derived)")] | join("|")' "checkerStallMs|full->git-only" config --reviewer marcamos --baseline-seconds 1048 "$C1" --dry-run
 same "a baseline move, dry run: untouched" "$C1/.claude/redline.json" "$WORK/c1-5.json"
 expect_json "a baseline move: changed, written" '[.changed, .written] | join(",")' "true,true" config --reviewer marcamos --baseline-seconds 1048 "$C1"
-sed -e 's/"checker": "full"/"checker": "git-only"/' -e 's/"checkerStallMs": 300000/"checkerStallMs": 1800000/' "$WORK/c1-5.json" > "$WORK/c1-5-ll.json"
-same "a baseline move: only checker and stall change, maxRounds 5 and the formatting survive" "$C1/.claude/redline.json" "$WORK/c1-5-ll.json"
+sed -e 's/"checkerStallMs": 300000/"checkerStallMs": 1800000/' "$WORK/c1-5.json" > "$WORK/c1-5-ll.json"
+same "a baseline move: only the stall window changes; checker, maxRounds 5 and the formatting survive" "$C1/.claude/redline.json" "$WORK/c1-5-ll.json"
+expect_exit "a kept checker that is not the baseline's: exit 0" 0 config --reviewer marcamos --baseline-seconds 1048 "$C1"
+expect_stderr "a kept checker that is not the baseline's: one line says which mode stays and how to change it" "checker stays full, the mode this file holds; the baseline alone (1048 s) would give git-only. Pass --checker git-only to change it" config --reviewer marcamos --baseline-seconds 1048 "$C1"
+[[ "$("$SETUP" config --reviewer marcamos --baseline-seconds 1048 "$C1" 2>&1 >/dev/null | wc -l | tr -d ' ')" == "1" ]] && ok "a kept checker that is not the baseline's: one stderr line" || bad "a kept checker that is not the baseline's: one stderr line" "$("$SETUP" config --reviewer marcamos --baseline-seconds 1048 "$C1" 2>&1 >/dev/null)"
+expect_json "a kept checker is the person's, never drift: differs does not list it, and nothing is left to update" '[(.differs | has("checker") | tostring), (.changed | tostring)] | join(",")' "false,false" config --reviewer marcamos --baseline-seconds 1048 "$C1"
+[[ "$("$SETUP" config --reviewer marcamos --baseline-seconds 29 "$C2" 2>&1 >/dev/null | grep -c 'checker stays git-only, the mode this file holds; the baseline alone (29 s) would give full')" == "1" && "$(jq -r '[.checker, (.checkerStallMs|tostring)] | join("/")' "$C2/.claude/redline.json")" == "git-only/300000" ]] && ok "the other way: a git-only file under a short baseline stays git-only, its stall window derived" || bad "the other way: a git-only file under a short baseline stays git-only, its stall window derived" "$(jq -c '[.checker, .checkerStallMs]' "$C2/.claude/redline.json")"
+C9="$WORK/c9"; mkdir -p "$C9"; "$SETUP" config --reviewer marcamos --baseline-seconds 29 "$C9" >/dev/null 2>&1
+expect_json "a checker that is the baseline's own: nothing is kept apart" '.kept | length' "0" config --reviewer marcamos --baseline-seconds 29 "$C9"
+[[ -z "$("$SETUP" config --reviewer marcamos --baseline-seconds 29 "$C9" 2>&1 >/dev/null)" ]] && ok "a checker that is the baseline's own: no stderr line" || bad "a checker that is the baseline's own: no stderr line" "$("$SETUP" config --reviewer marcamos --baseline-seconds 29 "$C9" 2>&1 >/dev/null)"
+# --checker sets the mode: on an existing file that holds a mode it is the one way a rerun changes it (a
+# checker that holds neither mode gets the baseline's, C10 below; #163, R2-3), and on a fresh one it
+# replaces the derived mode. The stall window is the baseline's in either mode.
+C7="$WORK/c7"; mkdir -p "$C7/.claude"; cp "$WORK/c1-5.json" "$C7/.claude/redline.json"
+expect_json "--checker git-only on an existing file: updated names it, nothing is kept apart" '[(.updated.checker | "\(.have)->\(.want)"), (.kept | length | tostring), (.written | tostring)] | join("|")' "full->git-only|0|true" config --reviewer marcamos --baseline-seconds 1048 "$C7" --checker git-only
+sed -e 's/"checker": "full"/"checker": "git-only"/' -e 's/"checkerStallMs": 300000/"checkerStallMs": 1800000/' "$WORK/c1-5.json" > "$WORK/c7-want.json"
+same "--checker git-only on an existing file: checker and the stall window change in place, the rest survives" "$C7/.claude/redline.json" "$WORK/c7-want.json"
+expect_json "--checker full on a fresh file over five minutes: full, with the baseline's stall window" '[.config.checker, (.config.checkerStallMs|tostring)] | join(" / ")' "full / 900000" config --reviewer sam --baseline-seconds 401 --checker full
+expect_exit "--checker with a word that is no mode: exit 2" 2 config --reviewer sam --baseline-seconds 29 --checker sometimes
+expect_exit "--checker without a value: exit 2" 2 config --reviewer sam --baseline-seconds 29 --checker
+# The sixteen cases measured before the change (the #153 spec): every one keeps the mode it had.
+for have in "full 300000" "full 900000" "git-only 900000" "git-only 300000"; do
+    for secs in 120 291 401 700; do
+        C8="$WORK/c8"; rm -rf "$C8"; mkdir -p "$C8/.claude"
+        sed -e "s/\"checker\": \"[^\"]*\"/\"checker\": \"${have% *}\"/" -e "s/\"checkerStallMs\": [0-9]*/\"checkerStallMs\": ${have#* }/" "$WORK/c1-want.json" > "$C8/.claude/redline.json"
+        "$SETUP" config --reviewer marcamos --baseline-seconds "$secs" "$C8" >/dev/null 2>&1
+        want_stall=$(( (secs * 1700 + 299999) / 300000 * 300000 )); [[ $want_stall -lt 300000 ]] && want_stall=300000
+        [[ "$(jq -r '[.checker, (.checkerStallMs|tostring)] | join("/")' "$C8/.claude/redline.json")" == "${have% *}/$want_stall" ]] && ok "kept: ${have% *} with a stall window of ${have#* } at $secs s stays ${have% *}, the stall window $want_stall" || bad "kept: ${have% *} with a stall window of ${have#* } at $secs s stays ${have% *}, the stall window $want_stall" "$(jq -c '[.checker, .checkerStallMs]' "$C8/.claude/redline.json")"
+    done
+done
 expect_json "a different reviewer: kept, listed under differs" '.differs.reviewer | "\(.have)->\(.want)"' "marcamos->sam" config --reviewer sam --baseline-seconds 1048 "$C1"
 same "a different reviewer: the file is untouched" "$C1/.claude/redline.json" "$WORK/c1-5-ll.json"
 C4="$WORK/c4"; mkdir -p "$C4/.claude"; jq 'del(.checker)' "$WORK/c1-5-ll.json" > "$C4/.claude/redline.json"; cp "$C4/.claude/redline.json" "$WORK/c4-before.json"
 expect_exit "a derived key that cannot be updated in place: exit 1" 1 config --reviewer marcamos --baseline-seconds 29 "$C4"
 same "a derived key that cannot be updated in place: untouched" "$C4/.claude/redline.json" "$WORK/c4-before.json"
+# #163, R1-8: a checker that holds neither mode gets the baseline's, in place; a file with no checker
+# exits 1 (C4, above), since the update in place never adds a key.
+C10="$WORK/c10"; mkdir -p "$C10/.claude"; sed 's/"checker": "full"/"checker": "sometimes"/' "$WORK/c1-5.json" > "$C10/.claude/redline.json"
+expect_json "a file whose checker holds neither mode gets the baseline's, in place (#163, R1-8)" '[(.updated.checker | "\(.have)->\(.want)"), (.written | tostring)] | join("|")' "sometimes->full|true" config --reviewer marcamos --baseline-seconds 29 "$C10"
+# #163, R1-10: a file the update in place cannot patch (compact JSON written by hand) exits 1 and offers
+# --force. When it holds the mode the baseline would not give, kept names it there too and the line names
+# --force --checker with that mode, since --force alone writes the baseline's.
+C11="$WORK/c11"; mkdir -p "$C11/.claude"; jq -c . "$WORK/c1-5.json" > "$C11/.claude/redline.json"; cp "$C11/.claude/redline.json" "$WORK/c11-before.json"
+expect_json "a file that cannot be updated in place, holding the mode the baseline would not give: kept names it (#163, R1-10)" '.kept.checker | "\(.have)->\(.derived)"' "full->git-only" config --reviewer marcamos --baseline-seconds 1048 "$C11"
+expect_stderr "a file that cannot be updated in place, holding the mode the baseline would not give: the line names --force --checker with the mode (#163, R1-10)" "pass --force --checker full to rewrite it from the template keeping checker full" config --reviewer marcamos --baseline-seconds 1048 "$C11"
+same "a file that cannot be updated in place: untouched (#163, R1-10)" "$C11/.claude/redline.json" "$WORK/c11-before.json"
+"$SETUP" config --reviewer marcamos --baseline-seconds 1048 "$C11" --force --checker full >/dev/null 2>&1
+[[ "$(jq -r '[.checker, (.checkerStallMs|tostring)] | join("/")' "$C11/.claude/redline.json")" == "full/1800000" ]] && ok "the --force --checker the line names rewrites the file keeping its mode, with the baseline's stall window (#163, R1-10)" || bad "the --force --checker the line names rewrites the file keeping its mode, with the baseline's stall window (#163, R1-10)" "$(jq -c '[.checker, .checkerStallMs]' "$C11/.claude/redline.json")"
+expect_json "a file with no checker cannot be updated in place either, and keeps no mode apart (#163, R1-10)" '.kept | length' "0" config --reviewer marcamos --baseline-seconds 29 "$C4"
+[[ "$("$SETUP" config --reviewer marcamos --baseline-seconds 29 "$C4" 2>&1 >/dev/null | grep -c -e '--checker')" == "0" ]] && ok "a file with no checker: the line names --force alone (#163, R1-10)" || bad "a file with no checker: the line names --force alone (#163, R1-10)" "$("$SETUP" config --reviewer marcamos --baseline-seconds 29 "$C4" 2>&1 >/dev/null)"
 # #95: a redline.json from before deferTo. A rerun names the key under differs and writes nothing;
 # the team adds it by hand, and until then the drafts go to GitHub.
 C6="$WORK/c6"; mkdir -p "$C6/.claude"; jq 'del(.deferTo)' "$WORK/c1-want.json" > "$C6/.claude/redline.json"; cp "$C6/.claude/redline.json" "$WORK/c6-before.json"
@@ -263,8 +309,8 @@ expect_json "the same list again: unchanged" '[(.changed|tostring), (.updated|ha
 jq '.[0:1]' "$FIX/ask-rules.json" > "$WORK/one-rule.json"
 expect_json "a changed list, dry run: updated names askRules with have and want, nothing written" '[(.updated.askRules.have|length|tostring), (.updated.askRules.want|length|tostring), (.written|tostring)] | join(",")' "2,1,false" config --reviewer marcamos --baseline-seconds 29 "$C5" --ask-rules "$WORK/one-rule.json" --dry-run
 same "a changed list, dry run: untouched" "$C5/.claude/redline.json" "$WORK/c5-before.json"
-expect_json "a changed list with a baseline move: all three updated, written" '[(.updated|keys|join("+")), (.written|tostring), (.askRules|length|tostring)] | join(",")' "askRules+checker+checkerStallMs,true,1" config --reviewer marcamos --baseline-seconds 1048 "$C5" --ask-rules "$WORK/one-rule.json"
-[[ "$(jq -c '[.checker, .checkerStallMs, (.askRules|length), .maxRounds]' "$C5/.claude/redline.json")" == '["git-only",1800000,1,3]' ]] && ok "a changed list with a baseline move: the file carries all three and keeps the rest" || bad "a changed list with a baseline move: the file" "$(jq -c . "$C5/.claude/redline.json")"
+expect_json "a changed list with a baseline move: the list and the stall window updated, the checker kept, written" '[(.updated|keys|join("+")), (.written|tostring), (.askRules|length|tostring)] | join(",")' "askRules+checkerStallMs,true,1" config --reviewer marcamos --baseline-seconds 1048 "$C5" --ask-rules "$WORK/one-rule.json"
+[[ "$(jq -c '[.checker, .checkerStallMs, (.askRules|length), .maxRounds]' "$C5/.claude/redline.json")" == '["full",1800000,1,3]' ]] && ok "a changed list with a baseline move: the file carries both and keeps the rest" || bad "a changed list with a baseline move: the file" "$(jq -c . "$C5/.claude/redline.json")"
 printf '[]\n' > "$WORK/no-rules.json"
 expect_json "an empty list removes every rule: only askRules updated, written" '[(.updated|keys|join("+")), (.written|tostring), (.askRules|length|tostring)] | join(",")' "askRules,true,0" config --reviewer marcamos --baseline-seconds 1048 "$C5" --ask-rules "$WORK/no-rules.json"
 [[ "$(jq -c .askRules "$C5/.claude/redline.json")" == '[]' ]] && ok "an empty list removes every rule: the file holds askRules []" || bad "an empty list removes every rule: the file holds askRules []" "$(jq -c .askRules "$C5/.claude/redline.json")"
@@ -287,6 +333,14 @@ printf '[{"id": "a", "when": {"paths": ["!x"]}, "reason": "r"}]\n' > "$WORK/rule
 expect_stderr "a negated pattern: exit 2" "a path pattern may not hold ! or \[" config --reviewer sam --baseline-seconds 29 --ask-rules "$WORK/rules-neg.json"
 printf '[{"id": "a", "when": {"paths": ["x"]}, "reason": " "}]\n' > "$WORK/rules-reason.json"
 expect_stderr "an empty reason: exit 2" "rule 'a': reason must be one non-empty line" config --reviewer sam --baseline-seconds 29 --ask-rules "$WORK/rules-reason.json"
+# #150: a reason holding a lone carriage return is not one line, as the guard and the workflow now read
+# it; one that only ends in a carriage return and a newline is trimmed and stays accepted. The byte is
+# a JSON escape in each fixture.
+printf '[{"id": "a", "when": {"paths": ["x"]}, "reason": "first\\rsecond"}]\n' > "$WORK/rules-reason-cr.json"
+expect_stderr "a reason holding a lone carriage return: exit 2 naming the rule (#150)" "rule 'a': reason must be one non-empty line" config --reviewer sam --baseline-seconds 29 --ask-rules "$WORK/rules-reason-cr.json"
+expect_exit "a reason holding a lone carriage return: exit 2" 2 config --reviewer sam --baseline-seconds 29 --ask-rules "$WORK/rules-reason-cr.json"
+printf '[{"id": "a", "when": {"paths": ["x"]}, "reason": "one line\\r\\n"}]\n' > "$WORK/rules-reason-crend.json"
+expect_json "a reason that only ends in a carriage return and a newline: still accepted" '.askRules[0].id' "a" config --reviewer sam --baseline-seconds 29 --ask-rules "$WORK/rules-reason-crend.json"
 printf '{"id": "a"}\n' > "$WORK/rules-obj.json"
 expect_stderr "not a list: exit 2" "askRules is not a list" config --reviewer sam --baseline-seconds 29 --ask-rules "$WORK/rules-obj.json"
 printf '[{"id": "a", "when": {"paths": null}, "reason": "r"}]\n' > "$WORK/rules-paths-null.json"
@@ -378,6 +432,36 @@ U2="$WORK/u2.md"; cp "$FIX/shape-spec-bare.md" "$U2"
 "$SETUP" unattended "$U2" --gate-steps 1-3 --prose-steps 4 --retro-step 4 --pr-body-standard global/pr-descriptions >/dev/null 2>&1
 check "pr-body standard: point 11 names it" grep -q '^11\. \*\*The PR description\.\*\* .*(per `global/pr-descriptions`)' "$U2"
 check "a single prose step reads singular" grep -q 'Step 4 stays as written' "$U2"
+# #154: one prose step that carries a description is still one step. The sentence is singular for a bare
+# number and for a number with words after it, and plural for a list or a range.
+U6="$WORK/u6.md"; cp "$FIX/shape-spec-bare.md" "$U6"
+ONE=(--gate-steps 1-3 --prose-steps "4, the standards retrospective," --retro-step 4 --no-pr-body)
+"$SETUP" unattended "$U6" "${ONE[@]}" >/dev/null 2>&1
+check "a single prose step with words after its number reads singular (#154)" grep -q 'Step 4, the standards retrospective, stays as written' "$U6"
+expect_json "a single prose step with words: a rerun reads the fill-in back and changes nothing" '[.found.proseSteps, (.changed|tostring)] | join("|")' "4, the standards retrospective,|false" unattended "$U6" "${ONE[@]}"
+"$SETUP" unattended "$U6" --gate-steps 1-2 --prose-steps "4, the standards retrospective," --retro-step 4 --no-pr-body --force >/dev/null 2>&1
+check "a single prose step with words: --force for another range keeps the sentence singular" grep -q '(gate steps 1 to 2.*Step 4, the standards retrospective, stays as written' "$U6"
+cp "$FIX/shape-spec-bare.md" "$U6"
+"$SETUP" unattended "$U6" --gate-steps 1-3 --prose-steps "4 and the spec folder check" --retro-step 4 --no-pr-body >/dev/null 2>&1
+check "a single prose step joined to words by and reads singular" grep -q 'Step 4 and the spec folder check stays as written' "$U6"
+EN=$'\342\200\223'  # an en dash, written as its UTF-8 bytes (#163, R1-9)
+for several in "8 to 9" "8-9" "8, 9 and 10" "8${EN}9" "8 through 9" "8 or 9" "8 & 9" "4, the standards retrospective, and 5" "8 (the tests) and 9"; do
+    cp "$FIX/shape-spec-bare.md" "$U6"
+    "$SETUP" unattended "$U6" --gate-steps 1-7 --prose-steps "$several" --retro-step 9 --no-pr-body >/dev/null 2>&1
+    check "a range or a list of prose steps reads plural: $several" grep -q "Steps $several stay as written" "$U6"
+done
+# #163, R1-9: a whole number anywhere after the first makes a list, whatever joins the two; a digit
+# inside a word is no second number.
+cp "$FIX/shape-spec-bare.md" "$U6"
+"$SETUP" unattended "$U6" --gate-steps 1-3 --prose-steps "4, the v2 check" --retro-step 4 --no-pr-body >/dev/null 2>&1
+check "a digit inside a word after the step number is no second number: singular (#163, R1-9)" grep -q 'Step 4, the v2 check stays as written' "$U6"
+# #163, R2-1: a number inside the words of one step is no second step, after a comma, after a word or in
+# parentheses; a second step is a number that comes next, after the first or after its description.
+for one in "4, the standards retrospective (#154)," "4, the step 3 review," "4, step 3," "4 and the step 3 review" "4 (#154)"; do
+    cp "$FIX/shape-spec-bare.md" "$U6"
+    "$SETUP" unattended "$U6" --gate-steps 1-3 --prose-steps "$one" --retro-step 4 --no-pr-body >/dev/null 2>&1
+    check "a number inside the words of one prose step is no second step, singular: $one (#163, R2-1)" grep -q "Step $one stays as written" "$U6"
+done
 expect_json "pr-body standard: read back" '.found.prBody' "global/pr-descriptions" unattended "$U2" --gate-steps 1-3 --prose-steps 4 --retro-step 4 --pr-body-standard global/pr-descriptions
 expect_exit "dropping point 11 later: exit 1" 1 unattended "$U2" --gate-steps 1-3 --prose-steps 4 --retro-step 4 --no-pr-body
 "$SETUP" unattended "$U2" --gate-steps 1-3 --prose-steps 4 --retro-step 4 --no-pr-body --force >/dev/null 2>&1
@@ -411,10 +495,11 @@ B="$(grep -n '^$' "$LC" | head -1 | cut -d: -f1)"
 [[ "$(grep -c '^todo()' "$LC")" == "0" ]] && ok "generated: no todo() helper" || bad "generated: no todo() helper" "present"
 check "generated: the header names the repository" grep -q '^# Redline gate for an example Laravel application\.' "$LC"
 check "generated: the header lists the steps range" grep -q 'steps 1 to 7' "$LC"
-check "generated: the header lists a check with its gate step and title" grep -q '^#   snapshots .*(gate step 3: Pest snapshots)' "$LC"
-check "generated: a source step's header line reads as bash -c receives it, unescaped (#18)" grep -qF '#   env         base=$(git merge-base $env_base HEAD) || { echo "no merge base between $env_base and HEAD"; exit 1; }; for name in $(git diff "$base"..HEAD' "$LC"
+check "generated: the header lists a check with its gate step and title" grep -q '^#   - snapshots .*(gate step 3: Pest snapshots)' "$LC"
+check "generated: a source step's header line reads as bash -c receives it, unescaped (#18)" grep -qF '#   - env         base=$(git merge-base $env_base HEAD) || { echo "no merge base between $env_base and HEAD"; exit 1; }; for name in $(git diff "$base"..HEAD' "$LC"
 check "generated: the run_check line keeps the escapes a source step needs" grep -qF 'run_check env 0 "base=\$(git merge-base $env_base HEAD) || { echo \"no merge base' "$LC"
-check "generated: the header records the baseline" grep -q '^# Baseline on 2026-10-20: 412 seconds, most of it the Pest suite, so `checker: git-only` is the right mode\.' "$LC"
+check "generated: the header records the baseline and says where the checker's mode is, naming none (#153)" grep -q '^# Baseline on 2026-10-20: 412 seconds, most of it the Pest suite\. The checker.s mode is `checker` in \.claude/redline\.json\.$' "$LC"
+[[ "$(grep -c 'is the right mode' "$LC")" == "0" ]] && ok "generated: no header line says which mode is right" || bad "generated: no header line says which mode is right" "$(grep -n 'right mode' "$LC")"
 check "generated: a var's line reads ENV=<name>   doc (default value) (#18)" grep -q '^#   REDLINE_MIGRATE_DB=<name>   scratch database for the migrations check (default chalkboard_redline_migrate)$' "$LC"
 check "generated: the environment block says octane runs" grep -q 'Runs `composer test:octane` here (gate step 7)' "$LC"
 check "generated: allowed names the always-allowed file" grep -q '^# Allowed changes are files + plan_paths + agent-os/specs/ + agent-os/standards/ + openapi.json;' "$LC"
@@ -458,6 +543,11 @@ sed -e 's/, steps 1 to 7)/)/' -e '/^ALWAYS_ALLOWED=(/d' -e "s/\${ALWAYS_ALLOWED\
 expect_json "read-checks: a hand-written gate gives gateFile without the parenthesis and the hard-coded allowed list (#18)" '[.input.gateFile, (.input.alwaysAllowed | join(","))] | join(" ")' ".claude/commands/agent-os/shape-spec.md openapi.json" read-checks "$WORK/hand.sh"
 expect_json "read-checks: the gate fixture's hand-written header, split across two lines, gives gateFile without the parenthesis (#18)" '.input.gateFile' ".claude/commands/agent-os/shape-spec.md" read-checks "$GFIX/checks-no-stamp.sh"
 expect_json "read-checks: the template form reads alwaysAllowed from ALWAYS_ALLOWED, not the printf line" '.input.alwaysAllowed | join(",")' "openapi.json" read-checks "$LC"
+# The allowed list's line as a template before v4 wrote it, one name a line (#140): a hand-written gate made
+# from one is still read.
+sed 's/%s\\0/%s\\n/' "$WORK/hand.sh" > "$WORK/hand-v3.sh"
+check "read-checks: the older form's line holds the newline printf" grep -q "printf '%s\\\\n' 'agent-os/specs/' 'agent-os/standards/' 'openapi.json'" "$WORK/hand-v3.sh"
+expect_json "read-checks: a hand-written gate from a template before v4 still gives its hard-coded allowed list (#140)" '.input.alwaysAllowed | join(",")' "openapi.json" read-checks "$WORK/hand-v3.sh"
 cp "$LC" "$WORK/laravel-before.sh"
 "$GATE" stamp "$GFIX/laravel-shape.md" "$LC" >/dev/null 2>&1
 check "stamp: the placeholder is replaced" grep -q '^# redline-gate: .* sha256:[0-9a-f]\{64\}$' "$LC"
@@ -475,7 +565,13 @@ jq '.baseline = null' "$LJ" > "$WORK/nobase.json"
 check "baseline null: the header says it is not recorded yet" grep -q '^# Baseline: not recorded yet' "$WORK/nobase.sh"
 jq '.baseline = {seconds: 61, date: "2026-10-22"}' "$LJ" > "$WORK/base.json"
 "$SETUP" checks "$WORK/base.json" "$WORK/nobase.sh" >/dev/null 2>&1
-check "baseline filled: the header records it without a note" grep -q '^# Baseline on 2026-10-22: 61 seconds, so `checker: full` is the right mode\.' "$WORK/nobase.sh"
+check "baseline filled: the header records it without a note" grep -q '^# Baseline on 2026-10-22: 61 seconds\. The checker.s mode is `checker` in \.claude/redline\.json\.$' "$WORK/nobase.sh"
+expect_json "read-checks: the baseline is read back from the header without a note" '.input.baseline | [(.seconds|tostring), .date, (has("note")|tostring)] | join(",")' "61,2026-10-22,false" read-checks "$WORK/nobase.sh"
+# A header written before 0.6.0 named a mode after the baseline; a file made then is still read (#153).
+sed 's/^# Baseline on \(.*\)\. The checker.s mode is .*$/# Baseline on \1, so `checker: git-only` is the right mode./' "$LC" > "$WORK/old-baseline.sh"
+check "read-checks: the older header's baseline line names a mode" grep -q '^# Baseline on 2026-10-20: 412 seconds, most of it the Pest suite, so `checker: git-only` is the right mode\.$' "$WORK/old-baseline.sh"
+expect_json "read-checks: the baseline is read back from a header that names a mode, as it is from one that does not" '.input.baseline | [(.seconds|tostring), .date, .note] | join(",")' "412,2026-10-20,most of it the Pest suite" read-checks "$WORK/old-baseline.sh"
+expect_json "read-checks: and from the header as it is written now" '.input.baseline | [(.seconds|tostring), .date, .note] | join(",")' "412,2026-10-20,most of it the Pest suite" read-checks "$LC"
 
 echo "# checks: a generated file runs"
 # A run keeps its full result under TMPDIR/redline-checks/ (#68), so every run from here on keeps it
@@ -661,6 +757,161 @@ brun "$PB" "$WORK/worst.sh" "$WORK/budget-300.json"; BWORST=$BBYTES
 [[ "$BCODE" == "1" && "$(jq -c '[(.checks | length), ([.checks[] | .truncated and (.stdout | length) > 0 and (.stderr | length) > 0 and (.cmd | length) <= 123] | all), (.git.commits | length)]' <<<"$BOUT" 2>/dev/null)" == "[12,true,40]" ]] && ok "budget: the worst run is 12 failing checks, each with cut output on both streams and a cut command" || bad "budget: the worst run is 12 failing checks, each with cut output on both streams and a cut command" "exit $BCODE: $(jq -c '[.checks[] | [.truncated, (.stdout | length), (.stderr | length), (.cmd | length)]]' <<<"$BOUT" 2>&1) $BERR"
 [[ "$BWORST" -lt 25000 ]] && ok "budget: that worst case is under 25 KB" || bad "budget: that worst case is under 25 KB" "$BWORST bytes"
 printf '     measured: passing %s bytes, twice the size %s bytes, every check failing %s bytes\n' "$B300" "$B600" "$BWORST"
+
+echo "# checks: the git block reads every name as it is (#140)"
+# git prints a name holding a byte above 0x7f, a double quote, a backslash or a control character in
+# quoted form unless it is asked with -z, and a line-based read splits a name at a newline and cut one
+# at " -> ". Each list is read with -z and compared as the file is named. The names are written as
+# escapes here, and a list holding one is compared through jq -a, which prints it as ASCII.
+NR="$WORK/names-repo"; NC="$NR/.claude/redline/checks.sh"
+ACCENT=$'docs/z\303\251.md'; ACCENT_DIR=$'docs/\303\251'; NEWLINE=$'docs/z\nq.md'; ARROW='docs/a -> b.md'
+# nrepo [checks.json]: a fresh repository with a generated checks.sh and one tracked file, "ab c.md".
+# NS is its start commit.
+nrepo() {
+    rm -rf "$NR"; mkdir -p "$NR/.claude/redline" "$NR/docs"
+    ( cd "$NR" && git init -q )
+    "$SETUP" checks "${1:-$WORK/scratch-pass.json}" "$NC" >/dev/null 2>&1
+    printf 'k\n' > "$NR/ab c.md"
+    bgit "$NR" add -A; bgit "$NR" commit -q -m checks
+    NS="$(git -C "$NR" rev-parse HEAD)"
+}
+# nsnap <files json> <plan paths json>: the snapshot, from the start commit.
+nsnap() { jq -n --arg s "$NS" --argjson f "$1" --argjson p "$2" '{pr: 1, start_sha: $s, base_ref: "HEAD", files: $f, plan_paths: $p}' > "$WORK/names.json"; }
+# jnames <name>...: the names as one JSON array.
+jnames() { jq -n -c '$ARGS.positional' --args "$@"; }
+# ngit <key>: one list of the git block, printed as ASCII.
+ngit() { jq -a -c ".git.$1" <<<"$BOUT" 2>/dev/null; }
+nrepo
+printf 'x\n' > "$NR/$ACCENT"; bgit "$NR" add -A; bgit "$NR" commit -q -m "redline: R1-1 an accented name (#140)"
+nsnap "$(jnames "$ACCENT")" '[]'
+brun "$NR" "$NC" --git-only "$WORK/names.json"
+[[ "$BCODE" == "0" && "$(ngit unexpected_files)" == "[]" ]] && ok "names: a pull request whose one file has an accented name passes the git block (#140)" || bad "names: a pull request whose one file has an accented name passes the git block (#140)" "exit $BCODE: $(ngit unexpected_files) $BERR"
+nsnap '[]' '[]'
+brun "$NR" "$NC" --git-only "$WORK/names.json"
+[[ "$BCODE" == "1" && "$(ngit unexpected_files)" == '["docs/z\u00e9.md"]' ]] && ok "names: the same file outside the allowed list is unexpected, and named as it is" || bad "names: the same file outside the allowed list is unexpected, and named as it is" "exit $BCODE: $(ngit unexpected_files)"
+# The same case against a template that asks git diff without -z: the name comes back quoted, so the case above is -z's.
+sed 's/git diff -z --name-only/git diff --name-only/' "$TEMPLATE" > "$WORK/noz-template.sh"
+REDLINE_TEMPLATE="$WORK/noz-template.sh" "$SETUP" checks "$WORK/scratch-pass.json" "$WORK/noz.sh" >/dev/null 2>&1
+nsnap "$(jnames "$ACCENT")" '[]'
+brun "$NR" "$WORK/noz.sh" --git-only "$WORK/names.json"
+[[ "$BCODE" == "1" && "$(ngit 'unexpected_files | length')" == "1" ]] && ok "names, with -z taken off the template's git diff: the allowed file is unexpected again" || bad "names, with -z taken off the template's git diff: the allowed file is unexpected again" "exit $BCODE: $(ngit unexpected_files)"
+nrepo
+mkdir -p "$NR/$ACCENT_DIR"; printf 'x\n' > "$NR/$ACCENT_DIR/a.md"; bgit "$NR" add -A; bgit "$NR" commit -q -m "redline: R1-1 under an accented directory (#140)"
+nsnap '[]' "$(jnames "$ACCENT_DIR/")"
+brun "$NR" "$NC" --git-only "$WORK/names.json"
+[[ "$BCODE" == "0" && "$(ngit unexpected_files)" == "[]" ]] && ok "names: a file under a plan path that is an accented prefix is allowed" || bad "names: a file under a plan path that is an accented prefix is allowed" "exit $BCODE: $(ngit unexpected_files)"
+nrepo
+printf 'x\n' > "$NR/$NEWLINE"; bgit "$NR" add -A; bgit "$NR" commit -q -m "redline: R1-1 a name holding a newline (#140)"
+nsnap "$(jnames "$NEWLINE")" '[]'
+brun "$NR" "$NC" --git-only "$WORK/names.json"
+[[ "$BCODE" == "0" && "$(ngit unexpected_files)" == "[]" ]] && ok "names: a name holding a newline is one entry of the allowed list and one changed file" || bad "names: a name holding a newline is one entry of the allowed list and one changed file" "exit $BCODE: $(ngit unexpected_files)"
+nsnap '[]' '[]'
+brun "$NR" "$NC" --git-only "$WORK/names.json"
+[[ "$(ngit unexpected_files)" == '["docs/z\nq.md"]' ]] && ok "names: outside the list, a name holding a newline is one string" || bad "names: outside the list, a name holding a newline is one string" "$(ngit unexpected_files)"
+nrepo
+printf 'x\n' > "$NR/$ARROW"; printf 'x\n' > "$NR/$NEWLINE"
+nsnap "$(jnames "$ARROW" "$NEWLINE")" '[]'
+brun "$NR" "$NC" --git-only "$WORK/names.json"
+[[ "$BCODE" == "1" && "$(ngit uncommitted)" == '["docs/a -> b.md","docs/z\nq.md"]' ]] && ok "names: an uncommitted name holding \" -> \" or a newline is listed whole" || bad "names: an uncommitted name holding \" -> \" or a newline is listed whole" "exit $BCODE: $(ngit uncommitted)"
+nrepo
+bgit "$NR" mv "ab c.md" docs/moved.md
+nsnap "$(jnames "ab c.md" docs/moved.md)" '[]'
+brun "$NR" "$NC" --git-only "$WORK/names.json"
+[[ "$(ngit uncommitted)" == '["docs/moved.md"]' ]] && ok "names: a staged rename is listed by its destination alone, whatever its source is called" || bad "names: a staged rename is listed by its destination alone, whatever its source is called" "$(ngit uncommitted)"
+# The same case against a template that does not read a rename's source: the source is taken for an entry.
+grep -v '# a rename.s source' "$TEMPLATE" > "$WORK/norename-template.sh"
+REDLINE_TEMPLATE="$WORK/norename-template.sh" "$SETUP" checks "$WORK/scratch-pass.json" "$WORK/norename.sh" >/dev/null 2>&1
+brun "$NR" "$WORK/norename.sh" --git-only "$WORK/names.json"
+[[ "$(ngit 'uncommitted | length')" == "2" ]] && ok "names, with the source read taken off the template: the rename's source is listed as an entry" || bad "names, with the source read taken off the template: the rename's source is listed as an entry" "$(ngit uncommitted)"
+# The formatter's list: what it touched outside the allowed list, each name as it is.
+jq -n --arg cmd "printf y >> '$ACCENT'; printf y >> docs/plain.md" '{repo: "a scratch repository", gateFile: "gate.md", baseline: {seconds: 1, date: "2026-12-04"}, formatter: {step: 1, name: "fix", cmd: $cmd}, steps: [{step: 2, name: "passes", recorded: 0, cmd: "echo fine"}]}' > "$WORK/names-fmt.json"
+nrepo "$WORK/names-fmt.json"
+printf 'x\n' > "$NR/$ACCENT"; printf 'x\n' > "$NR/docs/plain.md"; bgit "$NR" add -A; bgit "$NR" commit -q -m "redline: R1-1 two files (#140)"
+NS="$(git -C "$NR" rev-parse HEAD)"
+nsnap '[]' '[]'
+brun "$NR" "$NC" "$WORK/names.json"
+[[ "$(ngit formatter_touched_count)" == "2" && "$(jq -a -c '.result.git.formatter_touched_outside_pr' "$(jq -r '.kept' <<<"$BOUT" 2>/dev/null)" 2>/dev/null)" == '["docs/plain.md","docs/z\u00e9.md"]' ]] && ok "names: the files the formatter touched are counted and kept, each named as it is" || bad "names: the files the formatter touched are counted and kept, each named as it is" "$(ngit formatter_touched_count) $(jq -a -c '.result.git.formatter_touched_outside_pr' "$(jq -r '.kept' <<<"$BOUT" 2>/dev/null)" 2>&1)"
+# A hand fix under .claude/ is excused by the workflow by exact string against unexpected_files, and
+# redline-prefs.sh run check prints its paths as the files are named (#137, R4-1). The gate's side of that
+# comparison: the entry is the name itself.
+nrepo
+HANDFIX=$'.claude/z\303\251.json'
+printf '{}\n' > "$NR/$HANDFIX"; bgit "$NR" add -A; bgit "$NR" commit -q -m "Fix the config by hand"
+nsnap '[]' '[]'
+brun "$NR" "$NC" --git-only "$WORK/names.json"
+[[ "$(jq -c '.git.unexpected_files' <<<"$BOUT" 2>/dev/null)" == "$(jnames "$HANDFIX")" ]] && ok "names: a hand fix whose name git would quote is listed as run check lists it, the name itself" || bad "names: a hand fix whose name git would quote is listed as run check lists it, the name itself" "$(ngit unexpected_files)"
+
+echo "# checks: a check's name is the name of the files its output is kept in"
+# The generator takes [a-z][a-z0-9-]* only; a hand-written line can hold anything. A name with a slash
+# ended the script with no JSON and exit 1, which read as a failing gate.
+nrepo
+sed 's#run_check passes 0#run_check tests/unit 0#' "$NC" > "$WORK/slash-name.sh"; chmod +x "$WORK/slash-name.sh"
+brun "$NR" "$WORK/slash-name.sh" --baseline
+[[ "$BCODE" == "2" && -z "$BOUT" && "$BERR" == *"check name 'tests/unit'"* ]] && ok "a hand-written check name holding a slash is a usage error, exit 2, named" || bad "a hand-written check name holding a slash is a usage error, exit 2, named" "exit $BCODE: $BOUT $BERR"
+grep -v '# the name rule' "$TEMPLATE" > "$WORK/noname-template.sh"
+REDLINE_TEMPLATE="$WORK/noname-template.sh" "$SETUP" checks "$WORK/scratch-pass.json" "$WORK/noname.sh" >/dev/null 2>&1
+sed 's#run_check passes 0#run_check tests/unit 0#' "$WORK/noname.sh" > "$WORK/noname-slash.sh"; chmod +x "$WORK/noname-slash.sh"
+brun "$NR" "$WORK/noname-slash.sh" --baseline
+[[ "$BCODE" == "1" && -z "$BOUT" ]] && ok "the same line with the name rule taken off the template: exit 1 and no JSON" || bad "the same line with the name rule taken off the template: exit 1 and no JSON" "exit $BCODE: $BOUT"
+sed 's#run_check passes 0#run_check unit_tests-2 0#' "$NC" > "$WORK/under-name.sh"; chmod +x "$WORK/under-name.sh"
+brun "$NR" "$WORK/under-name.sh" --baseline
+[[ "$BCODE" == "0" && "$(jq -r '.checks[0].name' <<<"$BOUT" 2>/dev/null)" == "unit_tests-2" ]] && ok "a hand-written name of letters, digits, an underscore and a hyphen still runs" || bad "a hand-written name of letters, digits, an underscore and a hyphen still runs" "exit $BCODE: $BOUT $BERR"
+
+echo "# checks: one check per command of a gate step (#142)"
+# A gate step that lists several commands is one check per command, each with the step's number, so a
+# command that fails does not hide the ones after it. A command the gate writes with && in it stays
+# one check, and the generator says so in one line: it never cuts a command itself.
+cat > "$WORK/split.json" <<'JSON'
+{"repo": "a scratch repository", "gateFile": "gate.md", "baseline": {"seconds": 1, "date": "2026-12-04"},
+ "steps": [{"step": 1, "name": "tests", "recorded": 0, "cmd": "false", "title": "Tests"},
+           {"step": 1, "name": "browser", "recorded": 0, "cmd": "touch ran-browser", "title": "Tests"},
+           {"step": 2, "name": "lint", "recorded": 0, "cmd": "echo fine", "title": "Lint"}]}
+JSON
+expect_exit "split: two checks on one gate step generate" 0 checks "$WORK/split.json" "$WORK/split.sh"
+expect_json "split: the checks keep the file's order within the step, and none is joined" '[(.checks | join(",")), (.joined | length | tostring)] | join("|")' "tests,browser,lint|0" checks "$WORK/split.json" "$WORK/split.sh"
+[[ "$(grep -c '(gate step 1: Tests)$' "$WORK/split.sh" 2>/dev/null)" == "2" ]] && ok "split: the header lists both checks under the one gate step" || bad "split: the header lists both checks under the one gate step" "$(grep -n 'gate step' "$WORK/split.sh" 2>&1)"
+[[ "$(grep -c '^    # 1\. Tests\.$' "$WORK/split.sh" 2>/dev/null)" == "2" && "$(grep -c '^    run_check \(tests\|browser\) 0 ' "$WORK/split.sh" 2>/dev/null)" == "2" ]] && ok "split: the check block holds one run_check per command, each under the step's comment" || bad "split: the check block holds one run_check per command, each under the step's comment" "$(grep -n 'run_check\|# 1\.' "$WORK/split.sh" 2>&1)"
+[[ "$("$SETUP" checks "$WORK/split.json" "$WORK/split.sh" 2>&1 >/dev/null | wc -l | tr -d ' ')" == "0" ]] && ok "split: nothing is said on stderr" || bad "split: nothing is said on stderr" "$("$SETUP" checks "$WORK/split.json" "$WORK/split.sh" 2>&1 >/dev/null)"
+rm -f "$AR/ran-browser"
+brun "$AR" "$WORK/split.sh" --baseline
+[[ "$(jq -r '[.checks[] | "\(.name):\(.exit)"] | join(",")' <<<"$BOUT" 2>/dev/null)" == "tests:1,browser:0,lint:0" && -e "$AR/ran-browser" ]] && ok "split: the second command of the step runs though the first failed, and each has its own result" || bad "split: the second command of the step runs though the first failed, and each has its own result" "$(jq -c '.checks' <<<"$BOUT" 2>&1) $BERR"
+"$SETUP" read-checks "$WORK/split.sh" 2>/dev/null | jq '.input' > "$WORK/split-back.json"
+"$SETUP" checks "$WORK/split-back.json" "$WORK/split-back.sh" >/dev/null 2>&1
+same "split: read-checks reads both checks with their step, and regenerating reproduces the file" "$WORK/split-back.sh" "$WORK/split.sh"
+# The same two commands as one command holding &&: one check, the second part never runs, and one line says so.
+jq '.steps = [{step: 1, name: "tests", recorded: 0, cmd: "false && touch ran-browser", title: "Tests"}, .steps[2]]' "$WORK/split.json" > "$WORK/joined.json"
+JERR="$("$SETUP" checks "$WORK/joined.json" "$WORK/joined.sh" 2>&1 >/dev/null)"
+[[ "$JERR" == "redline-setup: check tests (gate step 1) runs one command that holds &&, so it stays one check: a part after one that fails does not run, and a failure at baseline covers every part. If its parts are separate commands, not one whose later part needs what the earlier part set (cd frontend && npm test), list each on its own in gate step 1 and rerun /redline:setup for one check per command" ]] && ok "joined: a command holding && gets one stderr line, naming the check and its gate step" || bad "joined: a command holding && gets one stderr line, naming the check and its gate step" "$JERR"
+expect_json "joined: the check is listed under joined, and the rerun changes nothing" '[(.joined | join(",")), (.changed | tostring)] | join("|")' "tests|false" checks "$WORK/joined.json" "$WORK/joined.sh"
+[[ "$("$SETUP" checks "$WORK/joined.json" "$WORK/joined.sh" 2>&1 >/dev/null)" == "$JERR" ]] && ok "joined: the line is printed on every regenerate, with the file unchanged" || bad "joined: the line is printed on every regenerate, with the file unchanged" "$("$SETUP" checks "$WORK/joined.json" "$WORK/joined.sh" 2>&1 >/dev/null)"
+[[ "$(grep -c '^    run_check tests 0 "false && touch ran-browser"$' "$WORK/joined.sh" 2>/dev/null)" == "1" && "$(grep -c '^    run_check ' "$WORK/joined.sh" 2>/dev/null)" == "2" ]] && ok "joined: the command is written whole, as one check" || bad "joined: the command is written whole, as one check" "$(grep -n 'run_check ' "$WORK/joined.sh" 2>&1)"
+rm -f "$AR/ran-browser"
+brun "$AR" "$WORK/joined.sh" --baseline
+[[ "$(jq -r '[.checks[] | "\(.name):\(.exit)"] | join(",")' <<<"$BOUT" 2>/dev/null)" == "tests:1,lint:0" && ! -e "$AR/ran-browser" ]] && ok "joined: its second part did not run" || bad "joined: its second part did not run" "$(jq -c '.checks' <<<"$BOUT" 2>&1)"
+expect_json "joined: the Laravel fixture's two commands that hold && are listed, in the gate's order" '.joined | join(",")' "migrations,openapi" checks "$LJ" "$WORK/laravel-joined.sh"
+# #163, R2-2: the line says only what holds for the check it names. The formatter and the Octane suite are
+# one command each in checks.json, so their line offers no split; a recorded check never fails the run,
+# and the run's baseline does not run the Octane suite, so neither is said to hide a failure at baseline.
+# Each case finds its line by the check's name, so it reads its own line whatever the others print.
+jq '.formatter = {step: 1, name: "fix", cmd: "true && true", title: "Tests"} | .octane = {step: 2, cmd: "true && true"} | .steps[2] = {step: 2, name: "lint", recorded: 1, cmd: "true && true", title: "Lint"}' "$WORK/split.json" > "$WORK/joined-kinds.json"
+KERR="$("$SETUP" checks "$WORK/joined-kinds.json" "$WORK/joined-kinds.sh" 2>&1 >/dev/null)"
+KFMT="redline-setup: check fix (gate step 1) runs one command that holds &&, so it stays one check: a part after one that fails does not run. checks.json holds one formatter command, so its parts cannot be checks of their own"
+[[ "$(grep -F 'check fix (gate step 1)' <<<"$KERR")" == "$KFMT" ]] && ok "joined: the formatter's line offers no split and says nothing of the baseline (#163, R2-2)" || bad "joined: the formatter's line offers no split and says nothing of the baseline (#163, R2-2)" "$KERR"
+KOCT="redline-setup: check octane (gate step 2) runs one command that holds &&, so it stays one check: a part after one that fails does not run. checks.json holds one Octane command, so its parts cannot be checks of their own"
+[[ "$(grep -F 'check octane (gate step 2)' <<<"$KERR")" == "$KOCT" ]] && ok "joined: the Octane suite's line offers no split and says nothing of the baseline (#163, R2-2)" || bad "joined: the Octane suite's line offers no split and says nothing of the baseline (#163, R2-2)" "$KERR"
+KREC="redline-setup: check lint (gate step 2) runs one command that holds &&, so it stays one check: a part after one that fails does not run. If its parts are separate commands, not one whose later part needs what the earlier part set (cd frontend && npm test), list each on its own in gate step 2 and rerun /redline:setup for one check per command"
+[[ "$(grep -F 'check lint (gate step 2)' <<<"$KERR")" == "$KREC" ]] && ok "joined: a recorded step's line keeps the split advice and says nothing of the baseline (#163, R2-2)" || bad "joined: a recorded step's line keeps the split advice and says nothing of the baseline (#163, R2-2)" "$KERR"
+expect_json "joined: the formatter, a recorded step and the Octane suite are each listed under joined, in the gate's order (#163, R2-2)" '.joined | join(",")' "fix,lint,octane" checks "$WORK/joined-kinds.json" "$WORK/joined-kinds.sh"
+# The formatter is one of its gate step's commands, and runs first among them.
+jq '.formatter = {step: 1, name: "fix", cmd: "true", title: "Tests"}' "$WORK/split.json" > "$WORK/split-fmt.json"
+# A comment whose text begins with the word shellcheck is read by shellcheck as one of its own directives,
+# so a header line that began with a check of that name failed shellcheck on the very file that names it.
+# The header's list puts a dash before every name. (This comment had to be reworded for the same reason.)
+jq '.steps[2] = {step: 2, name: "shellcheck", recorded: 0, cmd: "shellcheck -S warning -f gcc scripts/*.sh", title: "Lint"}' "$WORK/split.json" > "$WORK/named-shellcheck.json"
+"$SETUP" checks "$WORK/named-shellcheck.json" "$WORK/named-shellcheck.sh" >/dev/null 2>&1
+check "header: each check of the list has a dash before its name" grep -q '^#   - shellcheck  shellcheck -S warning -f gcc scripts/\*\.sh  (gate step 2: Lint)$' "$WORK/named-shellcheck.sh"
+[[ -s "$WORK/named-shellcheck.sh" && "$(grep -c '^[[:space:]]*#[[:space:]]*shellcheck' "$WORK/named-shellcheck.sh")" == "0" ]] && ok "header: no comment of a generated file begins with the word shellcheck, whatever a check is called" || bad "header: no comment of a generated file begins with the word shellcheck, whatever a check is called" "$(grep -n '^[[:space:]]*#[[:space:]]*shellcheck' "$WORK/named-shellcheck.sh")"
+expect_json "split: a formatter that shares its gate step with other checks comes first among them" '.checks | join(",")' "fix,tests,browser,lint" checks "$WORK/split-fmt.json" "$WORK/split-fmt.sh"
 
 echo "# checks: bad input"
 jq '.steps[0].name = "snapshots"' "$LJ" > "$WORK/dup.json"

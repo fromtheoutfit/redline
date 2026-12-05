@@ -21,7 +21,7 @@ export const meta = {
 // marketplace entry (tests/setup-test.sh fails when the three differ). A run records the version it
 // launched under in args.launch, and a relaunch under any other version is refused at startup,
 // before any agent (#135). It is read only there, never in a prompt.
-const REDLINE_VERSION = '0.5.4'
+const REDLINE_VERSION = '0.6.0'
 
 // ---------------------------------------------------------------------------
 // Arguments. The /redline:redline skill builds these once and passes them verbatim on every
@@ -187,7 +187,9 @@ askRules.forEach((rule, i) => {
   if (kind === 'prose' && (typeof when.prose !== 'string' || when.prose.trim() === '')) {
     fail(`${at}: rule '${rule.id}': prose must be a non-empty string`)
   }
-  if (typeof rule.reason !== 'string' || rule.reason.trim() === '' || rule.reason.trim().includes('\n')) {
+  // One line holds no carriage return and no newline (#150): GitHub draws a lone carriage return
+  // as a line break. The guard and redline-setup.sh config test the same two.
+  if (typeof rule.reason !== 'string' || rule.reason.trim() === '' || /[\r\n]/.test(rule.reason.trim())) {
     fail(`${at}: rule '${rule.id}': reason must be one non-empty line`)
   }
 })

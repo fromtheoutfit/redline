@@ -534,22 +534,34 @@ The scriptable parts of `/redline:setup`. The setup skill runs the writing subco
 #       newer} as version does; exits 1 on a mismatch, a missing marker or a missing section, and
 #       the stderr line says which: run /redline:setup for an older or missing one, update the
 #       plugin for a newer one.
-#   redline-setup.sh config --reviewer <handle> --baseline-seconds <n> [<repoRoot>] [--ask-rules <file>] [--force] [--dry-run]
-#       redline.json from templates/redline.json.example: checker is git-only when the baseline is
-#       over 300 s, else full; checkerStallMs is the baseline times 1.7, rounded up to five minutes,
-#       never below 300000. With a root, writes <repoRoot>/.claude/redline.json. Over an existing
-#       file, updates only checker and checkerStallMs in place (listed under updated) and keeps every
-#       other value, reviewer included, as the person's: each that differs from the template's is
-#       listed under differs and left alone. Exits 1 when checker or checkerStallMs cannot be updated
-#       in place. --force rewrites the whole file from the template.
+#   redline-setup.sh config --reviewer <handle> --baseline-seconds <n> [<repoRoot>] [--checker full|git-only]
+#           [--ask-rules <file>] [--force] [--dry-run]
+#       redline.json from templates/redline.json.example. On a fresh file checker is --checker's
+#       mode, else the one the baseline alone gives: git-only when it is over 300 s, else full.
+#       checkerStallMs is the baseline times 1.7, rounded up to five minutes, never below 300000, in
+#       either mode. With a root, writes <repoRoot>/.claude/redline.json. An existing file is the
+#       record of the checker's mode (#153): a rerun keeps the checker it holds, whoever wrote it,
+#       and only --checker changes it. So over an existing file it updates only checkerStallMs in
+#       place, and checker when --checker names another mode (each listed under updated), and
+#       keeps every other value, reviewer included, as the person's: each that differs from the
+#       template's is listed under differs and left alone. When the kept checker is not the one the
+#       baseline alone gives, kept is {checker: {have, derived}} and one stderr line says so and
+#       names the flag; the exit code stays 0. A file whose checker holds neither mode gets the
+#       baseline's. Exits 1 when checker or checkerStallMs cannot be updated in place, a file with
+#       no checker included, since the update in place never adds a key. On that exit kept is
+#       reported as above, and when it holds checker the stderr line names --force --checker
+#       <the kept mode>, which rewrites the file and keeps the mode; --force alone writes the
+#       baseline's.
+#       --force rewrites the whole file from the template, the checker included.
 #       --ask-rules <file> (#49) is the repository's ask rules as a JSON list of {id, when, reason}
 #       (id [a-z][a-z0-9-]*, unique; when exactly one of {paths: [globs]} or {prose: "<sentence>"};
-#       reason one line; a pattern holds no ! or [): a fresh file carries it as askRules; an existing
-#       file whose askRules differ is rewritten with the list (listed under updated.askRules), one
-#       whose list is equal is left alone. Without the flag an existing askRules is kept, and never
-#       listed under differs; --force without the flag drops it. askRules in the output is the
-#       file's list after the call (null when it has none). A bad list exits 2 naming the rule.
-#       Prints {config, file, existed, changed, written, updated, differs, askRules}.
+#       reason one line, with no carriage return or newline inside it; a pattern holds no ! or [): a
+#       fresh file carries it as askRules; an existing file whose askRules differ is rewritten with
+#       the list (listed under updated.askRules), one whose list is equal is left alone. Without the
+#       flag an existing askRules is kept, and never listed under differs; --force without the flag
+#       drops it. askRules in the output is the file's list after the call (null when it has none).
+#       A bad list exits 2 naming the rule.
+#       Prints {config, file, existed, changed, written, updated, kept, differs, askRules}.
 #   redline-setup.sh suggest-ask-rules <repoRoot>
 #       The ask rules the repository's stack suggests (#49), read off composer.json: craftcms/cms
 #       suggests config/project/** (Craft project config is applied through the control panel),
@@ -561,9 +573,16 @@ The scriptable parts of `/redline:setup`. The setup skill runs the writing subco
 #       the checks (each command as a person types it, a source step unescaped; each var as
 #       ENV=<name>   doc (default value)) and the baseline, the template version line, the stamp
 #       (an existing one is kept, else the TODO placeholder), the template's functions verbatim,
-#       and one run_check per step. Deterministic; nothing is written when the bytes are
-#       unchanged. With --dry-run, nothing is written, not even the target's directory. Prints
-#       {file, written, changed, stampKept, checks, templateVersion}.
+#       and one run_check per entry of steps, in the gate's order. Entries may share a gate step
+#       number, one check per command the step lists (#142): they keep the file's order within the
+#       step, the formatter first. A command is never cut here: for each check whose command holds
+#       && it prints one stderr line saying the command stays one check and, for a step whose parts
+#       are separate commands, how to get one check per command (list each on its own in the gate
+#       step, rerun setup); the formatter and the Octane suite are one command each, so their line
+#       says their parts cannot be checks of their own. It lists the name under joined; the line
+#       changes nothing in checks.sh. Deterministic; nothing is written when the bytes are
+#       unchanged. With --dry-run, nothing is written, not even the target's directory.
+#       Prints {file, written, changed, stampKept, checks, joined, templateVersion}.
 #   redline-setup.sh read-checks <checks.sh>
 #       Read the run_check lines, guards, variables, ALWAYS_ALLOWED (or the allowed list a
 #       hand-written git block hard-codes after 'agent-os/specs/' 'agent-os/standards/') and header
@@ -624,11 +643,14 @@ The scriptable parts of `/redline:setup`. The setup skill runs the writing subco
 #   "octane": {"step": 7, "cmd": "composer test:octane"} | null,
 #   "baseline": {"seconds": 412, "date": "2026-10-20", "note": "..."} | null,
 #   "steps": [{"step": 2, "name": "check", "recorded": 0, "cmd": "composer check", "title": "Check"},
+#             {"step": 3, "name": "tests", "recorded": 0, "cmd": "composer test", "title": "Tests"},
+#             {"step": 3, "name": "browser", "recorded": 0, "cmd": "composer browsertest", "title": "Tests"},
 #             {"step": 6, "name": "env", "recorded": 0, "kind": "base-diff", "source": "...$env_base..."}]}
-# A step's "cmd" is the exact string bash -c runs (quoted for you); "source" is emitted verbatim
-# inside double quotes for a step that must expand a shell variable. "kind": "base-diff" wraps the
-# step in the template's base_ref guard. Every text field is a single line; a var's default holds
-# none of " $ ` \ }, and an alwaysAllowed entry no '.
+# An entry of steps is one check; a gate step that lists several commands has one entry per command,
+# each with the step's number and a name of its own. "cmd" is the exact string bash -c runs (quoted
+# for you); "source" is emitted verbatim inside double quotes for a step that must expand a shell
+# variable. "kind": "base-diff" wraps the step in the template's base_ref guard. Every text field is
+# a single line; a var's default holds none of " $ ` \ }, and an alwaysAllowed entry no '.
 #
 # Exit codes: 0; 1 when a compared file differs without --force (for config, when checker or
 # checkerStallMs cannot be updated in place), a template anchor is missing, the version line or the
@@ -742,7 +764,7 @@ What every repository's `checks.sh` is generated from, by `redline-setup.sh chec
 # <plugin>/scripts/redline-gate.sh stamp .claude/commands/agent-os/shape-spec.md .claude/redline/checks.sh
 # The line above the stamp names the template version this file was made from; a launch warns
 # when the plugin's template is newer.
-# redline-template: checks-template.sh v3
+# redline-template: checks-template.sh v4
 # redline-gate: TODO  stamp it: <plugin>/scripts/redline-gate.sh stamp .claude/commands/agent-os/shape-spec.md .claude/redline/checks.sh
 ```
 

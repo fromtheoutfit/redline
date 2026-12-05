@@ -730,3 +730,30 @@ redline:redline-reviewer	allow	Bash	git status
 # The neighbouring decision: a repository with no askRules writes the same path freely.
 # @cwd REPO
 redline:redline-implementer	allow	Write	config/project/project.yaml
+# #66: a Redline checkout reviewed by a copy of Redline loaded from elsewhere (a cached release). Its
+# own manifest names redline, so the guard and the hook are refused there too, and the loaded copy stays refused.
+# @cwd MANIFEST
+redline:redline-implementer	deny	Edit	scripts/redline-guard.sh	a person changes it
+redline:redline-implementer	deny	Write	hooks/hooks.json	a person changes it
+redline:redline-implementer	deny	Edit	Scripts/Redline-Guard.sh	a person changes it
+redline:redline-implementer	deny	Bash	rm -rf scripts	holds the guard
+redline:redline-implementer	allow	Edit	scripts/redline-gh.sh
+redline:redline-implementer	deny	Edit	PLUGIN/scripts/redline-gh.sh	inside the Redline plugin
+# #163, R1-5: the manifest is ordinary content in a Redline checkout, so the implementer may rewrite it, and once
+# it names another plugin the guard and the hook are allowed (the MANIFESTOTHER rows below). Pinned until a person
+# makes the test read a copy the run cannot change.
+redline:redline-implementer	allow	Write	.claude-plugin/plugin.json
+# The neighbours that must not change: a manifest that names another plugin, and one that is not JSON.
+# @cwd MANIFESTOTHER
+redline:redline-implementer	allow	Edit	scripts/redline-guard.sh
+redline:redline-implementer	allow	Write	hooks/hooks.json
+# @cwd MANIFESTBAD
+redline:redline-implementer	allow	Edit	scripts/redline-guard.sh
+# @cwd REPO
+# #150: a reason holding a lone carriage return is malformed, as one holding a newline is.
+# @cwd ASKRULESCR
+redline:redline-implementer	deny	Write	app/x.php	reason must be one non-empty line
+# The neighbour: a reason that only ends in a carriage return and a newline is trimmed and is one line.
+# @cwd ASKRULESCREND
+redline:redline-implementer	allow	Write	app/x.php
+# @cwd REPO

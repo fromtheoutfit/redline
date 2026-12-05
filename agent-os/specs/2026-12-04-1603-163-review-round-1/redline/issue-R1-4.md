@@ -1,0 +1,9 @@
+# Read the gate's changed files with --no-renames, so a moved file's old path is checked
+
+The gate's git block finds what a round changed with `git diff -z --name-only <start_sha>` in `scripts/checks-template.sh`. git detects renames by default, and `--name-only` prints only a rename's destination. Measured with `git diff --no-index -z --name-only` on two trees whose one file moved from `docs/keep.md` to `agent-os/specs/x/keep.md`: the destination alone; with `--no-renames`, both sides. So a commit that moves a file from outside the allowed list onto an allowed path (under `agent-os/specs/` or `agent-os/standards/`, under a plan path ending in `/`, or onto an allowed name) takes it from its old path with no entry under `unexpected_files`, and the git block passes. That list is the check that holds a run's implementer to its approved plan. A repository that sets `diff.renames` to `false` is not affected. The line read the same before template v4.
+
+- **Where:** `scripts/checks-template.sh:401`
+- **Why it is not fixed in #163:** The fix is in `scripts/checks-template.sh` below its header, which no Redline run may change in this repository; a person makes it, regenerates `checks.sh` and restamps.
+- **Proposed fix:** Read the list with `git diff -z --name-only --no-renames "$start_sha"`, so a rename lists its source and its destination. Add a setup case that commits a `git mv` of a file outside the allowed list into `agent-os/specs/` and expects the source under `unexpected_files`, pinned again against a copy of the template without `--no-renames`, beside a neighbour that moves an allowed file and passes. The `uncommitted` list drops a staged rename's source the same way and is best fixed in the same change; `diff_lines` (`git diff --numstat`) only counts and needs nothing. Bump the template's version line, regenerate and restamp.
+
+Deferred from pull request #163 by Redline (round 1, finding R1-4).

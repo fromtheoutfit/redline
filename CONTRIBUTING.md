@@ -16,7 +16,7 @@ Work is shaped with `/agent-os:shape-spec` and follows the standards in `agent-o
 
 ## CI
 
-Every push to a pull request and every push to `main` runs the gate in GitHub Actions on Ubuntu and macOS (`.github/workflows/gate.yml`): the same `.claude/redline/checks.sh --baseline` the Redline checker runs, then `scripts/redline-gate.sh check .`, `scripts/redline-setup.sh version .` (the contract's versions: `checks.sh`, the unattended section and `settings.json`), and a check that the tree is clean afterwards. Run the same four from the repository root before pushing; a check that fails on one OS is fixed on that OS, never skipped in the workflow. shellcheck runs beside the gate on Ubuntu and is required.
+Every push to a pull request and every push to `main` runs the gate in GitHub Actions on Ubuntu and macOS (`.github/workflows/gate.yml`): the same `.claude/redline/checks.sh --baseline` the Redline checker runs, then `scripts/redline-gate.sh check .`, `scripts/redline-setup.sh version .` (the contract's versions: `checks.sh`, the unattended section and `settings.json`), and a check that the tree is clean afterwards. Run the same four from the repository root before pushing; a check that fails on one OS is fixed on that OS, never skipped in the workflow. shellcheck is one of the gate's own checks (`shellcheck`, on gate step 1), so it runs on both systems and is required with them; the macOS job installs it with Homebrew, and a finding is annotated on its line of the pull request's diff.
 
 ## The Docs step
 
