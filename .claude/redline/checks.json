@@ -7,9 +7,9 @@
   "formatter": null,
   "octane": null,
   "baseline": {
-    "seconds": 78,
-    "date": "2026-10-26",
-    "note": "most of it the guard table (389 rows at about 60 ms each); the background harness waits about 11 s on its slice, limit and grace cases"
+    "seconds": 169,
+    "date": "2026-12-04",
+    "note": "the guard table and the setup test are most of it, about 50 s each, then the GitHub wrapper test at about 30 s; shellcheck takes about 4 s"
   },
   "steps": [
     {
@@ -17,7 +17,21 @@
       "name": "syntax",
       "recorded": 0,
       "title": "Syntax",
-      "cmd": "ls scripts/*.sh | xargs -n1 bash -n && jq -e . hooks/hooks.json >/dev/null"
+      "cmd": "ls scripts/*.sh | xargs -n1 bash -n"
+    },
+    {
+      "step": 1,
+      "name": "hooks",
+      "recorded": 0,
+      "title": "Syntax",
+      "cmd": "jq -e . hooks/hooks.json >/dev/null"
+    },
+    {
+      "step": 1,
+      "name": "shellcheck",
+      "recorded": 0,
+      "title": "Syntax",
+      "cmd": "shellcheck -S warning -f gcc scripts/*.sh tests/*.sh .claude/redline/checks.sh"
     },
     {
       "step": 2,

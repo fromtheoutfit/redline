@@ -20,6 +20,9 @@ const body = `return (async () => { ${src} })()`
 // The reviewer's own instructions, for the checks that pin a verifier rule in both the agent file
 // and the verify prompt (#85).
 const reviewerAgent = fs.readFileSync(path.join(here, '..', 'agents', 'redline-reviewer.md'), 'utf8')
+// The plan approver's instructions, for the rule about a task that moves a file (#164): the checker
+// lists a moved file under its old path and its new one, and the approver's list is what allows them.
+const approverAgent = fs.readFileSync(path.join(here, '..', 'agents', 'redline-plan-approver.md'), 'utf8')
 
 let passed = 0
 const failures = []
@@ -1665,6 +1668,16 @@ function samePrefix(name, first, second, n) {
   check('rules: no rule text reaches a prompt when there are no rules', noKey.calls.every((c) => !c.prompt.includes('ask rule') && !c.prompt.includes('Repository ask rules')), noKey.calls.filter((c) => c.prompt.includes('ask rule')).map((c) => c.label))
   const bad = await go('rules: a malformed rule', { ...baseArgs, askRules: [{ id: 'Bad', when: { paths: ['x'] }, reason: 'r' }] }, plain)
   check('rules: a malformed list stops the launch before any agent runs', !!bad.thrown && bad.thrown.message.includes('args.askRules[0]: id must match [a-z][a-z0-9-]*') && bad.calls.length === 0, [bad.thrown && bad.thrown.message, labels(bad.calls)])
+  // #150: one line means no carriage return and no newline inside the reason. GitHub draws a lone
+  // carriage return as a line break, and the check tested for a newline alone. A reason that only
+  // ends in one is trimmed first, as before.
+  const reasonRule = (reason) => ({ ...baseArgs, askRules: [{ id: 'billing', when: { paths: ['x'] }, reason }] })
+  const lone = await go('rules: a reason holding a lone carriage return', reasonRule('first\rsecond'), plain)
+  check('rules: a reason holding a lone carriage return stops the launch as one holding a newline does', !!lone.thrown && lone.thrown.message.includes("args.askRules[0]: rule 'billing': reason must be one non-empty line") && lone.calls.length === 0, [lone.thrown && lone.thrown.message, labels(lone.calls)])
+  const broken = await go('rules: a reason holding a newline', reasonRule('first\nsecond'), plain)
+  check('rules: a reason holding a newline still stops the launch', !!broken.thrown && broken.thrown.message.includes("rule 'billing': reason must be one non-empty line") && broken.calls.length === 0, [broken.thrown && broken.thrown.message, labels(broken.calls)])
+  const ended = await go('rules: a reason that ends in a carriage return and a newline', reasonRule('one line\r\n'), plain)
+  check('rules: a reason that only ends in a carriage return and a newline still launches', !ended.thrown && ended.calls.length > 0, [ended.thrown && ended.thrown.message, labels(ended.calls)])
 
   // The plan dial: the forced finding is shown with its rule, and an override to fix is refused.
   const planFirst = await go('rules: plan dial', { ...ruleArgs, interrupt: 'plan' }, scenario)
@@ -6348,6 +6361,7 @@ function samePrefix(name, first, second, n) {
 }
 
 check('no prompt of any scenario holds a For the person section or asks for a forThePerson list', forThePerson.length === 0, forThePerson.slice(0, 5))
+check('plan approver: the agent file says a task that moves or renames a file names its old path and its new path (#164)', approverAgent.includes('its old path and its new path'), 'agents/redline-plan-approver.md, point 5 (File scope)')
 check('no shaper prompt of any scenario names decided findings unless the plan approver before it was shown a decision', strayDecidedBlock.length === 0, strayDecidedBlock.slice(0, 5))
 check('no reshape prompt that names decided findings asks an ask for its recommended paths in a clause that covers them too', doubleFilesAsk.length === 0, doubleFilesAsk.slice(0, 5))
 check('every error result of every scenario says in ownCheck whether its stop was the workflow\'s own check of what an agent returned: true for the stops of the sites listed, false for every other', ownWrong.length === 0, [ownWrong.length, ownWrong.slice(0, 5)])

@@ -65,22 +65,34 @@
 #       newer} as version does; exits 1 on a mismatch, a missing marker or a missing section, and
 #       the stderr line says which: run /redline:setup for an older or missing one, update the
 #       plugin for a newer one.
-#   redline-setup.sh config --reviewer <handle> --baseline-seconds <n> [<repoRoot>] [--ask-rules <file>] [--force] [--dry-run]
-#       redline.json from templates/redline.json.example: checker is git-only when the baseline is
-#       over 300 s, else full; checkerStallMs is the baseline times 1.7, rounded up to five minutes,
-#       never below 300000. With a root, writes <repoRoot>/.claude/redline.json. Over an existing
-#       file, updates only checker and checkerStallMs in place (listed under updated) and keeps every
-#       other value, reviewer included, as the person's: each that differs from the template's is
-#       listed under differs and left alone. Exits 1 when checker or checkerStallMs cannot be updated
-#       in place. --force rewrites the whole file from the template.
+#   redline-setup.sh config --reviewer <handle> --baseline-seconds <n> [<repoRoot>] [--checker full|git-only]
+#           [--ask-rules <file>] [--force] [--dry-run]
+#       redline.json from templates/redline.json.example. On a fresh file checker is --checker's
+#       mode, else the one the baseline alone gives: git-only when it is over 300 s, else full.
+#       checkerStallMs is the baseline times 1.7, rounded up to five minutes, never below 300000, in
+#       either mode. With a root, writes <repoRoot>/.claude/redline.json. An existing file is the
+#       record of the checker's mode (#153): a rerun keeps the checker it holds, whoever wrote it,
+#       and only --checker changes it. So over an existing file it updates only checkerStallMs in
+#       place, and checker when --checker names another mode (each listed under updated), and
+#       keeps every other value, reviewer included, as the person's: each that differs from the
+#       template's is listed under differs and left alone. When the kept checker is not the one the
+#       baseline alone gives, kept is {checker: {have, derived}} and one stderr line says so and
+#       names the flag; the exit code stays 0. A file whose checker holds neither mode gets the
+#       baseline's. Exits 1 when checker or checkerStallMs cannot be updated in place, a file with
+#       no checker included, since the update in place never adds a key. On that exit kept is
+#       reported as above, and when it holds checker the stderr line names --force --checker
+#       <the kept mode>, which rewrites the file and keeps the mode; --force alone writes the
+#       baseline's.
+#       --force rewrites the whole file from the template, the checker included.
 #       --ask-rules <file> (#49) is the repository's ask rules as a JSON list of {id, when, reason}
 #       (id [a-z][a-z0-9-]*, unique; when exactly one of {paths: [globs]} or {prose: "<sentence>"};
-#       reason one line; a pattern holds no ! or [): a fresh file carries it as askRules; an existing
-#       file whose askRules differ is rewritten with the list (listed under updated.askRules), one
-#       whose list is equal is left alone. Without the flag an existing askRules is kept, and never
-#       listed under differs; --force without the flag drops it. askRules in the output is the
-#       file's list after the call (null when it has none). A bad list exits 2 naming the rule.
-#       Prints {config, file, existed, changed, written, updated, differs, askRules}.
+#       reason one line, with no carriage return or newline inside it; a pattern holds no ! or [): a
+#       fresh file carries it as askRules; an existing file whose askRules differ is rewritten with
+#       the list (listed under updated.askRules), one whose list is equal is left alone. Without the
+#       flag an existing askRules is kept, and never listed under differs; --force without the flag
+#       drops it. askRules in the output is the file's list after the call (null when it has none).
+#       A bad list exits 2 naming the rule.
+#       Prints {config, file, existed, changed, written, updated, kept, differs, askRules}.
 #   redline-setup.sh suggest-ask-rules <repoRoot>
 #       The ask rules the repository's stack suggests (#49), read off composer.json: craftcms/cms
 #       suggests config/project/** (Craft project config is applied through the control panel),
@@ -92,9 +104,16 @@
 #       the checks (each command as a person types it, a source step unescaped; each var as
 #       ENV=<name>   doc (default value)) and the baseline, the template version line, the stamp
 #       (an existing one is kept, else the TODO placeholder), the template's functions verbatim,
-#       and one run_check per step. Deterministic; nothing is written when the bytes are
-#       unchanged. With --dry-run, nothing is written, not even the target's directory. Prints
-#       {file, written, changed, stampKept, checks, templateVersion}.
+#       and one run_check per entry of steps, in the gate's order. Entries may share a gate step
+#       number, one check per command the step lists (#142): they keep the file's order within the
+#       step, the formatter first. A command is never cut here: for each check whose command holds
+#       && it prints one stderr line saying the command stays one check and, for a step whose parts
+#       are separate commands, how to get one check per command (list each on its own in the gate
+#       step, rerun setup); the formatter and the Octane suite are one command each, so their line
+#       says their parts cannot be checks of their own. It lists the name under joined; the line
+#       changes nothing in checks.sh. Deterministic; nothing is written when the bytes are
+#       unchanged. With --dry-run, nothing is written, not even the target's directory.
+#       Prints {file, written, changed, stampKept, checks, joined, templateVersion}.
 #   redline-setup.sh read-checks <checks.sh>
 #       Read the run_check lines, guards, variables, ALWAYS_ALLOWED (or the allowed list a
 #       hand-written git block hard-codes after 'agent-os/specs/' 'agent-os/standards/') and header
@@ -155,11 +174,14 @@
 #   "octane": {"step": 7, "cmd": "composer test:octane"} | null,
 #   "baseline": {"seconds": 412, "date": "2026-10-20", "note": "..."} | null,
 #   "steps": [{"step": 2, "name": "check", "recorded": 0, "cmd": "composer check", "title": "Check"},
+#             {"step": 3, "name": "tests", "recorded": 0, "cmd": "composer test", "title": "Tests"},
+#             {"step": 3, "name": "browser", "recorded": 0, "cmd": "composer browsertest", "title": "Tests"},
 #             {"step": 6, "name": "env", "recorded": 0, "kind": "base-diff", "source": "...$env_base..."}]}
-# A step's "cmd" is the exact string bash -c runs (quoted for you); "source" is emitted verbatim
-# inside double quotes for a step that must expand a shell variable. "kind": "base-diff" wraps the
-# step in the template's base_ref guard. Every text field is a single line; a var's default holds
-# none of " $ ` \ }, and an alwaysAllowed entry no '.
+# An entry of steps is one check; a gate step that lists several commands has one entry per command,
+# each with the step's number and a name of its own. "cmd" is the exact string bash -c runs (quoted
+# for you); "source" is emitted verbatim inside double quotes for a step that must expand a shell
+# variable. "kind": "base-diff" wraps the step in the template's base_ref guard. Every text field is
+# a single line; a var's default holds none of " $ ` \ }, and an alwaysAllowed entry no '.
 #
 # Exit codes: 0; 1 when a compared file differs without --force (for config, when checker or
 # checkerStallMs cannot be updated in place), a template anchor is missing, the version line or the
@@ -179,7 +201,7 @@ UNATTENDED_HISTORY="$(dirname "$UNATTENDED_TEMPLATE")/history"
 CLAUDE_BIN="${REDLINE_CLAUDE:-claude}"
 
 usage() {
-    echo "usage: redline-setup.sh settings <repoRoot> [--allow <entry>]... [--remove-stale] [--dry-run] | gitignore <repoRoot> [--dry-run] | command <repoRoot> <redline|redline-revise> [--force] [--dry-run] | unattended <shape-spec.md> --gate-steps <m>-<n> --prose-steps <text> --retro-step <n> (--pr-body-standard <name> | --no-pr-body) [--force] [--merge [--pick <n>=ours|theirs]... | --keep] [--dry-run] | unattended --version <shape-spec.md> | config --reviewer <handle> --baseline-seconds <n> [<repoRoot>] [--ask-rules <file>] [--force] [--dry-run] | suggest-ask-rules <repoRoot> | checks <checks.json> <checks.sh> [--dry-run] | read-checks <checks.sh> | version <checks.sh|repoRoot>" >&2
+    echo "usage: redline-setup.sh settings <repoRoot> [--allow <entry>]... [--remove-stale] [--dry-run] | gitignore <repoRoot> [--dry-run] | command <repoRoot> <redline|redline-revise> [--force] [--dry-run] | unattended <shape-spec.md> --gate-steps <m>-<n> --prose-steps <text> --retro-step <n> (--pr-body-standard <name> | --no-pr-body) [--force] [--merge [--pick <n>=ours|theirs]... | --keep] [--dry-run] | unattended --version <shape-spec.md> | config --reviewer <handle> --baseline-seconds <n> [<repoRoot>] [--checker full|git-only] [--ask-rules <file>] [--force] [--dry-run] | suggest-ask-rules <repoRoot> | checks <checks.json> <checks.sh> [--dry-run] | read-checks <checks.sh> | version <checks.sh|repoRoot>" >&2
     exit 2
 }
 die2() { echo "redline-setup: $*" >&2; exit 2; }
@@ -440,8 +462,19 @@ def section_end(ls, enc, i, level):
         j += 1
     return len(ls)
 
+# prose_phrase(p): the sentence for the prose steps. One step is singular, with or without words after
+# its number ("4", "4, the standards retrospective,", "4 and the spec folder check"). It is plural when
+# a second number comes next: after the first number, or after a description a comma opens and the
+# next comma closes, with only marks or one word between, whatever they are ("8 and 9", "8-9", an en
+# dash, "8 through 9", "8, 9 and 10", "4, the standards retrospective, and 5"). Words in parentheses
+# are set aside first. So a number inside the words of one step ("4, the step 3 review,", "4 and the
+# step 3 review", "4 (#154)") or inside a word ("v2") is no second step (#154; #163, R1-9, R2-1).
+NEXT_STEP = r"(?:\W*|\s+[^\W\d_]+\W+)\d+\b"
 def prose_phrase(p):
-    return "Step %s stays as written" % p if re.fullmatch(r"\d+", p) else "Steps %s stay as written" % p
+    m = re.match(r"\d+", p)
+    rest = re.sub(r"\([^)]*\)", "", p[m.end():]) if m else ""
+    one = m and not (re.match(NEXT_STEP, rest) or re.match(r"\s*,[^,]*," + NEXT_STEP, rest))
+    return "Step %s stays as written" % p if one else "Steps %s stay as written" % p
 
 GENERIC = "the repository\x27s standard for agent-written PR descriptions"
 want = {"gateSteps": gate, "proseSteps": prose, "retroStep": int(retro) if retro else None, "prBody": prbody if prbody else False}
@@ -780,7 +813,8 @@ cmd_unattended() {
 # the guard's (rule_fault in redline-guard.sh) and the workflow's, so a person reads one message.
 # It tests what they test: a key's presence, never a non-null value, and the id of an object only
 # (#52, R1-2), matched against the whole string with \A and \z, since jq's $ also matches before a
-# final newline, which the guard's fullmatch and the workflow's /^...$/ refuse (#52, R2-1).
+# final newline, which the guard's fullmatch and the workflow's /^...$/ refuse (#52, R2-1). A reason
+# is one line when, trimmed, it holds no carriage return and no newline (#150).
 ask_rules_fault() {
     local prog
     prog="$(cat <<'JQ'
@@ -794,7 +828,7 @@ if type != "array" then "askRules is not a list" else
       elif ($r.when | has("paths")) and (($r.when.paths | type) != "array" or ($r.when.paths | length) == 0 or ($r.when.paths | any(type != "string" or clean == ""))) then "askRules[\($i + 1)]: rule '\($r.id)': paths must be a non-empty list of non-empty strings"
       elif ($r.when | has("paths")) and ($r.when.paths | any(test("[!\\[]"))) then "askRules[\($i + 1)]: rule '\($r.id)': a path pattern may not hold ! or ["
       elif ($r.when | has("prose")) and (($r.when.prose | type) != "string" or ($r.when.prose | clean) == "") then "askRules[\($i + 1)]: rule '\($r.id)': prose must be a non-empty string"
-      elif ($r.reason | type) != "string" or ($r.reason | clean) == "" or ($r.reason | clean | test("\n")) then "askRules[\($i + 1)]: rule '\($r.id)': reason must be one non-empty line"
+      elif ($r.reason | type) != "string" or ($r.reason | clean) == "" or ($r.reason | clean | test("[\r\n]")) then "askRules[\($i + 1)]: rule '\($r.id)': reason must be one non-empty line"
       else empty end] | first // empty)
 end
 JQ
@@ -803,12 +837,13 @@ JQ
 }
 
 cmd_config() {
-    local reviewer="" seconds="" root="" force=false dry=false rules_file="" rules=""
+    local reviewer="" seconds="" root="" force=false dry=false rules_file="" rules="" chosen=""
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --reviewer) [[ $# -ge 2 ]] || die2 "--reviewer needs a handle"; reviewer="$2"; shift 2 ;;
             --baseline-seconds) [[ $# -ge 2 ]] || die2 "--baseline-seconds needs a number"; seconds="$2"; shift 2 ;;
             --ask-rules) [[ $# -ge 2 ]] || die2 "--ask-rules needs a file"; rules_file="$2"; shift 2 ;;
+            --checker) [[ $# -ge 2 ]] || die2 "--checker needs full or git-only"; chosen="$2"; shift 2 ;;
             --force) force=true; shift ;;
             --dry-run) dry=true; shift ;;
             -*) usage ;;
@@ -818,8 +853,21 @@ cmd_config() {
     reviewer="${reviewer#@}"
     [[ "$reviewer" =~ ^[A-Za-z0-9-]+$ ]] || die2 "--reviewer must be a GitHub login; got '$reviewer'"
     [[ "$seconds" =~ ^[0-9]+$ ]] || die2 "--baseline-seconds must be a non-negative integer; got '$seconds'"
-    local checker=full stall
-    (( seconds > 300 )) && checker=git-only
+    [[ -z "$chosen" || "$chosen" == full || "$chosen" == git-only ]] || die2 "--checker must be full or git-only; got '$chosen'"
+    # The checker's mode (#153). The baseline alone gives one: git-only over five minutes, else full.
+    # That is what a fresh file gets. An existing file is the record of the mode: a rerun keeps
+    # what it holds, whoever wrote it, and --checker is the one way to change a mode it holds. A
+    # value that is neither mode records none and gets the mode the baseline gives (#163, R2-3).
+    local derived=full checker stall have_checker="" kept='{}'
+    (( seconds > 300 )) && derived=git-only
+    checker="${chosen:-$derived}"
+    if [[ -z "$chosen" && "$force" == false && -n "$root" && -f "$root/.claude/redline.json" ]]; then
+        have_checker="$(jq -r '.checker // "" | tostring' "$root/.claude/redline.json" 2>/dev/null || true)"
+        if [[ "$have_checker" == full || "$have_checker" == git-only ]]; then
+            checker="$have_checker"
+            [[ "$checker" == "$derived" ]] || kept="$(jq -cn --arg h "$checker" --arg d "$derived" '{checker: {have: $h, derived: $d}}')"
+        fi
+    fi
     stall=$(( seconds * 1700 ))
     stall=$(( (stall + 299999) / 300000 * 300000 ))
     (( stall < 300000 )) && stall=300000
@@ -838,7 +886,7 @@ cmd_config() {
     fi
     local config; config="$(jq -c . <<<"$content")"
     if [[ -z "$root" ]]; then
-        jq -n --argjson config "$config" '{config: $config, file: null, existed: false, changed: false, written: false, updated: {}, differs: {}, askRules: ($config.askRules // null)}'
+        jq -n --argjson config "$config" '{config: $config, file: null, existed: false, changed: false, written: false, updated: {}, kept: {}, differs: {}, askRules: ($config.askRules // null)}'
         return 0
     fi
     [[ -d "$root" ]] || die2 "$root is not a directory"
@@ -855,17 +903,25 @@ cmd_config() {
             fi
         else
             ask_rules="$(jq -c '.askRules // null' <<<"$have")"
-            # A rerun updates only the two values derived from the baseline, in place, so the file's
-            # formatting and every other value, reviewer included, stay the person's (#12, R1-5).
+            # A rerun updates only the stall window, derived from the baseline, and the checker when
+            # --checker names one or the file holds none of the two modes, in place, so the file's
+            # formatting and every other value, reviewer included, stay the person's (#12, R1-5; #153).
             tmp="$(tmp_beside "$file")"
             sed -e "s/\"checker\": \"[^\"]*\"/\"checker\": \"$checker\"/" \
                 -e "s/\"checkerStallMs\": [0-9]*/\"checkerStallMs\": $stall/" "$file" > "$tmp"
             if ! jq -e --argjson h "$have" --arg c "$checker" --argjson s "$stall" \
                     '. == ($h | .checker = $c | .checkerStallMs = $s)' "$tmp" >/dev/null 2>&1; then
                 rm -f "$tmp"
-                jq -n --argjson config "$config" --arg file "$file" --argjson differs "$differs" \
-                    '{config: $config, file: $file, existed: true, changed: false, written: false, updated: {}, differs: $differs}'
-                echo "redline-setup: $file: checker or checkerStallMs cannot be updated in place; pass --force to rewrite it from the template" >&2
+                jq -n --argjson config "$config" --arg file "$file" --argjson differs "$differs" --argjson kept "$kept" \
+                    '{config: $config, file: $file, existed: true, changed: false, written: false, updated: {}, kept: $kept, differs: $differs}'
+                # The way out is --force, the full reset, which writes the baseline's mode. When the file
+                # holds the other mode, the line names --checker with it, so the rewrite keeps the mode
+                # the file is the record of (#153; #163, R1-10).
+                if [[ "$kept" != '{}' ]]; then
+                    echo "redline-setup: $file: checker or checkerStallMs cannot be updated in place; pass --force --checker $checker to rewrite it from the template keeping checker $checker, the mode this file holds (--force alone writes $derived, the baseline's)" >&2
+                else
+                    echo "redline-setup: $file: checker or checkerStallMs cannot be updated in place; pass --force to rewrite it from the template" >&2
+                fi
                 exit 1
             fi
             updated="$(jq -n --argjson h "$have" --arg c "$checker" --argjson s "$stall" '
@@ -897,8 +953,11 @@ cmd_config() {
         rm -f "$tmp"
     fi
     jq -n --argjson config "$config" --arg file "$file" --argjson existed "$existed" --argjson changed "$changed" \
-        --argjson written "$written" --argjson updated "$updated" --argjson differs "$differs" --argjson rules "$ask_rules" \
-        '{config: $config, file: $file, existed: $existed, changed: $changed, written: $written, updated: $updated, differs: $differs, askRules: $rules}'
+        --argjson written "$written" --argjson updated "$updated" --argjson kept "$kept" --argjson differs "$differs" --argjson rules "$ask_rules" \
+        '{config: $config, file: $file, existed: $existed, changed: $changed, written: $written, updated: $updated, kept: $kept, differs: $differs, askRules: $rules}'
+    if [[ "$kept" != '{}' ]]; then
+        echo "redline-setup: $file: checker stays $checker, the mode this file holds; the baseline alone ($seconds s) would give $derived. Pass --checker $derived to change it" >&2
+    fi
 }
 # config_differs <have> <want>: {<key>: {have, want}} for each top-level key whose values differ.
 # askRules is the person's list, never the template's, so it is never drift (#49).
@@ -1029,15 +1088,34 @@ names = [i["name"] for i in items]
 for n in sorted(set(names)):
     if names.count(n) > 1:
         errors.append("check name %s is used more than once" % n)
+# A gate step number may be used by several checks: one check per command the step lists (#142).
 nums = [i["step"] for i in items]
-for n in sorted(set(nums)):
-    if nums.count(n) > 1:
-        errors.append("gate step %s is used by more than one check" % n)
 if errors:
     for e in errors:
         print("redline-setup: " + e, file=sys.stderr)
     sys.exit(2)
-items.sort(key=lambda i: i["step"])
+# The order of the gate. Within one gate step the formatter comes first and the long-lived suite last;
+# the other checks keep the order checks.json gives them.
+items.sort(key=lambda i: (i["step"], {"formatter": 0, "octane": 2}.get(i["kind"], 1)))
+# A command that holds && is one check, never cut here: its later part may need the shell state
+# the earlier part set (cd sub && npm test). One line says so, and only what holds for the check it
+# names (#163, R1-11, R2-2). A failure at the baseline of a run hides the later parts only of a check
+# that can fail there: never a recorded one, and never the Octane suite, which that baseline does not
+# run. Since the script cannot tell a command that needs its earlier part from separate commands
+# joined by hand, the line says how to get one check per command if the parts are separate, for a
+# step only: checks.json holds one formatter and one Octane suite. The line is built in says, since
+# line is the single-line test above.
+joined = [i for i in items if "&&" in (i["cmd"] if i["cmd"] is not None else i["source"])]
+for i in joined:
+    step_kind = i["kind"] in ("command", "base-diff")
+    says = "redline-setup: check %s (gate step %d) runs one command that holds &&, so it stays one check: a part after one that fails does not run" % (i["name"], i["step"])
+    if step_kind and not i["recorded"]:
+        says += ", and a failure at baseline covers every part"
+    if step_kind:
+        says += ". If its parts are separate commands, not one whose later part needs what the earlier part set (cd frontend && npm test), list each on its own in gate step %d and rerun /redline:setup for one check per command" % i["step"]
+    else:
+        says += ". checks.json holds one %s command, so its parts cannot be checks of their own" % ("formatter" if i["kind"] == "formatter" else "Octane")
+    print(says, file=sys.stderr)
 
 with open(tpl_path, encoding="utf-8") as f:
     tpl = f.read().split("\n")
@@ -1099,15 +1177,17 @@ H += ["#", "# The %s checks, in the gate\x27s order:" % (WORDS[count] if count <
 w = max(len(i["name"]) for i in items)
 for i in items:
     shown = i["cmd"] if i["cmd"] is not None else unq(i["source"])
-    H.append("#   %s  %s  (gate step %d: %s%s)" % (i["name"].ljust(w), shown, i["step"], i["title"], ", recorded" if i["kind"] == "formatter" else ""))
+    # A dash before each name: shellcheck reads a comment whose text begins with the word shellcheck
+    # as one of its own directives, so a check of that name must not open its line.
+    H.append("#   - %s  %s  (gate step %d: %s%s)" % (i["name"].ljust(w), shown, i["step"], i["title"], ", recorded" if i["kind"] == "formatter" else ""))
 if fmt is None:
     H.append("# No formatter, so there is no recorded \"fix\" step.")
 if baseline is None:
     H.append("# Baseline: not recorded yet; /redline:setup records it after the first green run and regenerates this file.")
 else:
-    mode = "git-only" if baseline["seconds"] > 300 else "full"
+    # The header names no mode (#153): the repository chooses it, and .claude/redline.json records it.
     note = (", " + baseline["note"].strip()) if baseline.get("note") else ""
-    H.append("# Baseline on %s: %d seconds%s, so `checker: %s` is the right mode." % (baseline["date"], baseline["seconds"], note, mode))
+    H.append("# Baseline on %s: %d seconds%s. The checker\x27s mode is `checker` in .claude/redline.json." % (baseline["date"], baseline["seconds"], note))
 H += ["#", "# Snapshot: {\"pr\", \"start_sha\", \"round_sha\", \"base_ref\", \"files\": [...], \"plan_paths\": [...]}."]
 extra = "".join(" + " + a for a in allowed)
 H += wrap("Allowed changes are files + plan_paths + agent-os/specs/ + agent-os/standards/%s; anything else that changed since start_sha is unexpected. git.commits lists round_sha..HEAD, the round\x27s own commits, or start_sha..HEAD when the snapshot has no round_sha." % extra)
@@ -1136,7 +1216,7 @@ for i in items:
                   "    tree_state > \"$work/before_fix\"",
                   "    run_check %s 1 \"%s\"" % (i["name"], dq(i["cmd"])),
                   "    tree_state > \"$work/after_fix\"",
-                  "    comm -13 \"$work/before_fix\" \"$work/after_fix\" | cut -d\x27 \x27 -f2- > \"$formatter_touched\""]
+                  "    touched_between \"$work/before_fix\" \"$work/after_fix\" > \"$formatter_touched\""]
     elif i["kind"] == "octane":
         block += ["    # %d. Octane. Only when the workflow asks for it (REDLINE_OCTANE=1)." % i["step"],
                   "    if [[ \"${REDLINE_OCTANE:-0}\" == \"1\" ]]; then",
@@ -1169,7 +1249,7 @@ if not text.endswith("\n"):
     text += "\n"
 with open(out, "w", encoding="utf-8") as f:
     f.write(text)
-print(json.dumps({"checks": [i["name"] for i in items], "stampKept": stamp_kept, "templateVersion": version_line.split()[-1]}))
+print(json.dumps({"checks": [i["name"] for i in items], "joined": [i["name"] for i in joined], "stampKept": stamp_kept, "templateVersion": version_line.split()[-1]}))
 '
 cmd_checks() {
     local pos=() dry=false
@@ -1227,7 +1307,7 @@ cmd_checks() {
         abs="$(cd "$(dirname "$target")" && pwd)/$(basename "$target")"
     fi
     jq --arg file "$abs" --argjson changed "$changed" --argjson written "$written" \
-        '{file: $file, written: $written, changed: $changed, stampKept: .stampKept, checks: .checks, templateVersion: .templateVersion}' <<<"$res"
+        '{file: $file, written: $written, changed: $changed, stampKept: .stampKept, checks: .checks, joined: .joined, templateVersion: .templateVersion}' <<<"$res"
 }
 
 # ---------------------------------------------------------------------------------------------
@@ -1264,7 +1344,9 @@ if m:
     gate_file = m.group(1)
 self_hosted = "See README.md for" in htext
 baseline = None
-m = re.search(r"Baseline on (\d{4}-\d\d-\d\d): (\d+) seconds(?:, (.*?))?, so `checker", htext)
+# The sentence ends "The checker\x27s mode is ..." since #153; a header written before named a mode
+# there (", so `checker: full` is the right mode"), and a file made then is still read.
+m = re.search(r"Baseline on (\d{4}-\d\d-\d\d): (\d+) seconds(?:, (.*?))?(?:, so `checker|\. The checker\x27s mode is `checker`)", htext)
 if m:
     baseline = {"seconds": int(m.group(2)), "date": m.group(1)}
     if m.group(3):
@@ -1323,8 +1405,9 @@ for idx, l in enumerate(lines):
         allowed = re.findall(r"\x27([^\x27]*)\x27|\"([^\"]*)\"|(\S+)", m.group(1))
         allowed = [a or b or c for a, b, c in allowed]
     # A hand-written git block hard-codes its allowed entries after the two fixed ones, where the
-    # template expands ALWAYS_ALLOWED (#18).
-    m = re.match(r"^\s*printf \x27%s\\n\x27 \x27agent-os/specs/\x27 \x27agent-os/standards/\x27(.*)$", l)
+    # template expands ALWAYS_ALLOWED (#18). The line prints one name a line in a file made from a
+    # template before v4, and NUL-terminated names since (#140); both are read.
+    m = re.match(r"^\s*printf \x27%s\\[n0]\x27 \x27agent-os/specs/\x27 \x27agent-os/standards/\x27(.*)$", l)
     if m:
         rest = m.group(1).replace("${ALWAYS_ALLOWED[@]+\"${ALWAYS_ALLOWED[@]}\"}", "")
         hard = [a or b or c for a, b, c in re.findall(r"\x27([^\x27]*)\x27|\"([^\"]*)\"|(\S+)", rest)]

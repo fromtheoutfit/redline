@@ -16,18 +16,20 @@
 #   REDLINE_OCTANE=1   set by the workflow when the approved plan touches app/Providers/,
 #                      bootstrap/ or config/octane.php. Ignored here: no long-lived-process suite.
 #
-# The nine checks, in the gate's order:
-#   syntax      ls scripts/*.sh | xargs -n1 bash -n && jq -e . hooks/hooks.json >/dev/null  (gate step 1: Syntax)
-#   validate    claude plugin validate .  (gate step 2: Manifest)
-#   guard       tests/guard-test.sh  (gate step 3: Guard)
-#   loop        node tests/loop-test.mjs  (gate step 4: Loop)
-#   prefs       tests/prefs-test.sh  (gate step 5: Prefs)
-#   gate        tests/gate-test.sh  (gate step 6: Gate stamp)
-#   setup       tests/setup-test.sh  (gate step 7: Setup)
-#   gh          tests/gh-test.sh  (gate step 8: GitHub wrapper)
-#   background  tests/background-test.sh  (gate step 9: Background)
+# The eleven checks, in the gate's order:
+#   - syntax      ls scripts/*.sh | xargs -n1 bash -n  (gate step 1: Syntax)
+#   - hooks       jq -e . hooks/hooks.json >/dev/null  (gate step 1: Syntax)
+#   - shellcheck  shellcheck -S warning -f gcc scripts/*.sh tests/*.sh .claude/redline/checks.sh  (gate step 1: Syntax)
+#   - validate    claude plugin validate .  (gate step 2: Manifest)
+#   - guard       tests/guard-test.sh  (gate step 3: Guard)
+#   - loop        node tests/loop-test.mjs  (gate step 4: Loop)
+#   - prefs       tests/prefs-test.sh  (gate step 5: Prefs)
+#   - gate        tests/gate-test.sh  (gate step 6: Gate stamp)
+#   - setup       tests/setup-test.sh  (gate step 7: Setup)
+#   - gh          tests/gh-test.sh  (gate step 8: GitHub wrapper)
+#   - background  tests/background-test.sh  (gate step 9: Background)
 # No formatter, so there is no recorded "fix" step.
-# Baseline on 2026-10-26: 78 seconds, most of it the guard table (389 rows at about 60 ms each); the background harness waits about 11 s on its slice, limit and grace cases, so `checker: full` is the right mode.
+# Baseline on 2026-12-04: 169 seconds, the guard table and the setup test are most of it, about 50 s each, then the GitHub wrapper test at about 30 s; shellcheck takes about 4 s. The checker's mode is `checker` in .claude/redline.json.
 #
 # Snapshot: {"pr", "start_sha", "round_sha", "base_ref", "files": [...], "plan_paths": [...]}.
 # Allowed changes are files + plan_paths + agent-os/specs/ + agent-os/standards/; anything else that
@@ -49,8 +51,8 @@
 # from the gate and refuses to run when the two differ, so a gate step added later cannot go
 # unnoticed. After bringing checks.json up to date with a changed gate, regenerate and restamp:
 # scripts/redline-gate.sh stamp .claude/commands/agent-os/shape-spec.md .claude/redline/checks.sh
-# redline-template: checks-template.sh v3
-# redline-gate: .claude/commands/agent-os/shape-spec.md steps 1-9 sha256:2a4cfb6ef327eefd33e026df54730b15c504b125d4b70a4c0ddcb62cdbc0fe0d
+# redline-template: checks-template.sh v4
+# redline-gate: .claude/commands/agent-os/shape-spec.md steps 1-9 sha256:2a7ce1073d546a643119eb6fa112cd436999413340936867453a8eaf6cb4c6a1
 
 set -euo pipefail
 
@@ -191,9 +193,12 @@ plain() {
 
 # run_check <name> <recorded:0|1> <command string>
 # Runs the command through bash -c so composite commands read as one check, and records it
-# for the final pass, which writes its JSON once every check has run.
+# for the final pass, which writes its JSON once every check has run. The name is also the name of
+# the files the check's output is kept in, so one holding anything but letters, digits, an underscore
+# or a hyphen is a usage error (#140): a name with a slash ended the script before its JSON.
 run_check() {
     local name="$1" recorded="$2" cmd="$3" code=0
+    [[ "$name" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "checks.sh: check name '$name' must hold only letters, digits, an underscore or a hyphen" >&2; exit 2; }  # the name rule
     log "running $name"
     set +e
     bash -c "$cmd" >"$work/$name.out.raw" 2>"$work/$name.err.raw" </dev/null
@@ -263,20 +268,35 @@ emit_checks() {
     done < "$checks_ran"
 }
 
+# nul_json: NUL-terminated names on stdin, as git prints them with -z, as one sorted JSON array with
+# no name twice. Every list of paths is read this way and stays JSON from here on (#140): without -z
+# git prints a name holding a byte above 0x7f, a double quote, a backslash or a control character in
+# quoted form, which matches no entry of the allowed list, and a line-based read splits a name at a
+# newline.
+nul_json() { jq -Rs -c 'split("\u0000") | map(select(length > 0)) | unique'; }
+
 # Hash every file that differs from HEAD (modified, added, untracked) so the
-# formatter's touches can be told apart from edits that were already there.
+# formatter's touches can be told apart from edits that were already there. One JSON array of
+# "<hash> <path>" strings, "deleted <path>" for a path that is no file. An entry of git status -z
+# is two status letters, a space and the path. git is asked with --no-renames (#164): it then prints
+# a rename as a deletion and an addition, two entries, and follows no entry with a source field, so
+# a file that was moved is listed under its old path as well as its new one.
 tree_state() {
-    git status --porcelain=v1 -z --untracked-files=all \
-        | tr '\0' '\n' \
-        | sed -n 's/^.. //p' \
-        | sed 's/^.* -> //' \
-        | while IFS= read -r path; do
+    local entry path
+    git status --porcelain=v1 -z --untracked-files=all --no-renames \
+        | while IFS= read -r -d '' entry; do
+            path="${entry:3}"
             if [[ -f "$path" ]]; then
-                printf '%s %s\n' "$(git hash-object "$path")" "$path"
+                printf '%s %s\0' "$(git hash-object -- "$path")" "$path"
             else
-                printf 'deleted %s\n' "$path"
+                printf 'deleted %s\0' "$path"
             fi
-        done | sort
+        done | nul_json
+}
+
+# touched_between <before> <after>: the paths whose state differs between two tree_state reads.
+touched_between() {
+    jq -n -c --slurpfile before "$1" --slurpfile after "$2" '[($after[0] - $before[0])[] | .[(index(" ") + 1):]] | unique'
 }
 
 # The PR's base as a ref that resolves here (the snapshot's base_ref, else origin/HEAD, else
@@ -298,9 +318,6 @@ base_ref() {
         return 1
     fi
 }
-
-# lines_json <file>: the file's lines as one JSON array of strings.
-lines_json() { jq -R . "$1" | jq -s -c .; }
 
 # commits_json <file>: lines of <sha><US><subject>, as git log wrote them, as [{sha, message}].
 commits_json() {
@@ -330,13 +347,19 @@ cut_subjects() {
 }
 
 formatter_touched="$work/formatter_touched"
-: > "$formatter_touched"
+echo '[]' > "$formatter_touched"
 
 if [[ "$mode" != "git-only" ]]; then
     # No formatter: nothing touches a file, so formatter_touched stays empty.
 
     # 1. Syntax.
-    run_check syntax 0 "ls scripts/*.sh | xargs -n1 bash -n && jq -e . hooks/hooks.json >/dev/null"
+    run_check syntax 0 "ls scripts/*.sh | xargs -n1 bash -n"
+
+    # 1. Syntax.
+    run_check hooks 0 "jq -e . hooks/hooks.json >/dev/null"
+
+    # 1. Syntax.
+    run_check shellcheck 0 "shellcheck -S warning -f gcc scripts/*.sh tests/*.sh .claude/redline/checks.sh"
 
     # 2. Manifest.
     run_check validate 0 "claude plugin validate ."
@@ -384,51 +407,43 @@ if [[ "$mode" != "baseline" ]]; then
     log "git block against $start_sha"
 
     # Everything that differs between the start SHA and the working tree,
-    # committed or not, plus untracked files.
+    # committed or not, plus untracked files, each name as it is. A rename is its old path and its
+    # new one (#164): git pairs a deletion with an addition by default and --name-only then names
+    # the pair by its new path alone, so a file moved onto an allowed path left its old path
+    # unchecked. Every git diff and git status of this block is asked with --no-renames.
     {
-        git diff --name-only "$start_sha"
-        git ls-files --others --exclude-standard
-    } | sort -u > "$work/changed"
+        git diff -z --name-only --no-renames "$start_sha"
+        git ls-files -z --others --exclude-standard
+    } | nul_json > "$work/changed.json"
 
     # Allowed = the PR's files + every path the approved plan names (plan_paths, a
     # trailing slash means a prefix) + what every round may touch. "Unexpected" means
     # outside the approved plan.
     {
-        jq -r '.files[]' "$snapshot"
-        jq -r '.plan_paths // [] | .[]' "$snapshot"
-        printf '%s\n' 'agent-os/specs/' 'agent-os/standards/' ${ALWAYS_ALLOWED[@]+"${ALWAYS_ALLOWED[@]}"}
-    } | sed 's#^\./##' | grep -v '^$' | sort -u > "$work/allowed"
+        printf '%s\0' 'agent-os/specs/' 'agent-os/standards/' ${ALWAYS_ALLOWED[@]+"${ALWAYS_ALLOWED[@]}"}
+    } | nul_json > "$work/always.json"
+    jq -c --slurpfile always "$work/always.json" \
+        '[.files[], (.plan_paths // [])[], $always[0][]] | map(select(type == "string") | ltrimstr("./") | select(. != "")) | unique' \
+        "$snapshot" > "$work/allowed.json"
 
-    is_allowed() {
-        local path="$1" entry
-        while IFS= read -r entry; do
-            if [[ "$entry" == */ ]]; then
-                [[ "$path" == "$entry"* ]] && return 0
-            elif [[ "$path" == "$entry" ]]; then
-                return 0
-            fi
-        done < "$work/allowed"
-        return 1
-    }
-
+    # outside_allowed <names.json>: the names no entry of the allowed list covers. An entry that
+    # ends in a slash covers everything under it, any other entry only itself.
     outside_allowed() {
-        local path
-        while IFS= read -r path; do
-            is_allowed "$path" || printf '%s\n' "$path"
-        done
+        jq -c --slurpfile allowed "$work/allowed.json" \
+            '[.[] | select(. as $path | any($allowed[0][]; . as $entry | if ($entry | endswith("/")) then ($path | startswith($entry)) else $path == $entry end) | not)]' "$1"
     }
 
-    outside_allowed < "$work/changed" > "$work/unexpected"
+    outside_allowed "$work/changed.json" > "$work/unexpected.json"
 
     # Work left uncommitted outside agent-os/specs/ (the round's reply files and snapshot live
     # there by design): the checks above ran against it, and the push would leave it behind.
-    tree_state | cut -d' ' -f2- | grep -v '^agent-os/specs/' | sort -u > "$work/uncommitted" || true
+    tree_state | jq -c '[.[] | .[(index(" ") + 1):] | select(startswith("agent-os/specs/") | not)] | unique' > "$work/uncommitted.json"
 
     # Every commit since the start for the kept result and the count; the round's own for stdout.
     git log --format='%H%x1f%s' "$start_sha..HEAD" > "$work/commits_all" || true
     git log --format='%H%x1f%s' "$round_sha..HEAD" | cut_subjects > "$work/commits" || true
 
-    diff_lines="$(git diff --numstat "$start_sha" | awk '{ a += ($1 == "-" ? 0 : $1) + ($2 == "-" ? 0 : $2) } END { print a + 0 }')"
+    diff_lines="$(git diff --numstat --no-renames "$start_sha" | awk '{ a += ($1 == "-" ? 0 : $1) + ($2 == "-" ? 0 : $2) } END { print a + 0 }')"
     # || true: an untracked file cat cannot read (a symlink to a directory) exits xargs 123, and under
     # pipefail that ended the script before its JSON; the readable files are still counted (#50).
     untracked_lines="$(git ls-files --others --exclude-standard -z | xargs -0 cat 2>/dev/null | wc -l | tr -d ' ')" || true
@@ -437,15 +452,10 @@ if [[ "$mode" != "baseline" ]]; then
     if [[ "$mode" == "git-only" ]]; then
         echo null > "$work/formatter.json"
     else
-        outside_allowed < "$formatter_touched" > "$work/formatter_outside"
-        lines_json "$work/formatter_outside" > "$work/formatter.json"
+        outside_allowed "$formatter_touched" > "$work/formatter.json"
     fi
     # The lists go through files: on a pull request of hundreds of files they are past what one
     # command-line argument may carry.
-    lines_json "$work/allowed" > "$work/allowed.json"
-    lines_json "$work/changed" > "$work/changed.json"
-    lines_json "$work/unexpected" > "$work/unexpected.json"
-    lines_json "$work/uncommitted" > "$work/uncommitted.json"
     commits_json "$work/commits_all" > "$work/commits_all.json"
     commits_json "$work/commits" > "$work/commits.json"
 
@@ -464,13 +474,15 @@ if [[ "$mode" != "baseline" ]]; then
         '{start_sha: $start_sha, round_sha: $round_sha, allowed_count: ($allowed[0] | length), changed_count: ($changed[0] | length), unexpected_files: $unexpected[0], uncommitted: $uncommitted[0], commits: $commits[0], commits_count: ($all[0] | length), diff_lines: $diff_lines, formatter_touched_count: ($formatter[0] | if . == null then null else length end)}' \
         > "$work/git.print.json"
 
-    if [[ -s "$work/unexpected" ]]; then
+    unexpected_count="$(jq 'length' "$work/unexpected.json")"
+    uncommitted_count="$(jq 'length' "$work/uncommitted.json")"
+    if [[ $unexpected_count -gt 0 ]]; then
         failed=1
-        log "unexpected files changed: $(wc -l < "$work/unexpected" | tr -d ' ') (git.unexpected_files)"
+        log "unexpected files changed: $unexpected_count (git.unexpected_files)"
     fi
-    if [[ -s "$work/uncommitted" ]]; then
+    if [[ $uncommitted_count -gt 0 ]]; then
         failed=1
-        log "uncommitted changes outside agent-os/specs/: $(wc -l < "$work/uncommitted" | tr -d ' ') (git.uncommitted)"
+        log "uncommitted changes outside agent-os/specs/: $uncommitted_count (git.uncommitted)"
     fi
 fi
 

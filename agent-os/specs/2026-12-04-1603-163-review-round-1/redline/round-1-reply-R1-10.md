@@ -1,0 +1,1 @@
+Redline round 1: fixed in 21d4da9 (redline: R1-10 name the kept checker and --force --checker on the exit that offers --force (#140)). · decided by: redline

@@ -1,0 +1,1 @@
+Redline round 1: fixed in 47d8691 (redline: R1-9 write a prose range as plural whatever joins its numbers (#140)). · decided by: redline

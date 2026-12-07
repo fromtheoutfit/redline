@@ -1,0 +1,126 @@
+{
+  "round": 2,
+  "reviewed": "fix-diff",
+  "range": {
+    "from": "ac67db0f87c227ab495556c2a01d46c4c3096ba4",
+    "to": "76f70c49cd2dd8f1447b19b287315b723606472b"
+  },
+  "summary": "Round 1's fixes do what they set out to do. The exit-1 line now names `--force --checker` with the mode the file holds. The `&&` line's advice is conditional and quoted the same way in the script, the docs and the tests. The Known limits lines and the pinned manifest row state the gaps that were deferred. All three findings are low-severity nits in setup's messages and docs: R1-9's broader plural test now also reads a number inside a step's description as a second step, the `&&` advice reaches a formatter and Octane command that checks.json cannot split, and two docs still say a rerun never touches the checker. This repository has no scheduled commands or queued jobs, so there is no overlap to report.",
+  "findings": [
+    {
+      "id": "R2-1",
+      "file": "scripts/redline-setup.sh",
+      "line": 471,
+      "side": "RIGHT",
+      "category": "nit",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "prose_phrase now writes a step whose description holds a number as plural",
+      "description": "R1-9's fix makes `prose_phrase` plural when `\\b\\d+\\b` matches anywhere after the first number (line 471). A standalone number inside a single step's description now counts as a second step. So `--prose-steps \"4, the standards retrospective (#154),\"` or `\"4, the step 3 review,\"` is written \"Steps 4, ... stay as written\". Before the fix, the old test `\\d+\\s*(?:,|-|and\\b|to\\b)\\s*\\d` wrote both as singular, because no digit follows the first number's separator. The skill tells the person to pass one step with its description in this form (skills/setup/SKILL.md:129). Round 1's table (shape.md 157-165) has `4, the v2 check` (a digit inside a word) and no description holding a standalone number, so the fix did not consider this case. I traced it from Python's `\\b` rules: `#` and a space are non-word characters, so `154` and `3` each match as whole numbers. I could not run it because the reviewer role is refused both python3 and `redline-setup.sh`. It needs a hand-typed description that contains a number, and the cost is the grammar of one generated sentence.",
+      "proposedFix": "Count a later number as a second step only when it is not inside the description: for example plural when the text after the first number starts a list (a separator or a word such as and, or, to, through, then a number), or when a number follows the last comma-closed description. Keep the R1-9 cases and add singular cases for `4, the standards retrospective (#154),` and `4, the step 3 review,`.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": true,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": "",
+      "sameClassAs": [
+        "R1-9"
+      ]
+    },
+    {
+      "id": "R2-2",
+      "file": "scripts/redline-setup.sh",
+      "line": 1098,
+      "side": "RIGHT",
+      "category": "nit",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "&& line advises splitting a formatter or Octane command checks.json cannot split",
+      "description": "`joined` (line 1098) holds every item whose command contains `&&`, and that includes the formatter (appended as kind `formatter` at 1074) and the Octane suite (kind `octane`, name fixed as `octane`, at 1080). Line 1100 prints the same advice for both: list each part on its own in the gate step and rerun setup for one check per command. checks.json holds a single `formatter` object and a single `octane` object (lines 1067-1080), so neither can become two checks of its kind. A second formatter part can only be an ordinary step, which is generated outside the `tree_state`/`touched_between` wrapper (1198-1201). A second Octane part can only be an ordinary step that runs on every check, not behind `REDLINE_OCTANE` (1204-1206). The line also says \"a failure at baseline covers every part\", which does not apply to a formatter, since it is recorded and never fails the run. The skill repeats the line to the person as it is (skills/setup/SKILL.md step 3). I traced this through the generator; the reviewer role cannot run `redline-setup.sh checks`. It needs a formatter or Octane command written with `&&`, for example `vendor/bin/rector process && vendor/bin/pint`. R1-11 fixed the line's advice for a command whose parts share shell state, and that fix's conditional wording does not cover these two kinds.",
+      "proposedFix": "Leave formatter and octane items out of the advice, or give them their own line that says the command stays one check and does not suggest splitting. For example, build `joined` from `i[\"kind\"] in (\"command\", \"base-diff\")` and print a shorter line for the others. Add a setup case for a formatter and an Octane command holding `&&`.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": "",
+      "sameClassAs": [
+        "R1-11"
+      ]
+    },
+    {
+      "id": "R2-3",
+      "file": "skills/setup/SKILL.md",
+      "line": 109,
+      "side": "RIGHT",
+      "category": "nit",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "Skill and setup doc say a rerun never touches checker; it replaces neither-mode values",
+      "description": "skills/setup/SKILL.md:109 says a `config` rerun \"updates only `checkerStallMs` and ... `askRules`, and keeps every other value, the reviewer and the checker's mode included\". docs/setup.md:85 says a rerun \"updates only the stall window\". When the file's `checker` holds neither `full` nor `git-only`, `cmd_config` does not take the keep branch (lines 858-864), so `checker` stays `$derived`. The in-place sed (904-905) then replaces it, and `updated.checker` lists the change. The script header, as R1-8's fix worded it (lines 80-81: \"A file whose checker holds neither mode gets the baseline's\"), and setup case C10 (tests/setup-test.sh, `sometimes->full|true`) both pin this. In that case the skill's text, which the model follows when it explains the dry run, contradicts the `updated` it shows. R1-8's fix corrected the header and docs/scripts.md but not these two sentences. It needs a hand-written checker value other than the two modes.",
+      "proposedFix": "In skills/setup/SKILL.md:109 and docs/setup.md:85, add that a rerun also writes the baseline's mode over a `checker` that holds neither `full` nor `git-only`, and lists it under `updated`.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": "",
+      "sameClassAs": [
+        "R1-8"
+      ]
+    }
+  ],
+  "coverage": {
+    "head": "76f70c49cd2dd8f1447b19b287315b723606472b",
+    "candidates": 3,
+    "counts": {
+      "verified": 2,
+      "unconfirmed": 0,
+      "refuted": 1,
+      "duplicate": 0,
+      "settled": 0,
+      "known": 0
+    },
+    "accounting": [
+      {
+        "index": 1,
+        "outcome": "refuted",
+        "ref": "Claim: after `--checker` plus an exit 1, following the line's `pass --force` writes the baseline's mode instead of the one asked for. Evidence: `pass --force` adds the flag to the call that already carries `--checker`, and with both flags `checker=\"${chosen:-$derived}\"` (scripts/redline-setup.sh:857) is the chosen mode, which the `--force` write uses (869-871, 939-942). The skill puts `--checker` on the call (skills/setup/SKILL.md:109) and offers `--force` on it. The mode is lost only if the person drops `--checker`, which the line and the skill never advise."
+      },
+      {
+        "index": 2,
+        "outcome": "verified",
+        "ref": "R2-2"
+      },
+      {
+        "index": 3,
+        "outcome": "verified",
+        "ref": "R2-3"
+      }
+    ],
+    "list": [
+      {
+        "index": 1,
+        "file": "scripts/redline-setup.sh",
+        "line": 917,
+        "summary": "When a person asks for a mode with `--checker` and the file can't be updated in place, the exit-1 line says only `pass --force`, but `--force` without `--checker` writes the baseline's mode, so the mode they asked for is quietly replaced. In `cmd_config`, `kept` is only filled in when `--checker` was not given, so this branch always prints the bare `--force` advice, and the setup skill's exit-1 rule (offer `--force`, or `--force --checker` only when `kept` holds `checker`) offers the same. This is the same gap R1-10 closed for a mode kept from the file, here for a mode the person chose. Fix: when `chosen` is set, name `--force --checker $chosen` in the line (or report the chosen mode in the JSON), and have the skill keep `--checker` when it offers `--force`.",
+        "failure_scenario": "Ran in a scratch repo: a compact one-line `.claude/redline.json` holding `\"checker\":\"full\"`, then `config --reviewer sam --baseline-seconds 29 <root> --checker git-only`. It exits 1 with `kept: {}` and `pass --force to rewrite it from the template`. Running `config ... --force` as advised writes `checker: full`, not the `git-only` asked for, and nothing says so. In the other direction (asking for `full` over a 300 s baseline) the result is `git-only`, the case #153 was filed to prevent."
+      },
+      {
+        "index": 2,
+        "file": "scripts/redline-setup.sh",
+        "line": 1098,
+        "summary": "The `&&` line tells the person to list each part on its own in the gate step and rerun setup for one check per command, but it also fires for the formatter and the Octane check, which `checks.json` can only hold as one command each, so the advice can't be followed. `joined` scans every item, `kind: formatter` and `kind: octane` included. The formatter is one `formatter` object whose touched files are tracked by the `tree_state` wrapper; Octane is one `octane` object whose name is fixed as `octane`. The line's 'a failure at baseline covers every part' also doesn't apply to the formatter, which never fails the run. Fix: skip formatter and Octane items when building `joined`, or give them their own line that doesn't suggest splitting.",
+        "failure_scenario": "Ran `redline-setup.sh checks` on a `checks.json` with formatter `vendor/bin/rector process && vendor/bin/pint` and octane `composer test:octane && composer test:queue`. Both get the line and both show up under `joined`. A person who follows it ends up with one formatter plus an ordinary `recorded: 1` step whose touched files never reach `formatter_touched_count`, or with an Octane command setup can't represent."
+      },
+      {
+        "index": 3,
+        "file": "skills/setup/SKILL.md",
+        "line": 109,
+        "summary": "The skill says a `config` rerun updates only `checkerStallMs` (and `askRules`) and keeps the checker's mode, but a file whose `checker` holds neither `full` nor `git-only` has it replaced in place by the baseline's mode. The script header, as R1-8 corrected it, and setup case C10 (`sometimes->full`) both say so. `docs/setup.md` line 85 makes the same claim ('updates only the stall window'). R1-8's sweep searched for 'or absent' and 'neither mode', so it didn't find these two sentences. Fix: add 'and `checker` when the file holds neither mode' to both.",
+        "failure_scenario": "A `redline.json` with `\"checker\": \"sometimes\"` and a rerun at 29 s: the script lists `updated.checker` `sometimes->full` and writes it, while the skill text the model follows says the rerun never touches the checker. Its explanation of what changed is then wrong."
+      }
+    ]
+  }
+}
