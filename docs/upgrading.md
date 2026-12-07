@@ -111,6 +111,7 @@ A reply or a comment posted by hand is marked when it goes through `redline-gh.s
 **What the rerun writes.** It regenerates `checks.sh` from the repository's `checks.json` and shows the diff before writing:
 
 - the git block reads every list of names from git with `-z`, so a file whose name git quotes (a non-ASCII character, a double quote, a backslash, a tab, a newline) is matched against the allowed list and printed as it is. A v3 file reports such a file as unexpected on every round, though the pull request changed it ([contract.md](contract.md), "Output contract");
+- the git block reads a rename as its old path and its new one: every `git diff` and `git status` it runs carries `--no-renames` (#164). A v3 file names a rename by its new path alone, so a commit or a staged change that moves a file from outside the allowed list onto an allowed path (under `agent-os/specs/`, say) passes with its old path unchecked, and its `diff_lines` counts an unchanged move as no lines. With v4 a round whose plan moves a file passes only when the plan names both paths;
 - in the header, each check's line opens with a dash, and the baseline sentence reads `Baseline on <date>: <n> seconds[, <note>]. The checker's mode is `checker` in .claude/redline.json.` It no longer names a mode, since the file holds it;
 - a check written into `checks.sh` by hand whose name holds anything but letters, digits, an underscore or a hyphen now ends the script with exit 2 and one line saying so. A name setup wrote never does.
 

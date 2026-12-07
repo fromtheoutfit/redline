@@ -278,14 +278,14 @@ nul_json() { jq -Rs -c 'split("\u0000") | map(select(length > 0)) | unique'; }
 # Hash every file that differs from HEAD (modified, added, untracked) so the
 # formatter's touches can be told apart from edits that were already there. One JSON array of
 # "<hash> <path>" strings, "deleted <path>" for a path that is no file. An entry of git status -z
-# is two status letters, a space and the path; a rename or a copy is followed by its source as a
-# field of its own, which is read and dropped, so the entry's path is the destination.
+# is two status letters, a space and the path. git is asked with --no-renames (#164): it then prints
+# a rename as a deletion and an addition, two entries, and follows no entry with a source field, so
+# a file that was moved is listed under its old path as well as its new one.
 tree_state() {
     local entry path
-    git status --porcelain=v1 -z --untracked-files=all \
+    git status --porcelain=v1 -z --untracked-files=all --no-renames \
         | while IFS= read -r -d '' entry; do
             path="${entry:3}"
-            case "${entry:0:2}" in *R*|*C*) IFS= read -r -d '' entry || true ;; esac  # a rename's source
             if [[ -f "$path" ]]; then
                 printf '%s %s\0' "$(git hash-object -- "$path")" "$path"
             else
@@ -396,9 +396,12 @@ if [[ "$mode" != "baseline" ]]; then
     log "git block against $start_sha"
 
     # Everything that differs between the start SHA and the working tree,
-    # committed or not, plus untracked files, each name as it is.
+    # committed or not, plus untracked files, each name as it is. A rename is its old path and its
+    # new one (#164): git pairs a deletion with an addition by default and --name-only then names
+    # the pair by its new path alone, so a file moved onto an allowed path left its old path
+    # unchecked. Every git diff and git status of this block is asked with --no-renames.
     {
-        git diff -z --name-only "$start_sha"
+        git diff -z --name-only --no-renames "$start_sha"
         git ls-files -z --others --exclude-standard
     } | nul_json > "$work/changed.json"
 
@@ -429,7 +432,7 @@ if [[ "$mode" != "baseline" ]]; then
     git log --format='%H%x1f%s' "$start_sha..HEAD" > "$work/commits_all" || true
     git log --format='%H%x1f%s' "$round_sha..HEAD" | cut_subjects > "$work/commits" || true
 
-    diff_lines="$(git diff --numstat "$start_sha" | awk '{ a += ($1 == "-" ? 0 : $1) + ($2 == "-" ? 0 : $2) } END { print a + 0 }')"
+    diff_lines="$(git diff --numstat --no-renames "$start_sha" | awk '{ a += ($1 == "-" ? 0 : $1) + ($2 == "-" ? 0 : $2) } END { print a + 0 }')"
     # || true: an untracked file cat cannot read (a symlink to a directory) exits xargs 123, and under
     # pipefail that ended the script before its JSON; the readable files are still counted (#50).
     untracked_lines="$(git ls-files --others --exclude-standard -z | xargs -0 cat 2>/dev/null | wc -l | tr -d ' ')" || true

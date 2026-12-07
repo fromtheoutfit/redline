@@ -817,12 +817,16 @@ nrepo
 bgit "$NR" mv "ab c.md" docs/moved.md
 nsnap "$(jnames "ab c.md" docs/moved.md)" '[]'
 brun "$NR" "$NC" --git-only "$WORK/names.json"
-[[ "$(ngit uncommitted)" == '["docs/moved.md"]' ]] && ok "names: a staged rename is listed by its destination alone, whatever its source is called" || bad "names: a staged rename is listed by its destination alone, whatever its source is called" "$(ngit uncommitted)"
-# The same case against a template that does not read a rename's source: the source is taken for an entry.
-grep -v '# a rename.s source' "$TEMPLATE" > "$WORK/norename-template.sh"
+# This case and the one after it pinned a staged rename by its destination alone (#140); they were
+# rewritten for #164, which reads a rename as its old path and its new one.
+[[ "$(ngit uncommitted)" == '["ab c.md","docs/moved.md"]' ]] && ok "names: a staged rename is listed by its old path and its new one, each as it is named (#164)" || bad "names: a staged rename is listed by its old path and its new one, each as it is named (#164)" "$(ngit uncommitted)"
+# The same case against a template that asks git status without --no-renames: git then follows the
+# entry with the rename's source as a field of its own, which is read as an entry and cut at its
+# fourth character.
+sed 's/--untracked-files=all --no-renames/--untracked-files=all/' "$TEMPLATE" > "$WORK/norename-template.sh"
 REDLINE_TEMPLATE="$WORK/norename-template.sh" "$SETUP" checks "$WORK/scratch-pass.json" "$WORK/norename.sh" >/dev/null 2>&1
 brun "$NR" "$WORK/norename.sh" --git-only "$WORK/names.json"
-[[ "$(ngit 'uncommitted | length')" == "2" ]] && ok "names, with the source read taken off the template: the rename's source is listed as an entry" || bad "names, with the source read taken off the template: the rename's source is listed as an entry" "$(ngit uncommitted)"
+[[ "$(ngit uncommitted)" == '["c.md","docs/moved.md"]' ]] && ok "names, with --no-renames taken off the template's git status: the rename's source is read as an entry and cut" || bad "names, with --no-renames taken off the template's git status: the rename's source is read as an entry and cut" "$(ngit uncommitted)"
 # The formatter's list: what it touched outside the allowed list, each name as it is.
 jq -n --arg cmd "printf y >> '$ACCENT'; printf y >> docs/plain.md" '{repo: "a scratch repository", gateFile: "gate.md", baseline: {seconds: 1, date: "2026-12-04"}, formatter: {step: 1, name: "fix", cmd: $cmd}, steps: [{step: 2, name: "passes", recorded: 0, cmd: "echo fine"}]}' > "$WORK/names-fmt.json"
 nrepo "$WORK/names-fmt.json"
@@ -840,6 +844,99 @@ printf '{}\n' > "$NR/$HANDFIX"; bgit "$NR" add -A; bgit "$NR" commit -q -m "Fix 
 nsnap '[]' '[]'
 brun "$NR" "$NC" --git-only "$WORK/names.json"
 [[ "$(jq -c '.git.unexpected_files' <<<"$BOUT" 2>/dev/null)" == "$(jnames "$HANDFIX")" ]] && ok "names: a hand fix whose name git would quote is listed as run check lists it, the name itself" || bad "names: a hand fix whose name git would quote is listed as run check lists it, the name itself" "$(ngit unexpected_files)"
+
+echo "# checks: the git block reads a rename as its two paths (#164)"
+# git pairs a deletion with an addition by default, and git diff --name-only and git status then name
+# the pair by its new path alone, so a file moved onto an allowed path left its old path unchecked
+# (#163, R1-4 and R1-3). Every git diff and git status of the block is asked with --no-renames: a
+# rename is its old path and its new one in the changed files, in uncommitted and in what the
+# formatter touched, and diff_lines counts both sides whatever diff.renames holds.
+# rtwin <name> <sed expression>: a checks.sh generated from the template with one clause taken off.
+rtwin() {
+    sed "$2" "$TEMPLATE" > "$WORK/$1-template.sh"
+    REDLINE_TEMPLATE="$WORK/$1-template.sh" "$SETUP" checks "$WORK/scratch-pass.json" "$WORK/$1.sh" >/dev/null 2>&1
+}
+rtwin renames-diff 's/git diff -z --name-only --no-renames/git diff -z --name-only/'
+rtwin renames-status 's/--untracked-files=all --no-renames/--untracked-files=all/'
+rtwin renames-numstat 's/git diff --numstat --no-renames/git diff --numstat/'
+# A committed move from outside the allowed list into agent-os/specs/, which every round may change.
+nrepo
+mkdir -p "$NR/agent-os/specs/x"
+bgit "$NR" mv "ab c.md" agent-os/specs/x/moved.md; bgit "$NR" commit -q -m "redline: R1-1 move a file into the spec folder (#164)"
+nsnap '[]' '[]'
+brun "$NR" "$NC" --git-only "$WORK/names.json"
+[[ "$BCODE" == "1" && "$(ngit unexpected_files)" == '["ab c.md"]' ]] && ok "renames: a committed move from outside the list into agent-os/specs/ is unexpected by its old path (#164)" || bad "renames: a committed move from outside the list into agent-os/specs/ is unexpected by its old path (#164)" "exit $BCODE: $(ngit unexpected_files)"
+brun "$NR" "$WORK/renames-diff.sh" --git-only "$WORK/names.json"
+[[ "$BCODE" == "0" && "$(ngit unexpected_files)" == "[]" ]] && ok "renames, with --no-renames taken off the template's git diff --name-only: the move passes, its old path unread" || bad "renames, with --no-renames taken off the template's git diff --name-only: the move passes, its old path unread" "exit $BCODE: $(ngit unexpected_files)"
+# The neighbour: the same move of a file the pull request changed.
+nsnap "$(jnames "ab c.md")" '[]'
+brun "$NR" "$NC" --git-only "$WORK/names.json"
+[[ "$BCODE" == "0" && "$(ngit unexpected_files)" == "[]" ]] && ok "renames: the same move of an allowed file passes" || bad "renames: the same move of an allowed file passes" "exit $BCODE: $(ngit unexpected_files)"
+# A repository that turns rename detection off prints the same lists: the flag, not the setting, decides.
+bgit "$NR" config diff.renames false
+nsnap '[]' '[]'
+brun "$NR" "$NC" --git-only "$WORK/names.json"
+[[ "$BCODE" == "1" && "$(ngit unexpected_files)" == '["ab c.md"]' ]] && ok "renames: a repository with diff.renames false prints the same list" || bad "renames: a repository with diff.renames false prints the same list" "exit $BCODE: $(ngit unexpected_files)"
+# A plan that moves a file names both its paths: the new one alone leaves the old one unexpected.
+nrepo
+bgit "$NR" mv "ab c.md" docs/moved.md; bgit "$NR" commit -q -m "redline: R1-1 move a file (#164)"
+nsnap '[]' "$(jnames docs/moved.md)"
+brun "$NR" "$NC" --git-only "$WORK/names.json"
+[[ "$BCODE" == "1" && "$(ngit unexpected_files)" == '["ab c.md"]' ]] && ok "renames: a plan that names a move's new path alone leaves its old path unexpected (#164)" || bad "renames: a plan that names a move's new path alone leaves its old path unexpected (#164)" "exit $BCODE: $(ngit unexpected_files)"
+nsnap '[]' "$(jnames "ab c.md" docs/moved.md)"
+brun "$NR" "$NC" --git-only "$WORK/names.json"
+[[ "$BCODE" == "0" && "$(ngit unexpected_files)" == "[]" ]] && ok "renames: a plan that names both paths of a move passes" || bad "renames: a plan that names both paths of a move passes" "exit $BCODE: $(ngit unexpected_files)"
+# A staged, uncommitted move into agent-os/specs/, which uncommitted leaves out: the old path is not there.
+nrepo
+mkdir -p "$NR/agent-os/specs/x"
+bgit "$NR" mv "ab c.md" agent-os/specs/x/moved.md
+nsnap '[]' '[]'
+brun "$NR" "$NC" --git-only "$WORK/names.json"
+[[ "$BCODE" == "1" && "$(ngit uncommitted)" == '["ab c.md"]' && "$(ngit unexpected_files)" == '["ab c.md"]' ]] && ok "renames: a staged move into agent-os/specs/ lists its old path under uncommitted and under unexpected_files (#164)" || bad "renames: a staged move into agent-os/specs/ lists its old path under uncommitted and under unexpected_files (#164)" "exit $BCODE: $(ngit uncommitted) $(ngit unexpected_files)"
+brun "$NR" "$WORK/renames-status.sh" --git-only "$WORK/names.json"
+[[ "$(ngit uncommitted)" == '["c.md"]' ]] && ok "renames, with --no-renames taken off the template's git status: uncommitted does not name the old path" || bad "renames, with --no-renames taken off the template's git status: uncommitted does not name the old path" "$(ngit uncommitted)"
+# The neighbour: a staged copy leaves its source as it was, so nothing outside agent-os/specs/ changed.
+nrepo
+mkdir -p "$NR/agent-os/specs/x"
+cp "$NR/ab c.md" "$NR/agent-os/specs/x/copy.md"; bgit "$NR" add -A
+nsnap '[]' '[]'
+brun "$NR" "$NC" --git-only "$WORK/names.json"
+[[ "$BCODE" == "0" && "$(ngit uncommitted)" == "[]" && "$(ngit unexpected_files)" == "[]" ]] && ok "renames: a staged copy into agent-os/specs/ lists nothing" || bad "renames: a staged copy into agent-os/specs/ lists nothing" "exit $BCODE: $(ngit uncommitted) $(ngit unexpected_files)"
+# diff_lines counts a move as the lines it removed and the lines it added.
+nrepo
+printf 'a\nb\nc\n' > "$NR/docs/three.md"; bgit "$NR" add -A; bgit "$NR" commit -q -m "three lines"
+NS="$(git -C "$NR" rev-parse HEAD)"
+bgit "$NR" mv docs/three.md docs/moved.md; bgit "$NR" commit -q -m "redline: R1-1 move three lines (#164)"
+nsnap "$(jnames docs/three.md docs/moved.md)" '[]'
+brun "$NR" "$NC" --git-only "$WORK/names.json"
+[[ "$BCODE" == "0" && "$(ngit diff_lines)" == "6" ]] && ok "renames: diff_lines counts a move of three lines as six (#164)" || bad "renames: diff_lines counts a move of three lines as six (#164)" "exit $BCODE: $(ngit diff_lines)"
+brun "$NR" "$WORK/renames-numstat.sh" --git-only "$WORK/names.json"
+[[ "$(ngit diff_lines)" == "0" ]] && ok "renames, with --no-renames taken off the template's git diff --numstat: the move counts no line" || bad "renames, with --no-renames taken off the template's git diff --numstat: the move counts no line" "$(ngit diff_lines)"
+bgit "$NR" config diff.renames false
+brun "$NR" "$NC" --git-only "$WORK/names.json"
+[[ "$(ngit diff_lines)" == "6" ]] && ok "renames: diff_lines is the same in a repository with diff.renames false" || bad "renames: diff_lines is the same in a repository with diff.renames false" "$(ngit diff_lines)"
+# The neighbour: an edit with no move counts as before.
+nrepo
+printf 'l\n' >> "$NR/ab c.md"; bgit "$NR" add -A; bgit "$NR" commit -q -m "redline: R1-1 one more line (#164)"
+nsnap "$(jnames "ab c.md")" '[]'
+brun "$NR" "$NC" --git-only "$WORK/names.json"
+[[ "$BCODE" == "0" && "$(ngit diff_lines)" == "1" ]] && ok "renames: an edit with no move counts its one line, as before" || bad "renames: an edit with no move counts its one line, as before" "exit $BCODE: $(ngit diff_lines)"
+# What the formatter touched: a formatter that moves a file touched both its paths.
+jq -n --arg cmd "git mv 'ab c.md' docs/moved.md" '{repo: "a scratch repository", gateFile: "gate.md", baseline: {seconds: 1, date: "2026-12-07"}, formatter: {step: 1, name: "fix", cmd: $cmd}, steps: [{step: 2, name: "passes", recorded: 0, cmd: "echo fine"}]}' > "$WORK/renames-fmt.json"
+nrepo "$WORK/renames-fmt.json"
+nsnap '[]' '[]'
+brun "$NR" "$NC" "$WORK/names.json"
+[[ "$(ngit formatter_touched_count)" == "2" && "$(jq -a -c '.result.git.formatter_touched_outside_pr' "$(jq -r '.kept' <<<"$BOUT" 2>/dev/null)" 2>/dev/null)" == '["ab c.md","docs/moved.md"]' ]] && ok "renames: a file the formatter moved is counted and kept under both its paths (#164)" || bad "renames: a file the formatter moved is counted and kept under both its paths (#164)" "$(ngit formatter_touched_count) $(jq -a -c '.result.git.formatter_touched_outside_pr' "$(jq -r '.kept' <<<"$BOUT" 2>/dev/null)" 2>/dev/null)"
+# A hand commit that renames a file under .claude/: redline-prefs.sh run check lists both its names
+# (tests/prefs-test.sh), and the workflow excuses an entry of unexpected_files by exact string against
+# that list. The gate's side of the comparison: both names, each as it is.
+nrepo
+printf '{}\n' > "$NR/.claude/gate.json"; bgit "$NR" add -A; bgit "$NR" commit -q -m "a config file"
+NS="$(git -C "$NR" rev-parse HEAD)"
+bgit "$NR" mv .claude/gate.json .claude/renamed.json; bgit "$NR" commit -q -m "Rename the config by hand"
+nsnap '[]' '[]'
+brun "$NR" "$NC" --git-only "$WORK/names.json"
+[[ "$(ngit unexpected_files)" == '[".claude/gate.json",".claude/renamed.json"]' ]] && ok "renames: a hand rename under .claude/ is listed by both its names, as run check lists it (#164)" || bad "renames: a hand rename under .claude/ is listed by both its names, as run check lists it (#164)" "$(ngit unexpected_files)"
 
 echo "# checks: a check's name is the name of the files its output is kept in"
 # The generator takes [a-z][a-z0-9-]* only; a hand-written line can hold anything. A name with a slash
