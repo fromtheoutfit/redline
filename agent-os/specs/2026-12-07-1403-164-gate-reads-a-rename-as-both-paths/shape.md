@@ -67,6 +67,16 @@ Finish's record-status prompt in `workflows/redline-loop.js` has the GitHub agen
 
 On the second line the agent would return `a.md -> b.md` as one path, and the record commit would be handed a path that does not exist. Declined: it needs someone to stage a rename of the run's own record files by hand before Finish, no Redline role renames them, and it fails closed at Finish with nothing on GitHub lost. No change, nothing pinned, no draft.
 
+### Where the build differs from the plan
+
+- **Task 2 touches `docs/running.md` as well as `docs/scripts.md`.** The resume paragraph lists what `run check` refuses; one sentence there says a renamed or moved file counts under both its paths.
+- **Task 2 has one more neighbour:** a staged copy into the run's folder passes with the copy alone.
+- **Task 3 has one more case:** a file the formatter moved is counted and kept under both its paths. Table A has that row as fixed, and nothing else pinned it.
+- **Task 3, README:** the Known limits bullet's lead-in now reads "check names have a gap", since one line is left under it. R1-2's line is unchanged.
+- **Task 4 touches `docs/upgrading.md` as well as `docs/contract.md`.** The v4 bullet Task 3 added ends by saying the plan approver asks every such task for both paths; the clause was held back from Task 3's commit, where it was not yet true.
+- **Task 5, the comparison with the standard.** Round 1's line equals the standard's line as it reads now. Round 2's line is an excerpt that ends in `[...]`, so it cannot equal the whole line; its text before the `[...]` is the opening of the standard's line, character for character.
+- **The reply drafts name three commits for R1-4** (`run check` and `run drift`, the template, the plan approver), since the finding's class was closed across them, and one for R1-3 (the template). The plan said "Task 3's commit".
+
 ### Version kept on purpose (decision 4)
 
 The template's version line stays `v4` and the plugin stays 0.6.0, though the change is below the template's header. #164's "Bump the template's version line" is not done. No repository has received v4, measured on 2026-12-07:
@@ -76,6 +86,44 @@ The template's version line stays `v4` and the plugin stays 0.6.0, though the ch
 - every cached release (0.2.0 to 0.5.4) and the marketplace copy hold a v3 template or older; the newest tag is `redline--v0.5.4`.
 
 Nothing outside this branch holds a v4 `checks.sh`, so nothing was put to @michaelfromtheoutfit.
+
+### Standards retrospective (gate step 12)
+
+What the spec taught, checked against `agent-os/standards/`.
+
+**Already in a standard.**
+
+- Red before green, and a pin that already held is written with the others and tied to its clause: `testing/tests.md` (the bug-fix bullet, #54 and #99).
+- A changed surface gains a case and a neighbour in the same commit: `testing/tests.md`.
+- A list of paths is read with `-z`, and the rule is applied to every read of a script at once, each run with a real file: `scripts/bash-conventions.md`, the paths bullet (#137).
+- An invisible character is written as its escape, and a tool call decodes a typed one: `testing/tests.md` (#87). `standards.md` here was built by concatenating the files, and decision 8's fix went through a perl pass.
+- Each touched plugin file names its docs section and commit: `process/docs-gate.md`.
+- A version kept on purpose is recorded in the spec: `process/release.md`, the first bullet.
+- Counts go in As built: they are in `plan.md`.
+
+No pattern was used that the standards do not describe.
+
+**Edits, put to @michaelfromtheoutfit on 2026-12-07 and answered "Apply all five".** Applied as drafted, in their own commit.
+
+1. `scripts/bash-conventions.md`, the paths bullet (line 31), which is now wrong in its last sentences. In "with a rename's or a copy's source following as a field of its own, since without `-z`", insert after "of its own": ` unless git is asked with \`--no-renames\``. And replace from ": `git diff --no-renames`, and a `git status` rename's source read as a path that changed." to the end of the bullet with:
+
+   > : `--no-renames` on `git diff` and on `git status`, which then prints a rename as a deletion and an addition and follows no entry with a source field, so the read keeps no condition for one. That was chosen over printing the source field after each was run on every shape under `diff.renames` unset, `copies` and `false` and the lists came out the same: the rule with fewer conditions. A count read from the same diff (`--numstat`) takes the flag too, or it turns on the repository's `diff.renames`, though the issue said it needed nothing; a read an issue calls safe is run with the others. The gate's reads, `run check`'s and `run drift`'s carry it since #164 (#163, R1-3, R1-4)
+
+2. `scripts/bash-conventions.md`, the bullet on scripts that compare a path by exact string (line 32). Append:
+
+   > ; and #164 brought a rename to the same reading on each side in one pull request: with the gate alone listing a renamed file's old name, a resume after a hand rename under `.claude/` stopped at check on a name `run check` had not listed, which a run of the workflow's own comparison showed before any plan
+
+3. `testing/tests.md`, the bullet on `agents/redline-reviewer.md` (line 9). After "narrowed to what is tracked in full (#86, R1-1).", insert:
+
+   > So is a rule of another agent that no prompt restates: the loop test reads `agents/redline-plan-approver.md` for the sentence that a task that moves a file names its old path and its new one (#164).
+
+4. `testing/tests.md`, the bullet on a template line pinned by a case and its twin (line 49). Append:
+
+   > . When a change removes the line a twin takes off, the twin is rewritten with its case, since the pair is one pin, and the spec names the pair where earlier cases are otherwise left unedited (#164, the staged rename and its twin). A twin written before its clause exists runs the template as it was, so it holds before the build and cannot be seen red; it is tied to its clause all the same, because a `sed` that stops matching runs the real template and the case fails
+
+5. `process/release.md`, a new bullet after the one on checking a new version free (line 6):
+
+   > - A template marker and the version stay as they are when a change below the header lands before any repository has received that version: the spec says what was read to know it (every branch and tag, the plugin cache and the marketplace copy, the set-up repositories on the machine) and records the version as kept on purpose, which is what the reviewer's Version nit excepts (#164, on #163's branch: v4 and 0.6.0)
 
 ## How the tables were measured
 
@@ -190,11 +238,18 @@ In the order they come:
 
    > **Follow-up by hand (#164).** The gate reads a rename as both its paths: every `git diff` and `git status` in `scripts/checks-template.sh` runs with `--no-renames`, so a file moved onto an allowed path is checked at its old path (R1-4), a staged move lists its old path under `uncommitted` (R1-3), and `diff_lines` no longer turns on `diff.renames`. `redline-prefs.sh run check` and `run drift` read the same way, and the plan approver names both paths of a move. The template stays v4 and the version 0.6.0, since no repository has received v4.
 
-3. The two replies drafted in `redline/`, if you want them posted, and the two threads.
+3. The two replies drafted in `redline/`, if you want them posted. Each opens as a Redline reply and reads back as `fixed`; the newest Redline reply in a thread is the one a later run reads, so each takes the place of the deferral posted there. Through the script, which adds the reply marker:
+
+   ```
+   scripts/redline-gh.sh reply 163 4806158740 agent-os/specs/2026-12-07-1403-164-gate-reads-a-rename-as-both-paths/redline/reply-R1-4.md
+   scripts/redline-gh.sh reply 163 4806158728 agent-os/specs/2026-12-07-1403-164-gate-reads-a-rename-as-both-paths/redline/reply-R1-3.md
+   ```
+
+   Then the two threads, if you resolve them.
 
 ## For you to open
 
-Nothing so far. Anything the build leaves alone is drafted here.
+Nothing. The build left nothing alone: every exposed row of the two tables is fixed, and the one reader outside them was declined with its reason.
 
 ## Context
 

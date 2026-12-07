@@ -1,0 +1,1 @@
+Redline round 1: fixed in 42b5d18 (Read a rename as both its paths in run check and run drift (#164)), b7eb084 (Read a rename as both its paths in the checks.sh git block (#164)) and e0d1073 (Have the plan approver ask a moved file's old and new paths (#164)). · decided by: @michaelfromtheoutfit

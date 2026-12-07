@@ -89,4 +89,42 @@ First, so no commit holds a gate that lists a name `run check` does not.
 
 ## As built
 
-Filled in at the gate.
+Built on 2026-12-07, one slice a commit, the gate run before each boundary.
+
+| Task | Commit | What it holds |
+|---|---|---|
+| 1 | `0b6aa8c` | this folder's four files |
+| 2 | `42b5d18` | `scripts/redline-prefs.sh`, `tests/prefs-test.sh`, `docs/scripts.md`, `docs/running.md` |
+| 3 | `b7eb084` | `scripts/checks-template.sh`, `.claude/redline/checks.sh`, `tests/setup-test.sh`, `README.md`, `docs/contract.md`, `docs/upgrading.md` |
+| 4 | `e0d1073` | `agents/redline-plan-approver.md`, `tests/loop-test.mjs`, `docs/contract.md`, `docs/upgrading.md` |
+| 5 | `f098c99` | the two `standards.md` files of the #163 review rounds |
+| 6 | the commits after it | the standards retrospective, then `redline/reply-R1-4.md`, `redline/reply-R1-3.md` and this record |
+
+**Red before green.**
+
+- `tests/prefs-test.sh`: 246 cases before. With the cases in and the script as it was, 247 passed and 7 failed (the two rewritten cases, the staged rename inside the run's folder, the two hand cases and the two drift cases); the three neighbours passed. As built, 254 passed, 0 failed.
+- `tests/setup-test.sh`: 668 cases before. With the cases in and the template as it was, 674 passed and 9 failed (the rewritten pair, the committed move, the plan that names the new path alone, the staged move and its twin, `diff_lines`, the formatter's move, the hand rename). As built, 683 passed, 0 failed. Three new cases held before the change and could not go red: the twins that take the flag off `git diff --name-only` and off `--numstat`, which run the template as it was until the flag exists, and the `diff.renames=false` cases, where git already lists both paths. A twin whose `sed` no longer matches runs the real template and fails, so each stays tied to its clause.
+- `node tests/loop-test.mjs`: 2294 checks before. With the check in and the agent file as it was, 2294 passed and 1 failed. As built, 2295 checks passed, 0 failed.
+
+**The gate.** `.claude/redline/checks.sh --baseline` was green before each of the boundaries above, eleven checks each time, and the `shellcheck` check exited 0 with empty output each time (`shellcheck -S warning -f gcc scripts/*.sh tests/*.sh .claude/redline/checks.sh`).
+
+**`checks.sh`.** Regenerated with `scripts/redline-setup.sh checks .claude/redline/checks.json .claude/redline/checks.sh` (`changed: true`, `stampKept: true`, `templateVersion: v4`), then `scripts/redline-gate.sh stamp .claude/commands/agent-os/shape-spec.md .claude/redline/checks.sh`, which printed the stamp it already carried. Never edited by hand. No guard change was needed.
+
+**The tables, rerun as built.** The eighteen shapes under the three settings were run again with the template at `a86ad05` as "now" and the template as built as "after": all 54 rows equal the rows recorded in `shape.md`. `run check` and `run drift` as built print the recorded "after" row in each of the fifteen shapes.
+
+**Docs (gate step 10).**
+
+| File | Section | Commit |
+|---|---|---|
+| `scripts/redline-prefs.sh` | `docs/scripts.md`, "redline-prefs.sh" (the mirrored header); `docs/running.md`, "Run markers and resume" | `42b5d18` |
+| `scripts/checks-template.sh` | `docs/contract.md`, "Output contract" (`changed_count`, the sentence on names, `uncommitted`, `diff_lines`); `docs/upgrading.md`, "The checks template, v4 (0.6.0)"; `README.md`, Known limits (two lines removed) | `b7eb084` |
+| `.claude/redline/checks.sh` | generated from the template: no reader-facing change of its own | `b7eb084` |
+| `agents/redline-plan-approver.md` | `docs/contract.md`, "Snapshot", the `plan_paths` bullet; `docs/upgrading.md`, the same v4 bullet | `e0d1073` |
+
+No config key, subcommand, allow rule or exit code was added.
+
+**Version (gate step 11).** Kept at 0.6.0 and template v4 on purpose: `shape.md`, "Version kept on purpose".
+
+**Standards retrospective (gate step 12).** Five edits, put to @michaelfromtheoutfit and answered "Apply all five": `scripts/bash-conventions.md` (the paths bullet and the exact-string bullet), `testing/tests.md` (the agent-file bullet and the template-twin bullet) and `process/release.md` (a new bullet), in their own commit. The drafts and what was already covered are in `shape.md`.
+
+**Where the build differs from the plan.** Listed in `shape.md`, "Where the build differs from the plan".
