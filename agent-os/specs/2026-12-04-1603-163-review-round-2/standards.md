@@ -32,7 +32,7 @@ Line 65 (R2-1; retrospective item 1):
 
 Line 11 (Task 2's loop keeps the en dash as its bytes):
 
-- An invisible or non-ASCII character a test or a fixture needs is written as its escape (`⁠` in JavaScript and JSON source), never as the character itself. A bash harness compares it through `jq -a`, since bash 3.2 has no `$'\u…'`. [...]
+- An invisible or non-ASCII character a test or a fixture needs is written as its escape (`\u2060` in JavaScript and JSON source), never as the character itself. A bash harness compares it through `jq -a`, since bash 3.2 has no `$'\u…'`. [...]
 
 Line 30 (a case per form, each turning on one clause; Tasks 2 and 3):
 

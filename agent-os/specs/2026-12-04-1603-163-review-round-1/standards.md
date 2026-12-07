@@ -52,7 +52,7 @@ Line 64 (R1-11; retrospective item 5):
 
 Line 11 (Task 8's en dash):
 
-- An invisible or non-ASCII character a test or a fixture needs is written as its escape (`⁠` in JavaScript and JSON source), never as the character itself. A bash harness compares it through `jq -a`, since bash 3.2 has no `$'\u…'`. A tool call that is given `⁠` writes the character, which no reader of the file can see, so check a new file with `grep` for the bytes before trusting a red run (#87, the gh harness's first red run).
+- An invisible or non-ASCII character a test or a fixture needs is written as its escape (`\u2060` in JavaScript and JSON source), never as the character itself. A bash harness compares it through `jq -a`, since bash 3.2 has no `$'\u…'`. A tool call that is given `\u2060` writes the character, which no reader of the file can see, so check a new file with `grep` for the bytes before trusting a red run (#87, the gh harness's first red run).
 
 Line 30 (every fix adds a case and a neighbour):
 
