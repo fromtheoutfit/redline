@@ -433,16 +433,31 @@ mkdir -p "$REPO/notes"
 printf 'x\n' > "$REPO/notes/zé q.md"
 runj "check: such a name outside the run's folders is still refused, and named as it is (#137, R4-1)" '[.reason, .line] | join("|")' "untracked|commit or remove notes/zé q.md, or start fresh" check "$REPO" 7 --plugin "$PLUG"
 rm -rf "$REPO/notes"
-# A staged rename is read by its destination, as before: with -z git prints the destination, then
-# the source as a field of its own, which is read and dropped.
+# A staged rename is read as its old path and its new path (#164): git status is asked with
+# --no-renames, so a rename is a deletion and an addition, two entries, and no source field
+# follows. Read by its destination alone, as #137 (R4-1) pinned it in the two cases that stood here,
+# a staged move from outside the run's folders into them passed, though it takes a file from a path
+# the run does not own. Both cases were rewritten for #164.
 mkdir -p "$REPO/$FOLDER/redline"
 "${G[@]}" mv app/x.php "$FOLDER/redline/moved é.md"
-runj "check: a staged rename to a name git quotes, into the run's folder, passes by its destination (#137, R4-1)" '[(.ok|tostring), (.untracked|join("|"))] | join("|")' "true|$FOLDER/redline/moved é.md" check "$REPO" 7 --plugin "$PLUG"
+runj "check: a staged move into the run's folder, to a name git quotes, is refused by its old path (#164)" '[.reason, .line, (.untracked|join("|"))] | join("|")' "untracked|commit or remove app/x.php, or start fresh|$FOLDER/redline/moved é.md|app/x.php" check "$REPO" 7 --plugin "$PLUG"
 "${G[@]}" reset -q --hard "$RUNHEAD"; rm -rf "$REPO/agent-os"
 mkdir -p "$REPO/notes"
 "${G[@]}" mv app/x.php notes/moved.php
-runj "check: a staged rename out to a path outside the run's folders is refused by its destination, as before" '[.reason, .line, (.untracked|join("|"))] | join("|")' "untracked|commit or remove notes/moved.php, or start fresh|notes/moved.php" check "$REPO" 7 --plugin "$PLUG"
+runj "check: a staged rename out to a path outside the run's folders is refused by both its paths (#164)" '[.reason, .line, (.untracked|join("|"))] | join("|")' "untracked|commit or remove app/x.php, notes/moved.php, or start fresh|app/x.php|notes/moved.php" check "$REPO" 7 --plugin "$PLUG"
 "${G[@]}" reset -q --hard "$RUNHEAD"; rm -rf "$REPO/notes"
+# The neighbours: a staged copy into the run's folder leaves its source as it was, so it passes with
+# the copy alone, and a staged rename inside the run's folder passes with both its names.
+mkdir -p "$REPO/$FOLDER/redline"
+cp "$REPO/app/x.php" "$REPO/$FOLDER/redline/copy.md"
+"${G[@]}" add "$FOLDER/redline/copy.md"
+runj "check: a staged copy into the run's folder passes, the copy alone listed (#164)" '[(.ok|tostring), (.untracked|join("|"))] | join("|")' "true|$FOLDER/redline/copy.md" check "$REPO" 7 --plugin "$PLUG"
+"${G[@]}" commit -q -m "redline: a record file"
+run save "$REPO" 7 --run-id wf_1 --record "$REC/error.json" >/dev/null 2>&1
+"${G[@]}" mv "$FOLDER/redline/copy.md" "$FOLDER/redline/renamed.md"
+runj "check: a staged rename inside the run's folder passes, both names listed (#164)" '[(.ok|tostring), (.untracked|join("|"))] | join("|")' "true|$FOLDER/redline/copy.md|$FOLDER/redline/renamed.md" check "$REPO" 7 --plugin "$PLUG"
+"${G[@]}" reset -q --hard "$RUNHEAD"; rm -rf "$REPO/agent-os"
+run save "$REPO" 7 --run-id wf_1 --record "$REC/error.json" >/dev/null 2>&1
 # The hand list: a fix under .claude/ after an error stop is accepted whatever its name holds.
 printf '{}\n' > "$REPO/.claude/redline/zé.json"
 printf '{}\n' > "$REPO/.claude/redline/z\"q\\.json"
@@ -455,6 +470,25 @@ printf 'z\n' > "$REPO/app/zé.php"
 "${G[@]}" add app
 "${G[@]}" commit -q -m "Fix the code, in a file whose name git would quote"
 runj "check: a hand commit outside .claude/ is still refused, its path named as it is (#137, R4-1)" '[.reason, .line] | join("|")' "head-moved|1 commit since the run stopped touch app/zé.php outside .claude/; start fresh after committing or removing $FOLDER" check "$REPO" 7 --plugin "$PLUG"
+"${G[@]}" reset -q --hard "$RUNHEAD"
+# The hand list reads a rename as its old path and its new path (#164): git diff is asked with
+# --no-renames. The gate lists both under unexpected_files and the workflow excuses an entry by exact
+# string against this list, so a hand rename inside .claude/ resumes only when both are here; and a
+# hand commit that moves a file from outside .claude/ into it touches the path it took the file from.
+"${G[@]}" mv .claude/redline/checks.json .claude/redline/gate.json
+"${G[@]}" commit -q -m "Rename the gate config by hand"
+RENAMED="$("${G[@]}" rev-parse HEAD)"
+runj "check: a hand commit that renames a file inside .claude/ resumes, both its names listed (#164)" '[(.ok|tostring), (.hand.commits|join(","))] + (.hand.paths|sort) | join("|")' "true|$RENAMED|.claude/redline/checks.json|.claude/redline/gate.json" check "$REPO" 7 --plugin "$PLUG"
+"${G[@]}" reset -q --hard "$RUNHEAD"
+"${G[@]}" mv app/x.php .claude/x.php
+"${G[@]}" commit -q -m "Move the code into .claude/ by hand"
+runj "check: a hand commit that moves a file from outside .claude/ into it is refused by its old path (#164)" '[.reason, .line] | join("|")' "head-moved|1 commit since the run stopped touch app/x.php outside .claude/; start fresh after committing or removing $FOLDER" check "$REPO" 7 --plugin "$PLUG"
+"${G[@]}" reset -q --hard "$RUNHEAD"
+# The neighbour: a copy leaves its source as it was, so the copy alone is listed and the commit is accepted.
+cp "$REPO/app/x.php" "$REPO/.claude/x.php"
+"${G[@]}" add .claude/x.php
+"${G[@]}" commit -q -m "Copy the code into .claude/ by hand"
+runj "check: a hand commit that copies a file into .claude/ resumes, the copy alone listed (#164)" '[(.ok|tostring), (.hand.paths|join("|"))] | join("|")' "true|.claude/x.php" check "$REPO" 7 --plugin "$PLUG"
 "${G[@]}" reset -q --hard "$RUNHEAD"
 
 # The script a relaunch runs (#81): only the plugin's own repository can see its workflow or agent
@@ -607,6 +641,18 @@ run save "$REPO" 7 --run-id wf_11 --record "$REC/pinned.json" >/dev/null 2>&1
 runj "drift: the plugin's own repository, nothing changed: by name" "$DRIFT" "true|name|||null|" drift "$REPO" 7 --plugin "$REPO"
 runx "drift: by name exits 0" 0 drift "$REPO" 7 --plugin "$REPO"
 runj "drift: names the workflow file" '.workflow' "workflows/redline-loop.js" drift "$REPO" 7 --plugin "$REPO"
+# A renamed agent file is listed by its old name and its new one (#164): the list is read with
+# --no-renames, and the old name is an agent file the run launched with that is gone.
+"${G[@]}" mv agents/redline-shaper.md agents/redline-shaper2.md
+runj "drift: a staged rename of an agent file lists both its names (#164)" '.agents | join(",")' "agents/redline-shaper.md,agents/redline-shaper2.md" drift "$REPO" 7 --plugin "$REPO"
+"${G[@]}" commit -q -m "redline: R1-1 rename the shaper"
+runj "drift: a committed rename of an agent file lists both its names (#164)" '.agents | join(",")' "agents/redline-shaper.md,agents/redline-shaper2.md" drift "$REPO" 7 --plugin "$REPO"
+"${G[@]}" reset -q --hard "$START"
+# The neighbour: a file moved out of agents/ was always listed by its old name, the side the pathspec keeps.
+mkdir -p "$REPO/notes"
+"${G[@]}" mv agents/redline-shaper.md notes/shaper.md
+runj "drift: an agent file moved out of agents/ is listed by its old name, as before" '.agents | join(",")' "agents/redline-shaper.md" drift "$REPO" 7 --plugin "$REPO"
+"${G[@]}" reset -q --hard "$START"; rm -rf "$REPO/notes"
 printf 'edited script\n' > "$REPO/workflows/redline-loop.js"
 "${G[@]}" commit -q -am "redline: R1-1 edit the loop"
 runj "drift: a changed workflow with a pinned copy relaunches from the copy" "$DRIFT" "true|scriptPath|$PIN||{\"workflow\":\"workflows/redline-loop.js\",\"pinned\":true,\"agents\":[]}|" drift "$REPO" 7 --plugin "$REPO"

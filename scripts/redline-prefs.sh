@@ -71,8 +71,11 @@
 #       plugin fix changes what runs, so start fresh), untracked (an untracked or modified path
 #       outside the run's spec folders: the listed ones, and every folder the run's launch stamp
 #       names for this PR). Every path in hand and in untracked is as it is named (#137, R4-1: git
-#       lists them with -z, so a name it would quote, or one holding " -> ", is read whole; a staged
-#       rename is its destination). Hand commits are accepted only on an error marker, since only an error
+#       lists them with -z, so a name it would quote, or one holding " -> ", is read whole), and a
+#       rename, committed or staged, is its old path and its new path (#164: git is asked with
+#       --no-renames, so a hand commit or a staged move that takes a file from outside .claude/ or
+#       the run's folders is refused by the path it took it from, and hand lists a renamed file as
+#       the gate does, by both names). Hand commits are accepted only on an error marker, since only an error
 #       resume carries them into the workflow. hand lists the commits and paths on top of the marker's
 #       head, plus the hand list the marker's own label already carries in its args.resume,
 #       which the workflow excuses. Exit 0 ok, 1 refused, 2 with no --plugin or a --plugin whose
@@ -163,6 +166,10 @@ agent_paths() {
 # read a path as it is named. Without -z git diff --name-only quotes the names above, git status
 # quotes one holding a space as well, and a sed that took a rename's destination cut a name at
 # " -> ".
+# Every list of paths this script reads from git, these two and run drift's agent list, is asked
+# with --no-renames (#164). git pairs a deletion with an addition by default and then names the
+# pair by its new path alone, so a file moved onto a path a test allows left its old path unread: a
+# rename is a change to both its paths, and each read lists both.
 # nul_paths: the NUL-terminated paths on stdin, as git diff -z --name-only prints them.
 nul_paths() {
     local p
@@ -171,16 +178,14 @@ nul_paths() {
     done
     return 0
 }
-# status_paths: the entries of git status --porcelain=v1 -z on stdin, each two status letters, a
-# space and the path. A rename or a copy (an R or a C in either letter) is followed by its source as
-# a field of its own: the entry's path is the destination, as it was read before, and the source is
-# read and dropped.
+# status_paths: the entries of git status --porcelain=v1 -z --no-renames on stdin, each two status
+# letters, a space and the path. Asked that way git prints a rename as a deletion and an addition,
+# two entries, and follows no entry with a source field, so every field is an entry (#164).
 status_paths() {
     local e
     while IFS= read -r -d '' e; do
         [[ ${#e} -gt 3 ]] || continue
         jq -cn --arg p "${e:3}" '$p'
-        case "${e:0:2}" in *R*|*C*) IFS= read -r -d '' e || true ;; esac
     done
     return 0
 }
@@ -407,10 +412,11 @@ if [[ "$cmd" == "run" ]]; then
             [[ "$(git -C "$root" hash-object --no-filters "$live")" == "$(jq -r '.args.launch.workflow // ""' <<<"$entry")" ]] || changed=true
         fi
         # Agent files: only the plugin's own repository lists them (#81), and only agent files
-        # (agent_paths, #137, R2-1), each as it is named (git's -z, #137, R3-4).
+        # (agent_paths, #137, R2-1), each as it is named (git's -z, #137, R3-4), a renamed one by its
+        # old name and its new one (--no-renames, #164).
         agents='[]'
         if [[ "$self" == true ]]; then
-            agents="$({ git -C "$root" diff -z --name-only "$start" -- agents/; git -C "$root" ls-files -z --others --exclude-standard -- agents/; } | agent_paths | sort -u | jq -sc .)"
+            agents="$({ git -C "$root" diff -z --name-only --no-renames "$start" -- agents/; git -C "$root" ls-files -z --others --exclude-standard -- agents/; } | agent_paths | sort -u | jq -sc .)"
         fi
         # The agent list drift passes (#91, R1-1). The handoff comment is the one prompt that names
         # it, and an error or stopped resume can rerun Finish from a step after the comment posted,
@@ -464,7 +470,7 @@ if [[ "$cmd" == "run" ]]; then
             refuse head-moved "HEAD ${head:0:7} is not on top of the run's last commit ${mhead:0:7}; $fresh"
         fi
         commits="$(git -C "$root" rev-list "$mhead..$head")"
-        paths="$(git -C "$root" diff -z --name-only "$mhead" "$head" | nul_paths | jq -sc .)"
+        paths="$(git -C "$root" diff -z --name-only --no-renames "$mhead" "$head" | nul_paths | jq -sc .)"
         hand="$(jq -cn --arg c "$commits" --argjson p "$paths" '{commits: ($c | split("\n") | map(select(. != ""))), paths: $p}')"
         n="$(jq -r '.commits | length' <<<"$hand")"
         plural="commits"; [[ "$n" -eq 1 ]] && plural="commit"
@@ -500,7 +506,7 @@ def list: if type == "array" then map(select(type == "string" and . != "")) else
 JQ
 )"
     hand="$(jq -c --argjson marker "$entry" "$hand_prog" <<<"$hand")"
-    untracked_json="$(git -C "$root" status --porcelain=v1 -z --untracked-files=all | status_paths | jq -sc .)"
+    untracked_json="$(git -C "$root" status --porcelain=v1 -z --untracked-files=all --no-renames | status_paths | jq -sc .)"
     # The run's own paths: under a folder the marker lists, or under any folder the run's launch
     # stamp names for this PR (the workflow's specFolderFor and humanFolderFor), so the start
     # snapshot and a round its result does not list yet count as the run's.
