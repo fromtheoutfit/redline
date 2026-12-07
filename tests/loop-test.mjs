@@ -20,6 +20,9 @@ const body = `return (async () => { ${src} })()`
 // The reviewer's own instructions, for the checks that pin a verifier rule in both the agent file
 // and the verify prompt (#85).
 const reviewerAgent = fs.readFileSync(path.join(here, '..', 'agents', 'redline-reviewer.md'), 'utf8')
+// The plan approver's instructions, for the rule about a task that moves a file (#164): the checker
+// lists a moved file under its old path and its new one, and the approver's list is what allows them.
+const approverAgent = fs.readFileSync(path.join(here, '..', 'agents', 'redline-plan-approver.md'), 'utf8')
 
 let passed = 0
 const failures = []
@@ -6358,6 +6361,7 @@ function samePrefix(name, first, second, n) {
 }
 
 check('no prompt of any scenario holds a For the person section or asks for a forThePerson list', forThePerson.length === 0, forThePerson.slice(0, 5))
+check('plan approver: the agent file says a task that moves or renames a file names its old path and its new path (#164)', approverAgent.includes('its old path and its new path'), 'agents/redline-plan-approver.md, point 5 (File scope)')
 check('no shaper prompt of any scenario names decided findings unless the plan approver before it was shown a decision', strayDecidedBlock.length === 0, strayDecidedBlock.slice(0, 5))
 check('no reshape prompt that names decided findings asks an ask for its recommended paths in a clause that covers them too', doubleFilesAsk.length === 0, doubleFilesAsk.slice(0, 5))
 check('every error result of every scenario says in ownCheck whether its stop was the workflow\'s own check of what an agent returned: true for the stops of the sites listed, false for every other', ownWrong.length === 0, [ownWrong.length, ownWrong.slice(0, 5)])
