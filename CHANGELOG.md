@@ -2,6 +2,16 @@
 
 One heading per tagged version, newest first, and one line per merged pull request under it, written by the person at tag time from the merged PR titles since the previous tag (see "Releases" in `CONTRIBUTING.md`). Three groups: Features; Fixes; Setup and templates, the changes a rerun of `/redline:setup` carries into a repository (a plugin update alone does not).
 
+## 0.6.0 (2026-12-07)
+
+### Fixes
+
+- #163 The gate reads every file name as it is and a renamed file under its old path and its new one, so a file whose name git quotes is no longer reported as unexpected and a file moved onto an allowed path no longer leaves its old path unchecked; an ask rule's reason holding a carriage return is refused as one holding a newline is, in the launch check, the guard and setup; and in a Redline checkout the guard refuses its own script and hook registration to every role, whichever copy of Redline the session loaded (#140, #164, #150, #66)
+
+### Setup and templates
+
+- The checks template is at v4 (#163). A rerun of `/redline:setup` writes one check for each command a gate step lists, each with its own name, and says so in one line when a command that holds `&&` stays one check; it keeps the `checker` mode `redline.json` holds and changes it only with `--checker`; and it writes a single prose step as singular (#142, #153, #154). `docs/upgrading.md`, "The checks template, v4 (0.6.0)", says what each repository's rerun changes
+
 ## 0.5.4 (2026-12-03)
 
 ### Fixes
