@@ -1950,7 +1950,14 @@ function draftTitle(text) {
 // GitHub renders: no tag in it can break the body and no @word notifies, while a code span, a
 // fenced block and an indented block stay as written, in a field with a line break too (#101;
 // #88, decision 1). Why and Proposed fix sit inside their list items, so their later lines are
-// indented two spaces. The place and the last line are the workflow's own. The last line
+// indented two spaces. Between the found and the items stands a line of the workflow's own,
+// `<!-- -->`, on every draft (#145): list items with the same bullet that an empty line sets apart
+// are one list in Markdown, so a found that ended in a `-` list took the Where, Why and Proposed
+// fix items in as more of its own. An HTML comment ends that list and GitHub shows nothing for
+// it; a found cannot write one itself, since its `<` is escaped outside code (every kind of
+// ending rendered; the #145 spec's Evidence). The Why and Proposed fix items stay at line starts,
+// which is how redline-gh.sh defer tells an issue filed before the marker existed.
+// The place and the last line are the workflow's own. The last line
 // names the pull request, the pass and the finding, text only this issue carries: the script
 // looks an issue up by it before it opens one. Each title is cleaned before one is chosen, so a
 // title of the person's that cleans to nothing gives way to the shaper's (#97, R1-8). The Where
@@ -1961,6 +1968,8 @@ function issueDraft(pass, f, item, title) {
     `# ${draftTitle(title) || draftTitle(item.title)}`,
     '',
     postedBlock(item.found.trim()),
+    '',
+    '<!-- -->',
     '',
     ...(f && f.file && f.file !== NO_FILE ? [`- **Where:** ${inCode(`${f.file}${Number.isInteger(f.line) && f.line > 0 ? `:${f.line}` : ''}`)}`] : []),
     `- **Why it is not fixed in #${pr}:** ${postedBlock(item.why.trim(), { item: true })}`,

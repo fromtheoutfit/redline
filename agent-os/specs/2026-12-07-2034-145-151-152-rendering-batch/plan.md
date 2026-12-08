@@ -278,6 +278,18 @@ Red, then green, in `node tests/loop-test.mjs`: eleven checks failed before the 
 
 Different from the plan: the tilde bullet in `docs/running.md` was planned for Task 5, with the summary. It is reworded here, since from this commit a one-line description or found that opens with a tilde run is written as references too; Task 5 only moves the summary out of it.
 
+### Task 3: the line under a drafted issue's found (2026-12-07)
+
+`issueDraft` writes `<!-- -->` and an empty line after the found's empty line, on every draft. The eighteen drafts of the separator table are composed by the built script exactly as the measured copy composed them.
+
+Red, then green, in `node tests/loop-test.mjs`: sixteen checks failed before the code change (the seven draft pins named under "Earlier pins this spec edits" and nine new ones); 2316 checks pass as built.
+
+- Added in the loop test: a case per kind of `-` list ending (tight, loose, nested, a last item that runs on, a task list, an empty last item), two neighbours that carry the line too (a paragraph, a `*` list), the draft of the shared fixture, and a statement check on `docs/running.md`.
+- Added in `tests/gh-test.sh`, over the new fixture `tests/gh-fixtures/draft-line.json`: `defer` files the draft's body as written, and finds the issue again by its marker, with no marker, and with no marker and GitHub's line ends. These four hold before the change, since no reader changes. Seen red under a mutation, on a scratch copy of the harness: with the fixture's Why item moved off its line start, the two no-marker cases fail (443 passed, 2 failed). `shellcheck -S warning` reports nothing in `tests/gh-test.sh`.
+- Docs: `docs/running.md`, "Deferred items", "The draft": the line, what it is for, that GitHub shows nothing for it, and where it is visible.
+
+Different from the plan: the plan named "a `defer` fixture for the new layout"; it is one fixture shared by both harnesses, as `code-spans.json` is, so the draft `defer` files in the gh harness is the one the loop test holds `issueDraft` to. The statement check on the docs sentence is added beyond the plan's list.
+
 ## For you
 
 - **For you to open:** nothing. No gap the tables found is left alone.

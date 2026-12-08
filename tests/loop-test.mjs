@@ -3923,7 +3923,7 @@ function samePrefix(name, first, second, n) {
   check('filing: the agent is told the command is safe to repeat, and to look for and open nothing itself', filing.prompt.includes('it opens an issue only when neither the record nor GitHub holds one for the finding') && filing.prompt.includes('never look for an issue yourself, never open one another way, and never run `gh`'), filing.prompt)
   const [entry] = draftsOf(run)
   check('filing: a draft names its finding, its mode, its file and the one command, with the round\'s record', entry && entry.finding === 'R1-1' && entry.mode === 'issue' && entry.file === `/r/${folder}/redline/issue-R1-1.md` && entry.command === `/p/scripts/redline-gh.sh defer issue R1-1 /r/${folder}/redline/issue-R1-1.md /r/${folder}/redline/round-1-deferred.json`, entry)
-  check('filing: the draft is the title, an empty line, what was found, where, why not here, the fix proposed, and the pull request, round and finding it came from', entry && entry.content === '# Lock R1-1\n\nfound R1-1\n\n- **Where:** `app/x.php:1`\n- **Why it is not fixed in #114:** why R1-1\n- **Proposed fix:** a lock\n\nDeferred from pull request #114 by Redline (round 1, finding R1-1).\n', entry && entry.content)
+  check('filing: the draft is the title, an empty line, what was found, where, why not here, the fix proposed, and the pull request, round and finding it came from', entry && entry.content === '# Lock R1-1\n\nfound R1-1\n\n<!-- -->\n\n- **Where:** `app/x.php:1`\n- **Why it is not fixed in #114:** why R1-1\n- **Proposed fix:** a lock\n\nDeferred from pull request #114 by Redline (round 1, finding R1-1).\n', entry && entry.content)
   check('filing: the mitigation is not in the issue', entry && !entry.content.includes('a guard clause'), entry && entry.content)
   // A title is cleaned before one is chosen (#97, R1-8): a title of the person's that cleans to
   // nothing gives way to the shaper's, and a shaper title that cleans to nothing is no title.
@@ -3941,14 +3941,14 @@ function samePrefix(name, first, second, n) {
   // The Where line names a place that exists (#97, R2-5): a finding minted with no file has none,
   // and a file with no line is named alone.
   const unplaced = await go('filing: a deferral of a finding with no file', filedArgs, { ...scenario, reviews: [[f('R1-1', 'correctness', { file: '(no file)', line: 0 }), f('R1-2', 'nit')], []] })
-  check('filing: a finding with no file has no Where line in its draft', ((draftsOf(unplaced)[0] || {}).content || '') === '# Lock R1-1\n\nfound R1-1\n\n- **Why it is not fixed in #114:** why R1-1\n- **Proposed fix:** a lock\n\nDeferred from pull request #114 by Redline (round 1, finding R1-1).\n', [unplaced.res.status, unplaced.res.error, (draftsOf(unplaced)[0] || {}).content])
+  check('filing: a finding with no file has no Where line in its draft', ((draftsOf(unplaced)[0] || {}).content || '') === '# Lock R1-1\n\nfound R1-1\n\n<!-- -->\n\n- **Why it is not fixed in #114:** why R1-1\n- **Proposed fix:** a lock\n\nDeferred from pull request #114 by Redline (round 1, finding R1-1).\n', [unplaced.res.status, unplaced.res.error, (draftsOf(unplaced)[0] || {}).content])
   const lineless = await go('filing: a deferral of a finding with a file and no line', filedArgs, { ...scenario, reviews: [[f('R1-1', 'correctness', { line: 0 }), f('R1-2', 'nit')], []] })
   check('filing: a finding with a file and no line names the file alone', ((draftsOf(lineless)[0] || {}).content || '').includes('\n- **Where:** `app/x.php`\n'), [lineless.res.status, (draftsOf(lineless)[0] || {}).content])
   check('filing: the reply says the issue\'s number, then the mitigation\'s commit', replyFor(run.calls, 'push and reply r1', 'R1-1') === 'Redline round 1: deferred to #301. Mitigated in 1bbbbbb (redline: R1-1 fix). · decided by: redline', replyFor(run.calls, 'push and reply r1', 'R1-1'))
   check('filing: the handoff lists it under Deferred with its number', handoffOf(run).includes('### Deferred (1)\n\n- **R1-1** title R1-1: deferred to #301; mitigated in 1bbbbbb · decided by: redline\n'), handoffOf(run))
   check('filing: the next round\'s reviewer is shown it as deferred, with its number', (pick(run.calls, 're-review r2') || { prompt: '' }).prompt.includes('"outcome": "deferred to #301; mitigated in 1bbbbbb · decided by: redline"'))
   const item = (run.res.deferred || [])[0] || {}
-  check('filing: the result carries the item, its draft as filed and where it went', JSON.stringify([item.id, item.round, item.title, item.mitigation, item.fullFix, item.where, item.number, item.url, item.path, item.draft && item.draft.title, item.draft && item.draft.body.startsWith('found R1-1\n\n- **Where:**'), item.outcome]) === JSON.stringify(['R1-1', 1, 'title R1-1', 'a guard clause', 'a lock', 'issue', 301, 'https://github.com/o/r/issues/301', `${folder}/redline/issue-R1-1.md`, 'Lock R1-1', true, 'deferred to #301; mitigated in 1bbbbbb · decided by: redline']), item)
+  check('filing: the result carries the item, its draft as filed and where it went', JSON.stringify([item.id, item.round, item.title, item.mitigation, item.fullFix, item.where, item.number, item.url, item.path, item.draft && item.draft.title, item.draft && item.draft.body.startsWith('found R1-1\n\n<!-- -->\n\n- **Where:**'), item.outcome]) === JSON.stringify(['R1-1', 1, 'title R1-1', 'a guard clause', 'a lock', 'issue', 301, 'https://github.com/o/r/issues/301', `${folder}/redline/issue-R1-1.md`, 'Lock R1-1', true, 'deferred to #301; mitigated in 1bbbbbb · decided by: redline']), item)
   check('filing: the result says where drafts go, github by default', run.res.deferTo === 'github', run.res.deferTo)
   check('filing: the draft and the record are among the round\'s files', [`${folder}/redline/issue-R1-1.md`, `${folder}/redline/round-1-deferred.json`].every((p) => run.res.rounds[0].files.includes(p)), run.res.rounds[0].files)
   check('filing: its thread is settled and swept, as a deferred one was', (pick(run.calls, 'resolve threads') || { prompt: '' }).prompt.includes('- R1-1 (round 1): comments 100, '), (pick(run.calls, 'resolve threads') || { prompt: '' }).prompt)
@@ -3980,7 +3980,7 @@ function samePrefix(name, first, second, n) {
   const text = { title: 'Escape <b> in @mention labels', found: 'The label prints <b> raw, @sam is linked & `Map<K, V>` stays in its span.', why: 'It is @param territory: A & B share `x<y`.', fullFix: 'Escape <i> at the edge, as `e(@value)` does.' }
   const escaped = await go('filing: a draft with a tag, an at-word and a code span', filedArgs, { ...scenario, drafts: { 'R1-1': text } })
   const [e] = draftsOf(escaped)
-  check('filing: the body is escaped field by field and the title is filed as written', e && e.content === `# Escape <b> in @mention labels\n\nThe label prints &lt;b> raw, @${WJ}sam is linked &amp; \`Map<K, V>\` stays in its span.\n\n- **Where:** \`app/x.php:1\`\n- **Why it is not fixed in #114:** It is @${WJ}param territory: A &amp; B share \`x<y\`.\n- **Proposed fix:** Escape &lt;i> at the edge, as \`e(@value)\` does.\n\nDeferred from pull request #114 by Redline (round 1, finding R1-1).\n`, e && e.content)
+  check('filing: the body is escaped field by field and the title is filed as written', e && e.content === `# Escape <b> in @mention labels\n\nThe label prints &lt;b> raw, @${WJ}sam is linked &amp; \`Map<K, V>\` stays in its span.\n\n<!-- -->\n\n- **Where:** \`app/x.php:1\`\n- **Why it is not fixed in #114:** It is @${WJ}param territory: A &amp; B share \`x<y\`.\n- **Proposed fix:** Escape &lt;i> at the edge, as \`e(@value)\` does.\n\nDeferred from pull request #114 by Redline (round 1, finding R1-1).\n`, e && e.content)
   check('filing: the result gives the title as filed, for the session to print', ((escaped.res.deferred || [])[0] || {}).draft && (escaped.res.deferred || [])[0].draft.title === 'Escape <b> in @mention labels', (escaped.res.deferred || [])[0])
   check('filing: no raw word joiner is in the filing prompt', !(pick(escaped.calls, 'file deferred r1') || { prompt: '\u2060' }).prompt.includes('\u2060'))
   // #101: a field with a line break goes through the block rule (#88, decision 1), so a fenced
@@ -3998,8 +3998,8 @@ function samePrefix(name, first, second, n) {
     }
     const filedMulti = await go('filing: drafts whose fields hold line breaks and fenced blocks', { ...baseArgs, deferrals: goAhead('R1-1', 'R1-2') }, { reviews: [[f('R1-1', 'correctness'), f('R1-2', 'correctness')], []], defer: ['R1-1', 'R1-2'], drafts: multi, commitIds: [['R1-1', 'R1-2']] })
     const [m1, m2] = draftsOf(filedMulti)
-    check('filing: a fenced block in found, why and fullFix is filed as written, the prose around it escaped, an item\'s later lines indented two (#101)', Boolean(m1) && m1.content === `# Lock R1-1\n\nThe label prints ${E}:\n\n\`\`\`html\n${code}\n\`\`\`\n\nand so does ${E}.\n\n- **Where:** \`app/x.php:1\`\n- **Why it is not fixed in #114:** Because ${E}:\n\n  \`\`\`html\n  ${code}\n  \`\`\`\n\n  stays as it is.\n- **Proposed fix:** \n\n  \`\`\`html\n  ${code}\n  \`\`\`\n\nDeferred from pull request #114 by Redline (round 1, finding R1-1).\n`, [filedMulti.res.status, filedMulti.res.error, m1 && m1.content])
-    check('filing: in an item a block indented by a tab keeps its four columns, and a text escaped whole is quoted on lines of its own', Boolean(m2) && m2.content === `# Lock R1-2\n\nfound\n\n- **Where:** \`app/x.php:1\`\n- **Why it is not fixed in #114:** because:\n\n      ${X}\n- **Proposed fix:** \n\n  > do:\n  > - a\n  >   \`\`\`\n  >   ${E}\n  >\n\nDeferred from pull request #114 by Redline (round 1, finding R1-2).\n`, m2 && m2.content)
+    check('filing: a fenced block in found, why and fullFix is filed as written, the prose around it escaped, an item\'s later lines indented two (#101)', Boolean(m1) && m1.content === `# Lock R1-1\n\nThe label prints ${E}:\n\n\`\`\`html\n${code}\n\`\`\`\n\nand so does ${E}.\n\n<!-- -->\n\n- **Where:** \`app/x.php:1\`\n- **Why it is not fixed in #114:** Because ${E}:\n\n  \`\`\`html\n  ${code}\n  \`\`\`\n\n  stays as it is.\n- **Proposed fix:** \n\n  \`\`\`html\n  ${code}\n  \`\`\`\n\nDeferred from pull request #114 by Redline (round 1, finding R1-1).\n`, [filedMulti.res.status, filedMulti.res.error, m1 && m1.content])
+    check('filing: in an item a block indented by a tab keeps its four columns, and a text escaped whole is quoted on lines of its own', Boolean(m2) && m2.content === `# Lock R1-2\n\nfound\n\n<!-- -->\n\n- **Where:** \`app/x.php:1\`\n- **Why it is not fixed in #114:** because:\n\n      ${X}\n- **Proposed fix:** \n\n  > do:\n  > - a\n  >   \`\`\`\n  >   ${E}\n  >\n\nDeferred from pull request #114 by Redline (round 1, finding R1-2).\n`, m2 && m2.content)
   }
   // A field of one line that opens with a fence run (#151): each of the three goes through the
   // one-line rule, so its words are filed. The found begins a line, so its tilde run is written as
@@ -4012,6 +4012,38 @@ function samePrefix(name, first, second, n) {
     const lines = (d) => (d ? d.content.split('\n').filter((l) => /separator|guard/.test(l)) : [])
     check('filing: a found, a why and a fix of one line that opens with a tilde run are filed by the one-line rule, their words shown (#151)', JSON.stringify(lines(o1)) === JSON.stringify(['&#126;&#126;&#126; is the separator the parser misses &lt;b>', '- **Why it is not fixed in #114:** ~~~ is the separator the parser misses &lt;b>', '- **Proposed fix:** ~~~ is the separator the parser misses &lt;b>']) && !o1.content.includes('\n~~~\n'), [oneLine.res.status, oneLine.res.error, o1 && o1.content])
     check('filing: a found, a why and a fix of one line that opens with a backtick run and a language word are filed by the one-line rule, their words shown (#151)', JSON.stringify(lines(o2)) === JSON.stringify(['&#96;&#96;&#96;js use the guard for @' + WJ + 'sam', '- **Why it is not fixed in #114:** &#96;&#96;&#96;js use the guard for @' + WJ + 'sam', '- **Proposed fix:** &#96;&#96;&#96;js use the guard for @' + WJ + 'sam']) && !o2.content.includes('\n```'), o2 && o2.content)
+  }
+  // The line under the found (#145): `<!-- -->` on a line of its own between the found and the
+  // workflow's items, on every draft, with no scan of the found. In Markdown list items with the
+  // same bullet that an empty line sets apart are one list, so a found that ended in a `-` list
+  // took the Where, Why and Proposed fix items in as more of its own items; an HTML comment ends
+  // the list and GitHub shows nothing for it (rendered for every kind of ending; the spec's
+  // Evidence). One case per kind of `-` list ending, and two neighbours that carry the line too.
+  {
+    const kinds = [
+      ['a tight - list', 'Two callers miss the guard:\n- a.php\n- b.php'],
+      ['a loose - list', 'Two callers miss the guard:\n\n- a.php\n\n- b.php'],
+      ['a nested - list', 'Two callers miss the guard:\n- a.php\n  - inner'],
+      ['a - list whose last item runs on', 'Two callers miss the guard:\n- a.php\n- b.php\n  continued'],
+      ['a task list', 'Two callers miss the guard:\n- [ ] a.php\n- [x] b.php'],
+      ['a - list whose last item is empty', 'Two callers miss the guard:\n- a.php\n-'],
+      ['a paragraph', 'Two callers miss the guard.'],
+      ['a * list', 'Two callers miss the guard:\n* a.php\n* b.php'],
+    ]
+    const kindIds = kinds.map((_, i) => `R1-${i + 1}`)
+    const listed = await go('filing: a found by how it ends', { ...baseArgs, deferrals: goAhead(...kindIds) }, { reviews: [kindIds.map((id) => f(id, 'correctness')), []], defer: kindIds, drafts: Object.fromEntries(kinds.map(([, found], i) => [kindIds[i], { found }])), commitIds: [kindIds] })
+    const listedDrafts = draftsOf(listed)
+    kinds.forEach(([what, found], i) => {
+      const d = listedDrafts.find((x) => x.finding === kindIds[i])
+      check(`filing: a found that ends in ${what} is followed by the line and then the items (#145)`, Boolean(d) && d.content === `# Lock ${kindIds[i]}\n\n${found}\n\n<!-- -->\n\n- **Where:** \`app/x.php:1\`\n- **Why it is not fixed in #114:** why ${kindIds[i]}\n- **Proposed fix:** a lock\n\nDeferred from pull request #114 by Redline (round 1, finding ${kindIds[i]}).\n`, [listed.res.status, listed.res.error, d && d.content])
+    })
+    // tests/gh-fixtures/draft-line.json holds both harnesses to one draft: the workflow composes
+    // it here, and tests/gh-test.sh files it with the real defer and looks the issue up, with its
+    // marker and, as an issue filed before 0.5.3 is told, by its Why and Proposed fix items.
+    const lineFixture = JSON.parse(fs.readFileSync(path.join(here, 'gh-fixtures', 'draft-line.json'), 'utf8'))
+    const fromFixture = await go('filing: the draft of tests/gh-fixtures/draft-line.json', { ...baseArgs, deferrals: goAhead('R1-1') }, { reviews: [[f('R1-1', 'correctness')], []], defer: ['R1-1'], drafts: { 'R1-1': { found: lineFixture.found, why: lineFixture.why, fullFix: lineFixture.fullFix } }, commitIds: [['R1-1']] })
+    check('filing: the workflow composes the draft tests/gh-fixtures/draft-line.json holds, which gh-test.sh files and looks up (#145)', (draftsOf(fromFixture)[0] || {}).content === lineFixture.draft, [fromFixture.res.status, fromFixture.res.error, (draftsOf(fromFixture)[0] || {}).content])
+    check('filing: under the line the Why and Proposed fix items are at line starts, as the lookup of an issue filed before 0.5.3 reads them (#145)', lineFixture.draft.split('\n').some((l) => /^- \*\*Why it is not fixed in #114:\*\* /.test(l)) && lineFixture.draft.split('\n').some((l) => l.startsWith('- **Proposed fix:** ')) && lineFixture.draft.includes('\n\n<!-- -->\n\n- **Where:** '), lineFixture.draft)
   }
   // The title is made safe as plain text: one line, no control characters, at most 256 characters.
   const lined = await go('filing: a title over two lines with a tab and a control character', filedArgs, { ...scenario, drafts: { 'R1-1': { title: '  Back off\r\nretries\tin the\x07 client\x1b[0m  ' } } })
@@ -4799,7 +4831,7 @@ function samePrefix(name, first, second, n) {
   const first = await go('stop: a round with only a deferred item', baseArgs, only)
   check('stop: a round with only a deferred item stops after shaping, as a decisions hand-off with nothing to decide', first.res.status === 'handoff' && first.res.handoffKind === 'decisions' && first.res.handoffRound === 1 && labels(first.calls).join('|') === 'gather r1|review r1|post r1|shape r1|spec status r1' && JSON.stringify([first.res.judgmentCalls, first.res.decisionsNeeded, first.res.draftsNeeded]) === '[[],[],["R1-1"]]', [first.res.status, first.res.handoffKind, labels(first.calls), first.res.draftsNeeded])
   const shown = (first.res.drafts || [])[0] || {}
-  check('stop: the draft is handed back as the person is shown it: the finding, what ships, where it goes, the title and body as filed, its version, and that a fix can still be built', JSON.stringify([shown.id, shown.round, shown.finding && shown.finding.file, shown.mitigation, shown.goesTo, shown.dryRun, shown.title, shown.body, shown.draft, shown.canFix]) === JSON.stringify(['R1-1', 1, 'app/x.php', 'a guard clause', 'github', false, 'Lock R1-1', 'found R1-1\n\n- **Where:** `app/x.php:1`\n- **Why it is not fixed in #114:** why R1-1\n- **Proposed fix:** a lock\n\nDeferred from pull request #114 by Redline (round 1, finding R1-1).\n', 1, true]), shown)
+  check('stop: the draft is handed back as the person is shown it: the finding, what ships, where it goes, the title and body as filed, its version, and that a fix can still be built', JSON.stringify([shown.id, shown.round, shown.finding && shown.finding.file, shown.mitigation, shown.goesTo, shown.dryRun, shown.title, shown.body, shown.draft, shown.canFix]) === JSON.stringify(['R1-1', 1, 'app/x.php', 'a guard clause', 'github', false, 'Lock R1-1', 'found R1-1\n\n<!-- -->\n\n- **Where:** `app/x.php:1`\n- **Why it is not fixed in #114:** why R1-1\n- **Proposed fix:** a lock\n\nDeferred from pull request #114 by Redline (round 1, finding R1-1).\n', 1, true]), shown)
   // What ships is the round's record, stated in the view (#100): before the build, a task planned
   // with files. The words are shown only beside it, and decide nothing: no task, no words.
   check('stop: the draft says a mitigation ships and lists its task\'s files, from the plan', shown.ships === true && JSON.stringify(shown.files) === '["app/x.php"]', [shown.ships, shown.files])
@@ -5218,6 +5250,8 @@ function samePrefix(name, first, second, n) {
   check('statements: docs/upgrading.md says what each of 0.5.2 and 0.5.3 makes of the other\'s posts', ['## Two Redline versions on one pull request (0.5.3, #146)', 'print for a 0.5.3 post what they print for 0.5.2\'s own', 'handed on with the marker as its second line', 'reads as it did under 0.5.2', 'is not Redline\'s. Before 0.5.3 such a review counted as a posted round'].every((words) => read('docs', 'upgrading.md').includes(words)), 'docs/upgrading.md')
   // A text of one line (#151): it is posted as a one-line field is, with no exception for one that
   // opens with a fence run, which #144, R3-3 had documented as a fenced block shown empty.
+  // The line under a drafted issue's found (#145): the docs say what it is for and where it shows.
+  check('statements: docs/running.md says a draft carries a line under its found, which GitHub does not show and a draft read as text does (#145)', read('docs', 'running.md').includes('Between what was found and its own list') && read('docs', 'running.md').includes('it is visible where a draft is read as text'), 'docs/running.md, Deferred items')
   check('statements: the docs say a text of one line is posted as a one-line field is, with no exception for a fence run (#151)', postedDoc.includes('A text of one line is posted as a one-line field is. In a longer one') && !postedDoc.includes('it is a fenced block like any other') && !readme.includes('is a fenced block given its closing line, so it shows as an empty code block') && postedDoc.includes('A run of three or more tildes that begins a line'), 'docs/running.md, How the review is posted; README.md, Known limits')
   // Four spaces right after a heading or a thematic break (#144, R3-4): GitHub reads an indented
   // block there and the scan escapes the lines as prose, so the docs name the class, the heading

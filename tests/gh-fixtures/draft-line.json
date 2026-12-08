@@ -1,0 +1,6 @@
+{
+  "found": "Two callers miss the guard:\n- `a.php`\n- `b.php`",
+  "why": "The lock lives in the queue client.",
+  "fullFix": "Give the client a backoff.",
+  "draft": "# Lock R1-1\n\nTwo callers miss the guard:\n- `a.php`\n- `b.php`\n\n<!-- -->\n\n- **Where:** `app/x.php:1`\n- **Why it is not fixed in #114:** The lock lives in the queue client.\n- **Proposed fix:** Give the client a backoff.\n\nDeferred from pull request #114 by Redline (round 1, finding R1-1).\n"
+}

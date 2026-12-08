@@ -1502,6 +1502,28 @@ is "whose issue: the marker on line 2, or another kind's on line 1, proves nothi
 is "whose issue: a marked issue someone added text below is not found, as before" "$(looked "$FILED"$'\n\nAdded later by hand.')" "$OPENED"
 rm -f "$LOG" "$PAGES/issues-list.json"
 
+# The line under a draft's found (#145): the workflow writes <!-- --> between the found and its
+# items, so a found that ends in a "-" list does not take them in. tests/gh-fixtures/draft-line.json
+# holds the draft as the workflow composes it (tests/loop-test.mjs holds issueDraft to it). defer
+# files it as written and finds the issue again: by its marker, and with no marker by the Why and
+# Proposed fix items, which the line leaves at line starts, as an issue filed before 0.5.3 is told.
+# These hold before and after the workflow's change, since no reader changes; the fixture with its
+# Why item moved off its line start is the mutation that turns the second red (the spec's As built).
+jq -rj '.draft' "$FIX/draft-line.json" > "$D/issue-R1-1.md"
+rm -f "$LOG" "$D/filed-line.json" "$PAGES/issues-list.json"
+gh defer issue R1-1 "$D/issue-R1-1.md" "$D/filed-line.json" >/dev/null
+FILED_LINE="$(sed -n '2p' "$LOG" | cut -f3 | jq -r .)"
+looked_line() {
+    rm -f "$LOG" "$D/look-line.json"
+    jq -n --arg body "$1" '[{number: 88, url: "https://github.com/o/r/issues/88", body: $body}]' > "$PAGES/issues-list.json"
+    printf '%s %s\n' "$(gh defer issue R1-1 "$D/issue-R1-1.md" "$D/look-line.json" | jq -c '[.number, .reused]')" "$(cut -f1 "$LOG" | tr '\n' ' ')"
+}
+is "the line under the found: defer files the draft's body as written, the line between the found's list and the items (#145)" "$(sed -n '1,7p' <<<"$FILED_LINE" | jq -Rsc 'split("\n")[0:7]')" '["<!-- redline:issue -->","Two callers miss the guard:","- `a.php`","- `b.php`","","<!-- -->",""]'
+is "the line under the found: the issue is the filed one, by its marker" "$(looked_line "$FILED_LINE")" "$TAKEN"
+is "the line under the found: with no marker it is the filed one by its Why and Proposed fix items, still at line starts" "$(looked_line "$(tail -n +2 <<<"$FILED_LINE")")" "$TAKEN"
+is "the line under the found: the same with GitHub's line ends" "$(looked_line "$(tail -n +2 <<<"${FILED_LINE//$'\n'/$'\r\n'}")")" "$TAKEN"
+rm -f "$LOG" "$PAGES/issues-list.json"
+
 echo "# pr-comments, printed by position (#146)"
 # pr-comments prints the PR's comments and reviews from gh's JSON, in the layout gh's own
 # `pr view --comments` prints (measured byte-identical on 46 pull requests, but for the Copilot
