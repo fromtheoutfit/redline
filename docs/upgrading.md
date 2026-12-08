@@ -144,7 +144,7 @@ A reply posted by 0.5.3 to 0.6.0 whose text ran on from its first line keeps its
 
 From 0.6.1 a reply whose text runs to several lines ends its first line in the space after the workflow's words (`Redline round 1: ` alone, or `Redline round 1: declined: `), and `redline-gh.sh` reads a round reply whose first line ends at the round's colon, or a decline whose first line ends at `declined:`, as it reads one where a space follows. So a reply whose trailing space was lost on its way to GitHub is still marked and still read with its disposition ([scripts.md](scripts.md), `reply` and `prior-findings`). A release before 0.6.1 needs the space. Measured with its readers on the gh harness's PR 37:
 
-- a decline whose first line is `Redline round 1: declined:` is found, and reads as decided where 0.6.1 reads declined, so a later run raises its finding again;
+- a decline whose first line is `Redline round 1: declined:` is found, and reads as decided where 0.6.1 reads declined, so it stays settled even when a later coverage pass confirms a finding that was declined for want of confirmation;
 - a reply in a thread whose first line is `Redline round 1:` alone, marked or not, is no reply of Redline's, so its finding reads as having none; posted as a PR comment under its finding's marker it is found, with `Redline round 1:` left at the start of its text;
 - `reply` posts a body whose first line is `Redline round 1:` alone without a marker, with the line on stderr.
 
