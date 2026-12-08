@@ -1637,9 +1637,10 @@ function inert(text, beforeSpan) {
 }
 
 // A run of tildes that begins a line, written as character references, so the line opens no code
-// block: GitHub shows the same characters (the spec's Evidence). For the one one-line field that
-// begins a line, the summary. A run of backticks there needs nothing more: it either opens a code
-// span, which keeps its text as written, or is already written as references.
+// block: GitHub shows the same characters (the #88 spec's Evidence). For a one-line text that
+// begins a line: the summary, and a text of one line the block rule is given where it follows no
+// words of the workflow's (#151). A run of backticks there needs nothing more: it either opens a
+// code span, which keeps its text as written, or is already written as references.
 function unfenced(line) {
   return line.replace(/^( {0,3})(~{3,})/, (all, indent, run) => indent + run.replace(/~/g, '&#126;'))
 }
@@ -1763,7 +1764,14 @@ function spansOf(text) {
 // decisions 1, 2, 11 and 19 to 21 of the spec): an inline comment's description and proposed fix,
 // and a drafted issue's found, why and fullFix. One rule for all of them. Code stays as written (a
 // fenced block, an indented block, a code span) and the prose around it is made inert as on #87's
-// lines. The text is read line by line, a carriage return alone or before a newline being a line
+// lines.
+// A text of one line never reaches the scan (#151): it is posted as a one-line field is, by
+// postedText, and where it begins a line a run of tildes that opens it is written as references
+// too (unfenced), as a backtick run with no closer already is. So a line that opens with a fence
+// run and words shows its words. Until #151 it was read as a fenced block and given a closing
+// line, and GitHub showed an empty code block with the words as its info string (rendered at
+// every call; the #145 spec's Table G).
+// A longer text is read line by line, a carriage return alone or before a newline being a line
 // break, as GitHub reads one:
 // - A fenced block: a line of up to three spaces and three or more backticks or tildes (a
 //   backtick fence's info string holding no backtick), through the first line of the same
@@ -1790,8 +1798,8 @@ function spansOf(text) {
 // fence it pairs its own way can take the workflow's lines after the text. The quote keeps its
 // backticks, since its fences are among them, and ends with a bare `>` line: that closes its last
 // paragraph, so nothing written after it, on its line or the next, is drawn into the quote or
-// pairs with a backtick in it (decision 22). A text of one line is never quoted: every caller
-// trims, so its one line opens a fence or is prose.
+// pairs with a backtick in it (decision 22). A text of one line is never quoted: it never reaches
+// the scan.
 // `inline` says the text follows the workflow's words on their line (`Proposed fix: `), so its
 // first line is prose; a first line that opens a fence, and a quote, start a paragraph of their
 // own. `item` says that line is a list item's: the later lines are indented two spaces to stay
@@ -1805,6 +1813,9 @@ function postedBlock(text, { inline = false, item = false } = {}) {
   const INDENTED = /^(?: {4}|\t)/
   const lines = text.replace(/\r\n?/g, '\n').split('\n')
   const after = inline || item
+  if (lines.length === 1) {
+    return after ? postedText(lines[0]) : unfenced(postedText(lines[0]))
+  }
   const own = after && Boolean(fenceOpening(lines[0]))
   const laid = (rows, apart) => (apart ? '\n\n' : '') + (item ? rows.map((row, i) => (emptyLine(row) ? '' : i === 0 && !apart ? row : `  ${untabbed(row)}`)).join('\n') : rows.join('\n'))
   const quoted = () => laid([...lines.map((line) => (emptyLine(line) ? '>' : `> ${escaped(untabbed(line))}`)), '>'], after)
@@ -1991,7 +2002,9 @@ function plainSentence(...parts) {
 // of several lines goes through the block rule with its first line on the workflow's line, and
 // whatever follows it starts a paragraph of its own, so a fence or a quote in it cannot take the
 // workflow's words, and the owner's `decided by: @login` stays live. A free text that begins such
-// a paragraph is at the start of a line, so it is read as a block from its first line. `item` says
+// a paragraph is at the start of a line, so it is read as a block from its first line, or, when it
+// is one line, posted by the one-line rule with a run of tildes that opens it as references (#151),
+// and the workflow's words after it stay on its line. `item` says
 // the sentence is a list item's (a handoff line): every later line is indented two spaces to stay
 // inside the item. A carriage return, alone or before a newline, ends a line there as a newline
 // does, as GitHub reads one (decision 24): a reposted text can hold one, and a fence run behind a

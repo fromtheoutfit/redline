@@ -2754,7 +2754,11 @@ function samePrefix(name, first, second, n) {
       ['a fence with no closing line is given one, at its own indent', 'p\n\n  ~~~\n' + X, 'p\n\n  ~~~\n' + X + '\n  ~~~'],
       ['a fence right after a paragraph line is kept', 'p ' + X + '\n```\n' + X + '\n```\nq ' + X, 'p ' + E + '\n```\n' + X + '\n```\nq ' + E],
       ['a fence whose info string holds a line separator is kept', 'p\n\n```a' + LS + 'b\n' + X + '\n```\n\n' + X, 'p\n\n```a' + LS + 'b\n' + X + '\n```\n\n' + E],
-      ['a one-line text that opens a fence is given its closing line', '```php', '```php\n```'],
+      // A text of one line never reaches the scan (#151): it is posted as a one-line field is, so a
+      // fence run that begins it is written as references and opens no block. A text of two lines
+      // that opens a fence is the neighbour that must not change: a fenced block, closed.
+      ['a one-line text that opens with a fence run is posted by the one-line rule, its run written as references (#151)', '```php', '&#96;&#96;&#96;php'],
+      ['a text of two lines that opens a fence is still a fenced block, given its closing line', '```php\n' + X, '```php\n' + X + '\n```'],
       ['an indented block after a blank line is kept through its last indented line', 'p\n\n    ' + X + '\n\n\t' + X + '\n\n' + X, 'p\n\n    ' + X + '\n\n\t' + X + '\n\n' + E],
       ['a line that is not indented ends an indented block', 'p\n\n    ' + X + '\nq ' + X, 'p\n\n    ' + X + '\nq ' + E],
       ['four spaces right after a closing fence line are prose', '```\n' + X + '\n```\n    ' + X, '```\n' + X + '\n```\n    ' + E],
@@ -2788,10 +2792,12 @@ function samePrefix(name, first, second, n) {
       ['a tilde fence inside a blockquote the writer wrote is prose: its run is left as written and its lines escaped (#144, R3-1)', 'p\n> ~~~\n> ' + X + '\n> ~~~\nq', 'p\n> ~~~\n> ' + E + '\n> ~~~\nq'],
       ['a backtick fence inside a blockquote the writer wrote is prose: its runs are written as references, so it shows as lines of text (#144, R3-1)', 'p\n> ```\n> ' + X + '\n> ```\nq', 'p\n> &#96;&#96;&#96;\n> ' + E + '\n> &#96;&#96;&#96;\nq'],
       ['a tilde fence on a list item\'s marker line is prose: its run is left as written and the line after it escaped (#144, R3-1)', 'Steps:\n- ~~~\n  ' + X, 'Steps:\n- ~~~\n  ' + E],
-      // A text of one line that opens a fence is a fenced block given its closing line, as the
-      // spec's build defaults of Tasks 3 and 4 have it; the words after its run are its info string
-      // (#144, R3-3).
-      ['a one-line text that opens a fence with words after its run is given its closing line, its words left as the info string (#144, R3-3)', '~~~ is the separator the parser misses <b>', '~~~ is the separator the parser misses <b>\n~~~'],
+      // A text of one line that opens with a fence run and words (#151; #144, R3-3 pinned the fenced
+      // block it was until then, shown empty with its words as the info string): the one-line rule
+      // posts it, a tilde run that begins the line and a backtick run with no closer written as
+      // references, so GitHub shows the words, the tag as text and the mention dead.
+      ['a one-line text that opens with a tilde run and words is posted by the one-line rule, its words shown (#151)', '~~~ is the separator the parser misses <b>', '&#126;&#126;&#126; is the separator the parser misses &lt;b>'],
+      ['a one-line text that opens with a backtick run and a language word is posted by the one-line rule, its words shown (#151)', '```js use the guard for @sam', '&#96;&#96;&#96;js use the guard for @' + WJ + 'sam'],
       // Four spaces directly after a line that leaves no paragraph open are prose to the scan, which
       // reads an indented block only after an empty line; GitHub starts one there, so the code shows
       // its entities (#144, R3-4).
@@ -2814,7 +2820,8 @@ function samePrefix(name, first, second, n) {
       ['a one-line fix', 'escape ' + X, 'Proposed fix: escape ' + E],
       ['a fix escaped whole starts its quote on a line of its own', 'do:\n- a\n  ```\n  ' + X, 'Proposed fix: \n\n> do:\n> - a\n>   ```\n>   ' + E + '\n>'],
       ['a first line that reads as a list marker still counts as one', '- a\n\n    ' + X, 'Proposed fix: - a\n\n    ' + E],
-      ['a one-line fix that opens a fence with words after its run starts a paragraph of its own and is given its closing line (#144, R3-3)', '```js use the guard', 'Proposed fix: \n\n```js use the guard\n```'],
+      ['a one-line fix that opens with a backtick run and words stays on the workflow\'s line, posted by the one-line rule (#151)', '```js use the guard', 'Proposed fix: &#96;&#96;&#96;js use the guard'],
+      ['a one-line fix that opens with a tilde run and words stays on the workflow\'s line, its run as written, since it begins no line (#151)', '~~~ is the separator the parser misses <b>', 'Proposed fix: ~~~ is the separator the parser misses &lt;b>'],
     ]
     const fixIds = fixes.map((_, i) => `R1-${i + 1}`)
     const fixed = await go('posted block: a proposed fix per layout', baseArgs, { reviews: [fixes.map(([, raw], i) => f(fixIds[i], 'correctness', { proposedFix: raw })), []], commitIds: [fixIds] })
@@ -3993,6 +4000,18 @@ function samePrefix(name, first, second, n) {
     const [m1, m2] = draftsOf(filedMulti)
     check('filing: a fenced block in found, why and fullFix is filed as written, the prose around it escaped, an item\'s later lines indented two (#101)', Boolean(m1) && m1.content === `# Lock R1-1\n\nThe label prints ${E}:\n\n\`\`\`html\n${code}\n\`\`\`\n\nand so does ${E}.\n\n- **Where:** \`app/x.php:1\`\n- **Why it is not fixed in #114:** Because ${E}:\n\n  \`\`\`html\n  ${code}\n  \`\`\`\n\n  stays as it is.\n- **Proposed fix:** \n\n  \`\`\`html\n  ${code}\n  \`\`\`\n\nDeferred from pull request #114 by Redline (round 1, finding R1-1).\n`, [filedMulti.res.status, filedMulti.res.error, m1 && m1.content])
     check('filing: in an item a block indented by a tab keeps its four columns, and a text escaped whole is quoted on lines of its own', Boolean(m2) && m2.content === `# Lock R1-2\n\nfound\n\n- **Where:** \`app/x.php:1\`\n- **Why it is not fixed in #114:** because:\n\n      ${X}\n- **Proposed fix:** \n\n  > do:\n  > - a\n  >   \`\`\`\n  >   ${E}\n  >\n\nDeferred from pull request #114 by Redline (round 1, finding R1-2).\n`, m2 && m2.content)
+  }
+  // A field of one line that opens with a fence run (#151): each of the three goes through the
+  // one-line rule, so its words are filed. The found begins a line, so its tilde run is written as
+  // references; the why and the fix follow the workflow's words in their items.
+  {
+    const tilde = '~~~ is the separator the parser misses <b>'
+    const tick = '```js use the guard for @sam'
+    const oneLine = await go('filing: drafts whose fields are one line that opens with a fence run', { ...baseArgs, deferrals: goAhead('R1-1', 'R1-2') }, { reviews: [[f('R1-1', 'correctness'), f('R1-2', 'correctness')], []], defer: ['R1-1', 'R1-2'], drafts: { 'R1-1': { found: tilde, why: tilde, fullFix: tilde }, 'R1-2': { found: tick, why: tick, fullFix: tick } }, commitIds: [['R1-1', 'R1-2']] })
+    const [o1, o2] = draftsOf(oneLine)
+    const lines = (d) => (d ? d.content.split('\n').filter((l) => /separator|guard/.test(l)) : [])
+    check('filing: a found, a why and a fix of one line that opens with a tilde run are filed by the one-line rule, their words shown (#151)', JSON.stringify(lines(o1)) === JSON.stringify(['&#126;&#126;&#126; is the separator the parser misses &lt;b>', '- **Why it is not fixed in #114:** ~~~ is the separator the parser misses &lt;b>', '- **Proposed fix:** ~~~ is the separator the parser misses &lt;b>']) && !o1.content.includes('\n~~~\n'), [oneLine.res.status, oneLine.res.error, o1 && o1.content])
+    check('filing: a found, a why and a fix of one line that opens with a backtick run and a language word are filed by the one-line rule, their words shown (#151)', JSON.stringify(lines(o2)) === JSON.stringify(['&#96;&#96;&#96;js use the guard for @' + WJ + 'sam', '- **Why it is not fixed in #114:** &#96;&#96;&#96;js use the guard for @' + WJ + 'sam', '- **Proposed fix:** &#96;&#96;&#96;js use the guard for @' + WJ + 'sam']) && !o2.content.includes('\n```'), o2 && o2.content)
   }
   // The title is made safe as plain text: one line, no control characters, at most 256 characters.
   const lined = await go('filing: a title over two lines with a tab and a control character', filedArgs, { ...scenario, drafts: { 'R1-1': { title: '  Back off\r\nretries\tin the\x07 client\x1b[0m  ' } } })
@@ -5197,10 +5216,9 @@ function samePrefix(name, first, second, n) {
   check('statements: the README and docs/running.md say a link or emphasis across a reply\'s first line break is expected to show its marks as typed (#157, R3-1)', [readme, postedDoc].every((doc) => doc.includes('that opens on that first line and closes on a later one is expected to show its marks as typed')), 'README.md, Known limits; docs/running.md, The marker')
   check('statements: the script\'s header names the markers docs/running.md names, and the line each sits on', MARKER_KINDS.every((kind) => read('scripts', 'redline-gh.sh').split('\n\n')[0].includes(`<!-- redline:${kind} -->`)) && read('scripts', 'redline-gh.sh').includes('directly under the workflow\'s opening line'), 'scripts/redline-gh.sh, the header')
   check('statements: docs/upgrading.md says what each of 0.5.2 and 0.5.3 makes of the other\'s posts', ['## Two Redline versions on one pull request (0.5.3, #146)', 'print for a 0.5.3 post what they print for 0.5.2\'s own', 'handed on with the marker as its second line', 'reads as it did under 0.5.2', 'is not Redline\'s. Before 0.5.3 such a review counted as a posted round'].every((words) => read('docs', 'upgrading.md').includes(words)), 'docs/upgrading.md')
-  // A text of one line that opens a fence (#144, R3-3): where the block rule reads it whole it is a
-  // fenced block given its closing line, so GitHub shows an empty code block and not its words,
-  // which docs/running.md and Known limits say.
-  check('statements: the docs say a one-line text the block rule reads whole that opens a fence is a fenced block, shown empty', postedDoc.includes('and its one line opens a fence, it is a fenced block like any other') && !postedDoc.includes('A text of one line is posted as a one-line field is. In a longer one') && readme.includes('is a fenced block given its closing line, so it shows as an empty code block'), 'docs/running.md, How the review is posted; README.md, Known limits')
+  // A text of one line (#151): it is posted as a one-line field is, with no exception for one that
+  // opens with a fence run, which #144, R3-3 had documented as a fenced block shown empty.
+  check('statements: the docs say a text of one line is posted as a one-line field is, with no exception for a fence run (#151)', postedDoc.includes('A text of one line is posted as a one-line field is. In a longer one') && !postedDoc.includes('it is a fenced block like any other') && !readme.includes('is a fenced block given its closing line, so it shows as an empty code block') && postedDoc.includes('A run of three or more tildes that begins a line'), 'docs/running.md, How the review is posted; README.md, Known limits')
   // Four spaces right after a heading or a thematic break (#144, R3-4): GitHub reads an indented
   // block there and the scan escapes the lines as prose, so the docs name the class, the heading
   // and the thematic break as expected.
@@ -5591,14 +5609,19 @@ function samePrefix(name, first, second, n) {
 
   // The same reply with free text of several lines (#88): the decision's restatement runs over
   // several lines, so what follows it starts a paragraph of its own, and there the drop's reason is
-  // the first thing on its line. It is then read as a block from its first line: a run of tildes
-  // that begins it is a fence, which is given its closing line and takes nothing after it. The
-  // handoff posts the same parts inside the finding's item.
+  // the first thing on its line. A reason of one line goes through the one-line rule (#151): a run
+  // of tildes that begins it is written as references, a run of backticks with no closer too, so
+  // its words are shown and nothing in it can take the workflow's words, which stay on its line.
+  // Until #151 it was a fenced block given its closing line, shown empty. The handoff posts the
+  // same parts inside the finding's item.
   const longNotes = 'Track it:\n\n- in an issue <b>\n- after the merge, @sam'
   const hostile = await go('left: a decision of several lines, then a dropped draft whose reason begins with a fence run', { ...ruleArgs, askRules: [{ ...rules[0], reason: 'Config <b> & @ops' }], decisions: pickOf(DEFER, longNotes), deferrals: { 'R1-1': { action: 'drop', title: '', notes: '~~~ not now & never', date: '2026-11-30', draft: 1 } } }, deferredUnderRule)
   const hostileReply = replyFor(hostile.calls, 'push and reply r1', 'R1-1')
-  check('left: after a restatement of several lines the drop\'s reason begins a paragraph and is read as a block, and the workflow\'s words after it start their own', hostile.res.status === 'done' && hostileReply === `Redline round 1: ${LEFT} (Config &lt;b> &amp; @${WJ}ops). Track it:\n\n- in an issue &lt;b>\n- after the merge, @${WJ}sam\n\n~~~ not now & never\n~~~\n\nNo issue was opened. · decided by: @author`, [detail(hostile), hostileReply])
-  check('left: the handoff posts the same parts inside the finding\'s item, every later line indented two', bodyOf(hostile).includes(`\n- **R1-1** title R1-1: rule craft-config (Config &lt;b> &amp; @${WJ}ops); ${LEFT}: Track it:\n\n  - in an issue &lt;b>\n  - after the merge, @${WJ}sam\n\n  ~~~ not now & never\n  ~~~\n\n  No issue was opened. · decided by: @author`), bodyOf(hostile))
+  check('left: after a restatement of several lines a one-line drop\'s reason begins a paragraph, posted by the one-line rule, and the workflow\'s words follow on its line (#151)', hostile.res.status === 'done' && hostileReply === `Redline round 1: ${LEFT} (Config &lt;b> &amp; @${WJ}ops). Track it:\n\n- in an issue &lt;b>\n- after the merge, @${WJ}sam\n\n&#126;&#126;&#126; not now &amp; never No issue was opened. · decided by: @author`, [detail(hostile), hostileReply])
+  check('left: the handoff posts the same parts inside the finding\'s item, every later line indented two', bodyOf(hostile).includes(`\n- **R1-1** title R1-1: rule craft-config (Config &lt;b> &amp; @${WJ}ops); ${LEFT}: Track it:\n\n  - in an issue &lt;b>\n  - after the merge, @${WJ}sam\n\n  &#126;&#126;&#126; not now &amp; never No issue was opened. · decided by: @author`), bodyOf(hostile))
+  // The issue's other form there: a backtick run with a language word.
+  const hostileTick = await go('left: a decision of several lines, then a dropped draft whose reason begins with a backtick run', { ...ruleArgs, decisions: pickOf(DEFER, longNotes), deferrals: { 'R1-1': { action: 'drop', title: '', notes: '```js later, @sam', date: '2026-11-30', draft: 1 } } }, deferredUnderRule)
+  check('left: a one-line drop\'s reason that opens with a backtick run is posted with the run as references, in the reply and in the handoff\'s item (#151)', hostileTick.res.status === 'done' && replyFor(hostileTick.calls, 'push and reply r1', 'R1-1').endsWith(`- after the merge, @${WJ}sam\n\n&#96;&#96;&#96;js later, @${WJ}sam No issue was opened. · decided by: @author`) && bodyOf(hostileTick).includes(`\n  - after the merge, @${WJ}sam\n\n  &#96;&#96;&#96;js later, @${WJ}sam No issue was opened. · decided by: @author`), [detail(hostileTick), replyFor(hostileTick.calls, 'push and reply r1', 'R1-1'), bodyOf(hostileTick)])
 
   // Raised at the end of the run: the round holds the draft and its reply, the run stops once
   // before Finish, and the answer completes the left finding's outcome there.

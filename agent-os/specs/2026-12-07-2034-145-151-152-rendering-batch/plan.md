@@ -266,6 +266,18 @@ One per task, in order: the spec folder and the version; #151; #145; decision 15
 
 The folder is `agent-os/specs/2026-12-07-2034-145-151-152-rendering-batch/`. `shape.md` holds the decisions, Tables F, G and H and the record row by row; `standards.md` the nine standards as they read today; `references.md` the specs, functions, readers and harness lines this builds on. 0.6.1 is in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` and `REDLINE_VERSION`. `tests/setup-test.sh` (683 passed) and `node tests/loop-test.mjs` (2295 checks passed) are green at the new version. The differences from the plan are the three build defaults of Task 1 under Decisions.
 
+### Task 2: the one-line rule (2026-12-07)
+
+`postedBlock` returns a text with no line break through the one-line rule before the scan: `postedText` after the workflow's words, `unfenced(postedText(...))` where the text begins a line. The fourteen rows of Table G (seven placements, two forms) are posted by the built script exactly as the measured copy posted them.
+
+Red, then green, in `node tests/loop-test.mjs`: eleven checks failed before the code change (ten pins and the statement check), and the neighbour case, a text of two lines that opens a fence, passed before and after; 2303 checks pass as built.
+
+- Inverted: the two pins from `51c0dda`, the #88 pin on a one-line fence, the two `left:` checks on a dropped draft's reason, and the statement check.
+- Added: the backtick form beside the tilde one as a description; the tilde form beside the backtick one as a proposed fix; a draft whose found, why and fullFix are each one line, in both forms; a dropped draft's reason that opens with a backtick run, in the reply and in the handoff's item; the two-line neighbour.
+- Docs: `docs/running.md`, "How the review is posted": the sentence on a text of one line has no exception, and the bullet on a tilde run now covers every one-line text that begins a line, not the summary alone. `README.md`, Known limits: the item on a one-line fence is gone.
+
+Different from the plan: the tilde bullet in `docs/running.md` was planned for Task 5, with the summary. It is reworded here, since from this commit a one-line description or found that opens with a tilde run is written as references too; Task 5 only moves the summary out of it.
+
 ## For you
 
 - **For you to open:** nothing. No gap the tables found is left alone.
