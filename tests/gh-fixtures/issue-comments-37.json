@@ -1,0 +1,9 @@
+[
+  {
+    "id": 3733,
+    "user": {
+      "login": "author"
+    },
+    "body": "<!-- redline:R1-5 -->\n**R1-5** · `app/gone.php:5` · from the Redline round 1 review body\n\nRedline round 1:\n\nKept as is: the caller checks it.\n\n· decided by: @author"
+  }
+]

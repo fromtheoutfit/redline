@@ -1,0 +1,106 @@
+[
+  {
+    "id": 3701,
+    "pull_request_review_id": 3710,
+    "user": {
+      "login": "author"
+    },
+    "path": "app/a.php",
+    "line": 1,
+    "side": "RIGHT",
+    "in_reply_to_id": null,
+    "body": "**R1-1** · correctness · high · confirmed\n\n**First**\n\nText.",
+    "created_at": "2026-12-08T12:00:01Z"
+  },
+  {
+    "id": 3702,
+    "pull_request_review_id": 3710,
+    "user": {
+      "login": "author"
+    },
+    "path": "app/a.php",
+    "line": 2,
+    "side": "RIGHT",
+    "in_reply_to_id": null,
+    "body": "**R1-2** · correctness · high · confirmed\n\n**Second**\n\nText.",
+    "created_at": "2026-12-08T12:00:02Z"
+  },
+  {
+    "id": 3703,
+    "pull_request_review_id": 3710,
+    "user": {
+      "login": "author"
+    },
+    "path": "app/a.php",
+    "line": 3,
+    "side": "RIGHT",
+    "in_reply_to_id": null,
+    "body": "**R1-3** · correctness · high · confirmed\n\n**Third**\n\nText.",
+    "created_at": "2026-12-08T12:00:03Z"
+  },
+  {
+    "id": 3704,
+    "pull_request_review_id": 3710,
+    "user": {
+      "login": "author"
+    },
+    "path": "app/a.php",
+    "line": 4,
+    "side": "RIGHT",
+    "in_reply_to_id": null,
+    "body": "**R1-4** · correctness · high · confirmed\n\n**Fourth**\n\nText.",
+    "created_at": "2026-12-08T12:00:04Z"
+  },
+  {
+    "id": 3711,
+    "pull_request_review_id": 3720,
+    "user": {
+      "login": "author"
+    },
+    "path": "app/a.php",
+    "line": 1,
+    "side": "RIGHT",
+    "in_reply_to_id": 3701,
+    "body": "Redline round 1: declined:\n\nthe filter is applied upstream,\nin the scope the controller adds.\n\n· decided by: redline",
+    "created_at": "2026-12-08T12:10:01Z"
+  },
+  {
+    "id": 3712,
+    "pull_request_review_id": 3720,
+    "user": {
+      "login": "author"
+    },
+    "path": "app/a.php",
+    "line": 2,
+    "side": "RIGHT",
+    "in_reply_to_id": 3702,
+    "body": "Redline round 1:\n<!-- redline:reply -->\n\nTrack it:\n\n- in an issue\n\n· decided by: @author",
+    "created_at": "2026-12-08T12:10:02Z"
+  },
+  {
+    "id": 3713,
+    "pull_request_review_id": 3720,
+    "user": {
+      "login": "author"
+    },
+    "path": "app/a.php",
+    "line": 3,
+    "side": "RIGHT",
+    "in_reply_to_id": 3703,
+    "body": "Redline round 1:\n\nKept as is: the guard covers it.\n\n· decided by: @author",
+    "created_at": "2026-12-08T12:10:03Z"
+  },
+  {
+    "id": 3714,
+    "pull_request_review_id": 3720,
+    "user": {
+      "login": "author"
+    },
+    "path": "app/a.php",
+    "line": 4,
+    "side": "RIGHT",
+    "in_reply_to_id": 3704,
+    "body": "Redline round 1: declined:because it is fine · decided by: redline",
+    "created_at": "2026-12-08T12:10:04Z"
+  }
+]

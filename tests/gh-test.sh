@@ -158,7 +158,7 @@ leftover_gh() {
 jq -n '[range(100) | {filename: "app/Gen\(.).php", status: "modified", previous_filename: null, patch: "@@ -1,2 +1,2 @@\n-old \(.)\n+new \(.)\n keep"}]' > "$WORK/pages/files-7-page1.json"
 jq -n --slurpfile special "$FIX/files-7-special.json" '[range(100; 144) | {filename: "app/Gen\(.).php", status: "modified", previous_filename: null, patch: "@@ -1,2 +1,2 @@\n-old \(.)\n+new \(.)\n keep"}] + $special[0]' > "$WORK/pages/files-7-page2.json"
 cp "$FIX/reviews-7.json" "$FIX/reviews-8.json" "$FIX/reviews-10.json" "$FIX/comments-10.json" "$FIX/issue-comments-10.json" "$FIX/reviews-11.json" "$FIX/comments-11.json" "$FIX/issue-comments-11.json" "$FIX/reviews-12.json" "$FIX/comments-12.json" "$FIX/issue-comments-12.json" "$FIX/threads-13-page1.json" "$FIX/threads-13-page2.json" "$FIX/reviews-14.json" "$FIX/comments-14.json" "$FIX/issue-comments-14.json" "$FIX/reviews-15.json" "$FIX/comments-15.json" "$FIX/issue-comments-15.json" "$FIX/reviews-16.json" "$FIX/comments-16.json" "$FIX/issue-comments-16.json" "$FIX/reviews-17.json" "$FIX/comments-17.json" "$FIX/issue-comments-17.json" "$FIX/reviews-18.json" "$FIX/comments-18.json" "$FIX/issue-comments-18.json" "$FIX/reviews-19.json" "$FIX/comments-19.json" "$FIX/issue-comments-19.json" "$FIX/reviews-22.json" "$FIX/comments-22.json" "$FIX/issue-comments-22.json" "$FIX/reviews-23.json" "$FIX/comments-23.json" "$FIX/issue-comments-23.json" "$FIX/reviews-24.json" "$FIX/comments-24.json" "$FIX/issue-comments-24.json" "$FIX/reviews-25.json" "$FIX/comments-25.json" "$FIX/issue-comments-25.json" "$FIX/reviews-26.json" "$FIX/comments-26.json" "$FIX/issue-comments-26.json" "$FIX/reviews-27.json" "$FIX/comments-27.json" "$FIX/issue-comments-27.json" "$WORK/pages/"
-cp "$FIX/reviews-29-teammate.json" "$FIX/comments-29-teammate.json" "$FIX/issue-comments-29-teammate.json" "$FIX/reviews-31-teammate.json" "$FIX/comments-31-teammate.json" "$FIX/reviews-32-teammate.json" "$FIX/comments-32-teammate.json" "$FIX/issue-comments-32-teammate.json" "$FIX/pr-view-33.json" "$FIX/reviews-30.json" "$FIX/comments-30.json" "$FIX/issue-comments-30.json" "$WORK/pages/"
+cp "$FIX/reviews-29-teammate.json" "$FIX/comments-29-teammate.json" "$FIX/issue-comments-29-teammate.json" "$FIX/reviews-31-teammate.json" "$FIX/comments-31-teammate.json" "$FIX/reviews-32-teammate.json" "$FIX/comments-32-teammate.json" "$FIX/issue-comments-32-teammate.json" "$FIX/pr-view-33.json" "$FIX/reviews-30.json" "$FIX/comments-30.json" "$FIX/issue-comments-30.json" "$FIX/reviews-37.json" "$FIX/comments-37.json" "$FIX/issue-comments-37.json" "$WORK/pages/"
 # PR 7 has no inline comment: has-review and last-round read the list since #146.
 echo '[]' > "$WORK/pages/comments-7.json"
 # PR 8 has no inline comment and one plain issue comment; the fake gh's user is the author.
@@ -1062,6 +1062,14 @@ is "reply by position: prior-findings exits 0" "$code" "0"
 is "reply by position: a reply whose free text quotes a round prefix keeps its disposition, in a thread and as an issue comment" "$(jq -c '[.[] | [.id, .disposition]]' <<<"$pf25")" '[["R1-1","declined"],["R1-2","declined"],["R1-3","declined"],["R1-4","fixed"]]'
 is "reply by position: a reply's text is everything after its own prefix" "$(jq -r '.[] | select(.id == "R1-1") | .reply.body' <<<"$pf25")" "declined: the Redline round 1: fixed reply on the sibling was wrong · decided by: redline"
 is "reply by position: an issue comment's text is read from its fourth line" "$(jq -c '.[] | select(.id == "R1-3") | [.reply.body, .comment_id]' <<<"$pf25")" '["declined: it quotes Redline round 1: fixed in abc1234 on purpose · decided by: redline",0]'
+# A round reply whose first line ends at the colon (#167, R1-2): a reply of several lines ends its
+# first line in the space after the workflow's words, and a copy that loses that space is still
+# Redline's reply, read with its disposition, in a thread and as an issue comment. R1-4 runs on
+# after declined: with no space and stays decided.
+pf37="$(gh prior-findings 37)"; code=$?
+is "colon at the line's end: prior-findings exits 0" "$code" "0"
+is "colon at the line's end: a round reply whose first line ends at the round's colon, or a decline's at declined:, is found and keeps its disposition (#167, R1-2)" "$(jq -c '[.[] | [.id, .disposition]]' <<<"$pf37")" '[["R1-1","declined"],["R1-2","decided"],["R1-3","decided"],["R1-4","decided"],["R1-5","decided"]]'
+is "colon at the line's end: the text after the prefix starts with the colon's line end where no space follows, without the marker (#167, R1-2)" "$(jq -c '[.[] | select(.id == "R1-1" or .id == "R1-2" or .id == "R1-5") | .reply.body]' <<<"$pf37")" '["declined:\n\nthe filter is applied upstream,\nin the scope the controller adds.\n\n· decided by: redline","\n\nTrack it:\n\n- in an issue\n\n· decided by: @author","\n\nKept as is: the caller checks it.\n\n· decided by: @author"]'
 # A value as code is one line (#144, R1-4): place writes a path's line break as a space, as inCode does.
 jq '{body: "Redline round 1\n\nS", comments: [to_entries[] | {path: .value.path, line: .value.line, body: ("**R1-" + (.key + 1 | tostring) + "** · nit · low · confirmed\n\n**t**")}]}' "$FIX/code-line-breaks.json" > "$WORK/review-line-breaks.json"
 is "a value as code: place writes a path that holds a line break on one line, as the fixture's span" "$(gh place 7 "$WORK/review-line-breaks.json" | jq -c '.body | split("\n") as $l | [range(0; $l | length) | select($l[.] | startswith("<!-- redline:")) | $l[. + 1]]')" "$(jq -c '[.[].span]' "$FIX/code-line-breaks.json")"
@@ -1236,6 +1244,15 @@ is "marker: and one line on stderr names the file and says it went without a mar
 printf '%s\n' 'Redline round 1 said fixed, but the export still fails.' > "$MK/no-colon.md"
 gh reply 20 1001 "$MK/no-colon.md" >/dev/null 2>"$WORK/err"
 is "marker: Redline's words with no colon after the round are not a reply's first line" "$(posted_reply) $(grep -c "$UNMARKED" "$WORK/err")" '"Redline round 1 said fixed, but the export still fails.\n" 1'
+printf '%s\n' 'Redline round 1:' '' 'Track it:' 'a second line' '' '· decided by: @author' > "$MK/colon-end.md"
+gh reply 20 1001 "$MK/colon-end.md" >/dev/null 2>"$WORK/err"
+is "marker: a round reply whose first line ends at the round's colon carries its marker on line 2, with nothing on stderr (#167, R1-2)" "$(posted_reply) $(grep -c "$UNMARKED" "$WORK/err")" '"Redline round 1:\n<!-- redline:reply -->\n\nTrack it:\na second line\n\n· decided by: @author\n" 0'
+printf '%s\n' 'Redline round 1: declined:' '' 'the filter is applied upstream,' 'in the scope the controller adds.' '' '· decided by: redline' > "$MK/declined-end.md"
+gh reply 20 1001 "$MK/declined-end.md" >/dev/null 2>"$WORK/err"
+is "marker: a decline whose first line ends at \`declined:\` is marked, before this change and after it, since the round's colon keeps its space (#167, R1-2)" "$(posted_reply) $(grep -c "$UNMARKED" "$WORK/err")" '"Redline round 1: declined:\n<!-- redline:reply -->\n\nthe filter is applied upstream,\nin the scope the controller adds.\n\n· decided by: redline\n" 0'
+printf '%s\n' 'Redline round 1:x' > "$MK/colon-runs-on.md"
+gh reply 20 1001 "$MK/colon-runs-on.md" >/dev/null 2>"$WORK/err"
+is "marker: words that run on after the round's colon are still no reply's first line (#167, R1-2)" "$(posted_reply) $(grep -c "$UNMARKED" "$WORK/err")" '"Redline round 1:x\n" 1'
 printf '%s\n' 'Redline round 1: fixed in 1234567 (x). · decided by: redline' '<!-- redline:reply -->' > "$MK/twice.md"
 gh reply 20 1001 "$MK/twice.md" >/dev/null 2>"$WORK/err"
 is "marker: a body that already holds the marker on its line is not marked twice" "$(posted_reply) $(cat "$WORK/err")" '"Redline round 1: fixed in 1234567 (x). · decided by: redline\n<!-- redline:reply -->\n" '
