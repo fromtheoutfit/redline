@@ -2804,6 +2804,11 @@ function samePrefix(name, first, second, n) {
       ['four spaces right after a heading are prose (#144, R3-4)', '# Steps\n    ' + X, '# Steps\n    ' + E],
       ['four spaces right after a heading\'s underline are prose (#144, R3-4)', 'Steps\n===\n    ' + X, 'Steps\n===\n    ' + E],
       ['four spaces right after a thematic break are prose (#144, R3-4)', 'p\n\n---\n    ' + X, 'p\n\n---\n    ' + E],
+      // A line of up to three spaces and a tab reaches column four, since GitHub counts a tab to
+      // the next multiple of four: after an empty line it opens an indented block, and such lines
+      // continue one. Two spaces alone are prose, the neighbour that must not change (#167, R2-1).
+      ['a line of up to three spaces and a tab after a blank line opens an indented block, and lines of that form continue it (#167, R2-1)', 'p\n\n \t' + X + '\n  \t' + X + '\n   \t' + X + '\n\n' + X, 'p\n\n \t' + X + '\n  \t' + X + '\n   \t' + X + '\n\n' + E],
+      ['two spaces after a blank line are prose (#167, R2-1)', 'p\n\n  ' + X, 'p\n\n  ' + E],
     ]
     const ids = blocks.map((_, i) => `R1-${i + 1}`)
     const scan = await go('posted block: a description per clause of the scan', baseArgs, { reviews: [blocks.map(([, raw], i) => f(ids[i], 'correctness', { description: raw })), []], commitIds: [ids] })
@@ -2857,6 +2862,14 @@ function samePrefix(name, first, second, n) {
       const summed = await go(`posted block: a summary that begins with ${what}`, baseArgs, { reviews: [[f('R1-1', 'correctness')], []], summary: [raw], commitIds: [['R1-1']] })
       const body = review(summed.calls, 'post r1').body
       check(`posted block: a summary that begins with ${what} is posted inside the quote, where it takes no line of the workflow's (#152)`, body.includes('\n\n' + want + '\n\n### Correctness (1)\n\n- **R1-1** '), body)
+    }
+    // A summary line of two spaces and a tab after an empty line is an indented block inside the
+    // quote: kept as written, its tab written as spaces after `> `, so GitHub shows its code as
+    // typed (#167, R2-1).
+    {
+      const tabbed = await go('posted block: a summary with a line of two spaces and a tab after an empty line', baseArgs, { reviews: [[f('R1-1', 'correctness')], []], summary: ['Notes:\n\n  \t<b>x</b> for @sam'], commitIds: [['R1-1']] })
+      const tabbedBody = review(tabbed.calls, 'post r1').body
+      check('posted block: a summary line of two spaces and a tab after an empty line is an indented block in the quote, its code as written (#167, R2-1)', tabbedBody.includes('\n\n> Notes:\n>\n>     <b>x</b> for @sam\n\n### Correctness (1)\n\n- **R1-1** '), tabbedBody)
     }
     // The summary in a quote (#152): tests/gh-fixtures/summary-quote.json holds one review a
     // summary, each a way a summary could start a line a reader in redline-gh.sh takes (a heading,

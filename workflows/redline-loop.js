@@ -1784,9 +1784,11 @@ function spansOf(text) {
 //   info string's first word is `math` is a formula to GitHub, which links a mention inside it;
 //   the joiner's reference before the word makes it a code block (decision 20). A first word that
 //   holds an `&` gets it too, since GitHub decodes a character reference there (`&#109;ath`).
-// - An indented block: the lines of four spaces or a tab that follow an empty line, when no list
-//   marker and no footnote label came before them. After one of those GitHub reads such a line as
-//   the item's text, and right after a line of prose as more of that prose.
+// - An indented block: the lines indented four columns that follow an empty line, by four spaces
+//   or by up to three spaces and a tab, since GitHub counts a tab to the next multiple of four as
+//   untabbed does (#167, R2-1), when no list marker and no footnote label came before them. After
+//   one of those GitHub reads such a line as the item's text, and right after a line of prose as
+//   more of that prose.
 // - Prose: every other run of lines up to an empty line or a fence. One line goes through the
 //   one-line rule. Several keep each line's code spans only when every line pairs all its own
 //   backticks and none holds a trigger or is a table's delimiter row: a backtick left open on one
@@ -1827,7 +1829,7 @@ function spansOf(text) {
 function postedBlock(text, { inline = false, item = false, quote = false } = {}) {
   const DEEP_FENCE = /^(?= {4}|[ \t]*\t)[ \t]*(?:`{3,}|~{3,})/
   const LIST_OR_NOTE = /^ {0,3}(?:(?:[-+*]|\d{1,9}[.)])(?:[ \t]|$)|\[\^[^\]]+\]:)/
-  const INDENTED = /^(?: {4}|\t)/
+  const INDENTED = /^(?: {4}| {0,3}\t)/
   const lines = text.replace(/\r\n?/g, '\n').split('\n')
   const after = inline || item
   const inQuote = (body) => (quote ? body.split('\n').map((row) => (emptyLine(row) ? '>' : `> ${untabbed(row)}`)).join('\n') : body)
