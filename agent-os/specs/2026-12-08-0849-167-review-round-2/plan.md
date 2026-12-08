@@ -218,3 +218,37 @@ Steps 10, 11, 12 and 13 stay as written:
   Any deviation is recorded under Decisions in `shape.md`. Its files:
   - `agent-os/specs/2026-12-08-0849-167-review-round-2/plan.md`
   - `agent-os/specs/2026-12-08-0849-167-review-round-2/shape.md`
+
+---
+
+## As built
+
+**Commits.**
+
+- Task 1: `44ec552` `redline: save review round 2 spec for PR #167 (#145)`.
+- Task 2: `dc2189e` `redline: R2-1 read a line of up to three spaces and a tab as an indented block (#145)`.
+- Task 3 step 12: `d66f585` `redline: record the round 2 review lessons in the standards (#145)`. The approved bullet was added at the end of `agent-os/standards/workflow/agents.md` as drafted, and read back in whole.
+- Task 3 step 13: this commit, `redline: record the as-built state of review round 2 for PR #167 (#145)`.
+
+**Task 2, the red run** (the cases added, the code as at `33b8652`): loop `2360 checks passed, 2 failed`. The two red checks were the two the plan named:
+
+- `posted block: a line of up to three spaces and a tab after a blank line opens an indented block, and lines of that form continue it (#167, R2-1)`;
+- `posted block: a summary line of two spaces and a tab after an empty line is an indented block in the quote, its code as written (#167, R2-1)`.
+
+The neighbour, `posted block: two spaces after a blank line are prose (#167, R2-1)`, passed. Every other check of the gate exited 0 (its gh summary line was not kept, since a passing check's output is not printed and the next run replaced the kept result).
+
+**Task 2, the green run** (the code and the docs changed): loop `2362 checks passed, 0 failed`, gh `457 passed, 0 failed`. The loop count is four more than round 1's `2358`, where the plan's "Counts" expected three: the summary case's `go` call adds its own check, `the run-record commit is the last call, after the closing step` (`tests/loop-test.mjs`, in `go`). See `shape.md`, Decisions, "As built".
+
+**Task 2, the proof greps,** as they printed after the change:
+
+- `grep -cF "const INDENTED = /^(?: {4}| {0,3}\t)/" workflows/redline-loop.js`: 1
+- `grep -c "lines of four spaces or a tab" workflows/redline-loop.js`: 0
+- `grep -c "by up to three spaces and a tab, since GitHub counts a tab" workflows/redline-loop.js`: 1
+- `grep -c "lines of four spaces or a tab" docs/running.md`: 0
+- `grep -c "four spaces, or up to three spaces and a tab, since GitHub counts a tab" docs/running.md`: 1
+- `grep -c "is posted as written, like a line of four spaces: GitHub is expected to draw it as code" README.md`: 1
+- `grep -c "#167, R2-1" README.md`: 1
+- `grep -c "R3-4);" README.md`: 0
+- `grep -c "(#167, R2-1)" tests/loop-test.mjs`: 5
+
+**The final gate run** (`.claude/redline/checks.sh` over the snapshot, after the standards commit): every check exit 0, `unexpected_files` and `uncommitted` empty; loop `2362 checks passed, 0 failed`, gh `457 passed, 0 failed`. The version stays `0.6.1`.

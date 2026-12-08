@@ -60,6 +60,12 @@ Those were read, not run (the shaper cannot run `node`), so this is not recorded
 
 Decided by: redline
 
+### As built: the loop count rose by four, not three
+
+The plan's "Counts" said Task 2 adds three loop checks. The runs read otherwise: round 1 ended at `2358`, the red run read `2360 checks passed, 2 failed` and the green run `2362 checks passed, 0 failed`, four more. The fourth is not a case this round wrote: every scenario run through `go` in `tests/loop-test.mjs` that reaches Finish adds `the run-record commit is the last call, after the closing step`, and the summary case is one new scenario. The cases and the code are as the plan gives them; only the expected count differed.
+
+Decided by: redline
+
 ## Declined
 
 None.
