@@ -1800,13 +1800,17 @@ function spansOf(text) {
 // paragraph, so nothing written after it, on its line or the next, is drawn into the quote or
 // pairs with a backtick in it (decision 22). A text of one line is never quoted: it never reaches
 // the scan.
-// `inline` says the text follows the workflow's words on their line (`Proposed fix: `), so its
-// first line is prose; a first line that opens a fence, and a quote, start a paragraph of their
-// own. `item` says that line is a list item's: the later lines are indented two spaces to stay
-// inside the item, their leading tabs written as spaces first, since two spaces before a tab
-// would take two of its four columns. The first line of a text is never indented, since every
-// caller trims, so it is never an indented block. Every construct was checked against GitHub's
-// renderer (the spec's Evidence and the plan's As built).
+// `inline` says the text follows the workflow's words on their line (`Proposed fix: `). A text
+// of one line stays on that line. A text of several lines starts a paragraph of its own under it,
+// whatever its first line is (the #145 spec, decision 15): left on the workflow's line, a first
+// line that opens a list, a heading, a quote or a table showed its marks as text, and a second
+// line of `===` or `---` drew the workflow's own words as a heading (each rendered, in every
+// place; that spec's Table F). No line of the text is tested for it. `item` says that line is a
+// list item's: the text's lines are indented two spaces to stay inside the item, their leading
+// tabs written as spaces first, since two spaces before a tab would take two of its four columns.
+// The first line of a text is never indented, since every caller trims, so it is never an
+// indented block. Every construct was checked against GitHub's renderer (the #88 spec's Evidence
+// and its plan's As built).
 function postedBlock(text, { inline = false, item = false } = {}) {
   const DEEP_FENCE = /^(?= {4}|[ \t]*\t)[ \t]*(?:`{3,}|~{3,})/
   const LIST_OR_NOTE = /^ {0,3}(?:(?:[-+*]|\d{1,9}[.)])(?:[ \t]|$)|\[\^[^\]]+\]:)/
@@ -1816,7 +1820,7 @@ function postedBlock(text, { inline = false, item = false } = {}) {
   if (lines.length === 1) {
     return after ? postedText(lines[0]) : unfenced(postedText(lines[0]))
   }
-  const own = after && Boolean(fenceOpening(lines[0]))
+  const own = after
   const laid = (rows, apart) => (apart ? '\n\n' : '') + (item ? rows.map((row, i) => (emptyLine(row) ? '' : i === 0 && !apart ? row : `  ${untabbed(row)}`)).join('\n') : rows.join('\n'))
   const quoted = () => laid([...lines.map((line) => (emptyLine(line) ? '>' : `> ${escaped(untabbed(line))}`)), '>'], after)
   const out = []
@@ -2008,14 +2012,16 @@ function plainSentence(...parts) {
 
 // The same parts as GitHub should show them. A field goes through the one-line rule and a free
 // text of one line too; neither leaves a backtick that could pair with a later part's. A free text
-// of several lines goes through the block rule with its first line on the workflow's line, and
-// whatever follows it starts a paragraph of its own, so a fence or a quote in it cannot take the
-// workflow's words, and the owner's `decided by: @login` stays live. A free text that begins such
+// of several lines goes through the block rule and starts a paragraph of its own under the
+// workflow's words (the #145 spec, decision 15), so its first block is drawn as written, and in a
+// reply the marker redline-gh.sh writes on line 2 sits above it and splits none of it (#157,
+// R3-1). Whatever follows it starts a paragraph of its own too, so a fence or a quote in it cannot
+// take the workflow's words, and the owner's `decided by: @login` stays live. A free text that begins such
 // a paragraph is at the start of a line, so it is read as a block from its first line, or, when it
 // is one line, posted by the one-line rule with a run of tildes that opens it as references (#151),
 // and the workflow's words after it stay on its line. `item` says
-// the sentence is a list item's (a handoff line): every later line is indented two spaces to stay
-// inside the item. A carriage return, alone or before a newline, ends a line there as a newline
+// the sentence is a list item's (a handoff line): every line after its first is indented two
+// spaces to stay inside the item. A carriage return, alone or before a newline, ends a line there as a newline
 // does, as GitHub reads one (decision 24): a reposted text can hold one, and a fence run behind a
 // lone carriage return would stand at the start of a line and take the rest of the comment
 // (measured; the spec's plan, As built). A field and a reposted text always follow words of the

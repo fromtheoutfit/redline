@@ -290,6 +290,22 @@ Red, then green, in `node tests/loop-test.mjs`: sixteen checks failed before the
 
 Different from the plan: the plan named "a `defer` fixture for the new layout"; it is one fixture shared by both harnesses, as `code-spans.json` is, so the draft `defer` files in the gh harness is the one the loop test holds `issueDraft` to. The statement check on the docs sentence is added beyond the plan's list.
 
+### Task 4: a text of several lines on a paragraph of its own, and the R3-1 documents (2026-12-07)
+
+In `postedBlock`, `own` is `after`: after the workflow's words every text of several lines starts a paragraph of its own, with no line of it tested. The built script posts every row of Table F, and the five R3-1 rows, exactly as the measured copy posted them (a draft differs from the copy only by Task 3's line, which the copy did not have).
+
+Red, then green, in `node tests/loop-test.mjs`: twenty-one checks failed before the code change (ten edited pins, nine new cases, two statement checks); 2329 checks pass as built. The neighbour case, a reason of one line that stays on the workflow's line, passed before and after.
+
+- Edited: the six checks named for decision 15 under "Earlier pins this spec edits", the two `filing:` checks whose why runs over several lines, and the two `left:` checks Task 2 had edited, whose restatement of several lines now starts under the workflow's words.
+- Added: a proposed fix of two lines of prose, and one that opens a list; a recommendation that opens a list on a Left to line; a decline's reason that is prose, one that opens a list and one with a link across its first line break, in the reply and in the handoff's items; a draft's why and fullFix, prose-first and list-first each; the one-line neighbour.
+- Docs: `docs/running.md`, "The layout" and the marker's paragraph; `README.md`, the Known limits item on a reply whose text runs on is removed; `docs/upgrading.md`, a section for 0.6.1 with the one line on replies posted by 0.5.3 to 0.6.0. The two statement checks follow: one pins the `docs/running.md` sentence and the absence of the old one, one the upgrading line and the absence of the README item.
+
+Different from the plan:
+
+- A third statement check changed: `statements: the README no longer says a teammate's text … and names what the marker does not prove` listed the removed README item among the items it expects, so that one entry is taken out of its list.
+- The two `left:` checks are edited here a second time, which the plan's list had under Task 2 only.
+- A decline's reason loses its final full stop where it is posted, as before; the new case's input has none.
+
 ## For you
 
 - **For you to open:** nothing. No gap the tables found is left alone.
