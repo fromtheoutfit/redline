@@ -325,6 +325,47 @@ Red, then green, in `node tests/loop-test.mjs`: eight checks failed before the c
 
 Different from the plan: one more existing statement check changed, `statements: the docs say what is read of a title or a summary posted before 0.5.2 that holds a line break`, which pinned the reworded sentence of "What each reader takes". The three build defaults of Task 5 are under Decisions.
 
+### Task 6: the sweep, and the tables as built (2026-12-07)
+
+No code changed in this task.
+
+**The sweep,** run as `testing/tests.md` asks: the whole harness (`tests/loop-test.mjs` as built) once under `workflows/redline-loop.js` at Task 1's commit, `ff59233`, and once under the script as built, at `5bca2f7`; every call's label, prompt and options and every result recorded. Two runs under the built script are identical.
+
+- Scenario runs: 919. Calls: 15,288. Scenario runs that differ: 846. Calls that differ: 1,500. Results that differ: 160.
+- By kind of call: `post` 1,347, `file deferred` 138, `handoff comment` 8, `push and reply` 7. No other kind of call differs, no label and no option.
+
+Every difference was read as line hunks of the text the prompt or the result carries, and each hunk falls in a class the plan listed:
+
+| Call | What differs | Calls | Scenarios |
+|---|---|---|---|
+| `post` | the summary's one line now follows `> ` | 1,329 | every scenario that posts a review |
+| `post` | a summary of several lines keeps its lines, inside the quote | 16 | the thirteen summaries of the fixture that hold a line break, and `posted text: the lines outside the block`, `posted text: a line break in a one-line field`, `posted block: a summary that begins with a backtick fence run and a line break` |
+| `post` | the summary, and a one-line fence text by the one-line rule | 1 | `posted block: a description per clause of the scan` |
+| `post` | the summary, a one-line fence fix, and a fix of several lines on a paragraph of its own | 1 | `posted block: a proposed fix per layout` |
+| `file deferred` | the `<!-- -->` line | 135 | every scenario that files a draft |
+| `file deferred` | the line, and a why or a fix of several lines on a paragraph of its own | 2 | `filing: drafts whose fields hold line breaks and fenced blocks`, `filing: a why and a fix of several lines by how they open` |
+| `file deferred` | the line, and a one-line fence why and fix, on their items' lines | 1 | `filing: drafts whose fields are one line that opens with a fence run` |
+| `handoff comment` | a text of several lines on a paragraph of its item | 6 | `posted reply: on autopilot, a recommendation of several lines`, `… a call's recommendation that opens with a list`, `posted reply: reasons of several lines`, `… by how they open`, `table C: a handoff that holds fenced blocks`, `table C: a handoff that holds a run of three backticks` |
+| `handoff comment` | the same, and a one-line fence reason by the one-line rule | 2 | the two `left: a decision of several lines, then a dropped draft …` scenarios |
+| `push and reply` | a text of several lines on a paragraph of its own | 5 | `posted reply: reasons of several lines`, `… by how they open`, `posted reply: the earlier rounds' threads`, the two `table C:` scenarios |
+| `push and reply` | the same, and a one-line fence reason | 2 | the two `left:` scenarios |
+| result | the `<!-- -->` line in a draft it carries | 157 | every scenario whose result carries a draft |
+| result | the line, and a why or a fix on a paragraph of its own | 2 | the two `filing:` scenarios above |
+| result | the line, and a one-line fence why and fix | 1 | the `filing:` scenario above |
+
+One hunk is outside what the plan's list spelled out, and was put to the user before it was recorded (2026-12-07, @michaelfromtheoutfit: "Record as a consequence"). In `left: a decision of several lines, then a dropped draft whose reason begins with a backtick run`, the handoff comment's prompt also differs outside the comment: the fence the finish prompt puts around the comment is three backticks as built and four under the earlier script. #88's rule makes that fence one backtick longer than the longest run in the comment. Before, the one-line reason was posted as a fenced block, a run of three; as built the run is written as references, the comment holds no run of three, and the fence is three. It is a consequence of #151, in a call the plan lists.
+
+Against the first sweep at shaping (892 scenario runs, 14,726 calls, 1,441 differing): the harness has since gained the scenarios of Tasks 2 to 5, and the classes are the same.
+
+**Tables F, G and H, run again on the script as built,** every body rendered through the endpoint (396 bodies, one a second):
+
+- **Table F.** In every place, 16 of 16 endings are drawn outside and 11 of 11 openings as written: the description and the proposed fix of an inline comment and of a comment `place` moved; the replies for a decline, a decision, a finding not picked, a resolved finding and a comment that asks for nothing; the handoff's items for a declined and a decided finding, its Left to line, and an earlier reply reposted; a drafted issue's found, why and fullFix. The draft's found, which was 11 of 16 at shaping, is 16 of 16.
+- **The line under the found.** Over the eighteen found endings the three items are a list of their own in all eighteen, GitHub shows nothing for the line, and the Why and Proposed fix items are at line starts in all eighteen. The lookup of a filed issue, by the real `defer`, on a draft with a found that ends in a `-` list and a why and a fullFix of several lines: this release finds it in the new layout, in the layout before it, and in each with no marker; each release from 0.4.0 to 0.6.0 finds the new layout.
+- **Table G.** All fourteen rows (seven placements, the tilde and the backtick form) show their words, with no empty code block; the tag is text and `@sam` links nobody.
+- **Table H.** All eighteen summaries, as posted by the built script: this release's readers are right in all eighteen with the marker and without (`has-review`, `last-round`, `prior-findings`, `human-review` with `@author`, `pr-comments`); each of the thirteen older releases' readers is right in all eighteen; and GitHub draws the workflow's lists as written under every one, the summary's own list as a list inside the quote, a one-line fence summary with its words shown.
+- **Replies.** `prior-findings` gives a decline, a decision, a not-picked and a resolved reply (27 replies each) the same disposition in the built layout as in the layout before it, under this release and each of the thirteen older ones.
+- **The R3-1 rows.** A link, bold, italics and strikethrough across the first line break of a reply's text are each drawn.
+
 ## For you
 
 - **For you to open:** nothing. No gap the tables found is left alone.
