@@ -1802,8 +1802,8 @@ function spansOf(text) {
 // fence it pairs its own way can take the workflow's lines after the text. The quote keeps its
 // backticks, since its fences are among them, and ends with a bare `>` line: that closes its last
 // paragraph, so nothing written after it, on its line or the next, is drawn into the quote or
-// pairs with a backtick in it (decision 22). A text of one line is never quoted: it never reaches
-// the scan.
+// pairs with a backtick in it (decision 22). A text of one line is never escaped whole into such
+// a quote: it never reaches the scan.
 // `inline` says the text follows the workflow's words on their line (`Proposed fix: `). A text
 // of one line stays on that line. A text of several lines starts a paragraph of its own under it,
 // whatever its first line is (the #145 spec, decision 15): left on the workflow's line, a first
@@ -1822,7 +1822,8 @@ function spansOf(text) {
 // `>`. That is the writer's rule and nothing is scanned for it. GitHub ends every block inside a
 // quote where the quote ends, so a fence or a list in a summary takes none of the lines the
 // workflow writes under it. A text the scan escapes whole is a quote already and is returned as
-// it is, one quote and not two. A text of one line is quoted like any other.
+// it is, one quote and not two. Under `quote` a text of one line goes behind `> ` like any
+// other.
 function postedBlock(text, { inline = false, item = false, quote = false } = {}) {
   const DEEP_FENCE = /^(?= {4}|[ \t]*\t)[ \t]*(?:`{3,}|~{3,})/
   const LIST_OR_NOTE = /^ {0,3}(?:(?:[-+*]|\d{1,9}[.)])(?:[ \t]|$)|\[\^[^\]]+\]:)/
