@@ -66,6 +66,27 @@ Build defaults of Task 5 (not asked; reported at the task's boundary):
 - **Table H's `human-review` row was run again.** The first run's selector, `latest`, leaves out a review by the `gh` user, who was the review's author, so the row showed nothing. With `@author` it holds in all eighteen, with the marker and without, and under every older release (the correction under Evidence).
 - **The fixture's two findings sit on PR 7's listing of the gh harness** (`app/Gen0.php:1`, on a line of its diff, and `gone/y.php:9`, outside it), so the gh harness can run the real `place` over each review. It holds one more summary than Table H: a block indented by a tab and a tab inside a fence.
 
+Differences from the shaped plan, as built (each reported at its task's boundary; the detail is under As built in `plan.md`):
+
+- **Task 2.** The tilde bullet of `docs/running.md` was reworded with the one-line rule, not with the summary in Task 5: from that commit a one-line description or found that opens with a tilde run is written as references too.
+- **Task 3.** The `defer` fixture is one file shared by both harnesses, `tests/gh-fixtures/draft-line.json`, so the draft `defer` files is the one the loop test holds `issueDraft` to; a statement check on the `docs/running.md` sentence was added beyond the plan's list.
+- **Task 4.** One more statement check changed, the one that lists the README's Known limits items, since the removed item was in its list; the two `left:` checks edited in Task 2 were edited again; the new decline case's reason has no final full stop, since the workflow takes one off where it posts.
+- **Task 5.** One more statement check changed, the one on what is read of a title or a summary posted before 0.5.2, which pinned a reworded sentence of "What each reader takes".
+- **Task 6.** One hunk of the sweep was outside what the plan's list spelled out, the finish prompt's fence around a comment that lost a run of backticks. Put to the user before it was recorded (2026-12-07, @michaelfromtheoutfit: "Record as a consequence"). Decided by: @michaelfromtheoutfit.
+- **Task 7.** Three of the retrospective's lines were attached with other joining words than the draft the user approved, so each reads right in its whole bullet: two start a sentence of their own where the draft had "; and", and the sweep's says "the list of differences a plan expects" where the draft said "the list".
+
+**Standards retrospective: ten edits, applied in `7fe9888`** (2026-12-08; proposed with AskUserQuestion, answered "Apply all ten" by @michaelfromtheoutfit). Listed from the decisions above, the differences above and what went red and taught something:
+
+- Missing, and added:
+  - `workflow/agents.md`: a text beside the workflow's words is measured where it opens as well as where it ends (decision 15, Table F); a layout holds by what the writer always writes, never by a test of the text, and a free text in a range a reader takes lines from is quoted (decisions 7 and 13 to 15, Table H).
+  - `testing/tests.md`: a render is read as a tree, a link row's text is not its address, and the endpoint is paced with a cache (the R3-1 link row; the refused renders); a row that says a reader takes nothing is run beside an input the reader returns (the `human-review` row); where only the writer changes, a reader's case is seen red under a mutation of the fixture (Tasks 3 and 5); a sweep's expected list names text the workflow sizes by a posted body, and candidate rules are swept before the plan (Task 6; decision 15); a plan that rewords a docs sentence names every statement check that pins it (Tasks 4 and 5).
+  - `process/docs-gate.md`: a cost that leaves Known limits is said for the older releases in `docs/upgrading.md` alone (decision 16).
+  - `scripts/bash-conventions.md`: a release with no tag is read at the commit on `main` that brought its version in.
+  - `process/standards-retrospective.md`: a line a spec adds to a standard, an agent file or the docs states no count (decision 12).
+- Already in a standard: decision 1 (`process/release.md`); decisions 2 to 4 (`workflow/agents.md`, `testing/tests.md`); decision 5 (`scripts/bash-conventions.md`); decision 6 and decision 14's measured "no line in `docs/upgrading.md`" (`process/docs-gate.md`); decision 8 (`testing/tests.md`); decision 11 (`workflow/agents.md`); the tabs of a quoted line by a render (`workflow/agents.md`); a docs sentence changed in the commit of its code, the shared fixture and the tables run again as built (`process/docs-gate.md`, `testing/tests.md`, `workflow/agents.md`).
+- Needs none: decisions 9 and 10, this spec's scope; the record kept by frame; the shell faults of the scratch scripts.
+- Contradicting a standard: none. No standards sentence stated the earlier rule as what the code does, so none was behind the code between two commits of this spec. No pattern was used that the standards do not hold.
+
 ## How the tables were measured
 
 Nothing was traced.
