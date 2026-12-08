@@ -90,10 +90,11 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  and is not one, nor is a scope-declined line, whose id is not
 #                                  bold, #93), read from where the workflow writes one (#88):
 #                                  after the body's first heading line ("### ...", so a summary
-#                                  posted from 0.5.2 on, which sits before it, is never one: it
-#                                  is one line until 0.6.1 and from 0.6.1 a blockquote, every line
-#                                  of it after "> ", #152; one posted before 0.5.2 can hold such
-#                                  a line, #144, R2-2) and above
+#                                  posted from 0.5.2 on is never one: until 0.6.1 it is one line,
+#                                  before that heading or, when it opens "### ", that heading
+#                                  itself, the lists then read from the line after it, #167, R3-1,
+#                                  and from 0.6.1 a blockquote, every line of it after "> ", #152;
+#                                  one posted before 0.5.2 can hold such a line, #144, R2-2) and above
 #                                  the first "### Not placed inline" line after that, and only with
 #                                  its own comment, a root
 #                                  inline comment of that review opening **<id>** · , or its
