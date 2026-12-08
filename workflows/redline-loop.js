@@ -1967,8 +1967,10 @@ function draftTitle(text) {
 // (or the resolve agent's) fields each go through postedBlock, since the body is posted text
 // GitHub renders: no tag in it can break the body and no @word notifies, while a code span, a
 // fenced block and an indented block stay as written, in a field with a line break too (#101;
-// #88, decision 1). Why and Proposed fix sit inside their list items, so their later lines are
-// indented two spaces. Between the found and the items stands a line of the workflow's own,
+// #88, decision 1). Why and Proposed fix sit inside their list items: a text of one line stays
+// on the item's line, and one of several lines starts a paragraph of its own under it, every
+// line indented two spaces (the #145 spec, decision 15). Between the found and the items stands
+// a line of the workflow's own,
 // `<!-- -->`, on every draft (#145): list items with the same bullet that an empty line sets apart
 // are one list in Markdown, so a found that ended in a `-` list took the Where, Why and Proposed
 // fix items in as more of its own. An HTML comment ends that list and GitHub shows nothing for

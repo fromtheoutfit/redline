@@ -4042,9 +4042,10 @@ function samePrefix(name, first, second, n) {
   check('filing: no raw word joiner is in the filing prompt', !(pick(escaped.calls, 'file deferred r1') || { prompt: '\u2060' }).prompt.includes('\u2060'))
   // #101: a field with a line break goes through the block rule (#88, decision 1), so a fenced
   // block in it is filed as written and the prose around it is escaped. Why and Proposed fix sit
-  // inside their list items: their later lines are indented two spaces, a first line that opens a
-  // fence starts a paragraph of its own, a block indented by a tab keeps its four columns, and a
-  // text escaped whole is quoted on lines of its own (decision 21).
+  // inside their list items: a text of several lines starts a paragraph of its own under the
+  // item's words, whatever its first line is (the #145 spec, decision 15), every line indented
+  // two spaces, a block indented by a tab keeps its four columns, and a text escaped whole is
+  // quoted on lines of its own (decision 21).
   {
     const X = '<b>x</b> @param'
     const E = '&lt;b>x&lt;/b> @' + WJ + 'param'
