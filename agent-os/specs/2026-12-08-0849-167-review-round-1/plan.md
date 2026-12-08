@@ -412,3 +412,45 @@ Steps 10, 11, 12 and 13 stay as written:
   Any deviation is recorded under Decisions in `shape.md`. Its files:
   - `agent-os/specs/2026-12-08-0849-167-review-round-1/plan.md`
   - `agent-os/specs/2026-12-08-0849-167-review-round-1/shape.md`
+
+---
+
+## As built
+
+### Commits
+
+- Task 1: `2201c7b` redline: save review round 1 spec for PR #167 (#145)
+- Task 2 (R1-1): `9a80986` redline: R1-1 name the quote in each sentence of postedBlock's comment (#145)
+- Task 3 (R1-3): `22c109b` redline: R1-3 say what a draft item of several lines does in issueDraft's and the filing cases' comments (#145)
+- Task 4 (R1-4): `f746b6a` redline: R1-4 start what follows a one-line text that begins a paragraph on a paragraph of its own (#145)
+- Task 5 (R1-2): `3123611` redline: R1-2 read a round reply whose first line ends at the colon (#145)
+- Task 6, step 12: `a331d5d` redline: record the round 1 review lessons in the standards (#145). The three approved edits to `agent-os/standards/workflow/agents.md`, at lines 10, 50 and 52, each read back whole.
+- Task 6, step 13: this commit.
+
+### Task 2 (R1-1)
+
+Proof greps, as printed: 1, 1, 0, 0.
+
+### Task 3 (R1-3)
+
+Proof greps, as printed: 1, 0, 1, 0. No check, label or expectation changed.
+
+### Task 4 (R1-4)
+
+- Option applied: **Own paragraph after it**, as the person chose.
+- Red run (the new case added, the code as at `99b99af`): loop `2356 checks passed, 2 failed`. The two red checks were the new case's reply and handoff checks; the reply read `... @&#8288;sam\n\n# not worth tracking No issue was opened. · decided by: @author`, the heading taking the closing sentence and the owner. The other 2,356 passed, so the count before this round's case was 2,356, where the plan's "Counts" took 2,355 from the pull request's description.
+- Green run (the code changed, the three pins and their comment following): loop `2358 checks passed, 0 failed`.
+- Proof greps, as printed: 1, 0, 1, 0, 3.
+
+### Task 5 (R1-2)
+
+- Red run (the cases and fixture PR 37 added, the readers as at `99b99af`, which are `main`'s): gh `454 passed, 3 failed`. Red: the posting case of a first line ending at the round's colon (got `"Redline round 1:\n\nTrack it:\na second line\n\n· decided by: @author\n" 1`: posted unmarked, with the stderr line), PR 37's dispositions, and PR 37's reply bodies. Passed on the red run, as the neighbours: the `declined:` posting case (marked), the `Redline round 1:x` posting case (unmarked, the stderr line) and `prior-findings 37` exiting 0.
+- What the red run's readers made of PR 37. The gate keeps the last 200 lines of a harness's output, and the two PR 37 checks are earlier than that, so their got values were read by running the patterns as at `99b99af` with jq over the fixture's replies; the count above confirms those two checks were the ones red. Dispositions `[["R1-1","decided"],["R1-2","none"],["R1-3","none"],["R1-4","decided"],["R1-5","decided"]]`: R1-1's reply is found (its round colon keeps its space) and `classify` reads `declined:\n...` as decided; R1-2's (marked) and R1-3's (unmarked) are not found; R1-4 is decided on both runs. Reply bodies: R1-1 `declined:\n\nthe filter ...`, R1-2 `null`, R1-5 `Redline round 1:\n\nKept as is: the caller checks it.\n\n· decided by: @author`, the prefix left on. `docs/upgrading.md` states this; its second line was corrected to the R1-5 result (`shape.md`, Decisions, "As built: two deviations in Task 5").
+- Green run: gh `457 passed, 0 failed` (451 + the six new checks), loop `2358 checks passed, 0 failed`.
+- `classify`'s comment says "the end of the line": the apostrophe of the plan's "the line's end" ended the single-quoted jq program (`shape.md`, Decisions, "As built: two deviations in Task 5").
+- Proof greps, as printed: 2, 1, 1, 1, 0, 0, 0, 0; then `scripts/redline-gh.sh` and `docs/scripts.md` 0 and 0, 1 and 1, 0 and 0, 0 and 0, 0 and 0; then 0, 2, 1.
+- The header read against `docs/scripts.md`: lines 2 to 289 of `scripts/redline-gh.sh` and lines 12 to 298 of `docs/scripts.md` (inside its `text` fence) differ by nothing, compared with `diff`; the shebang and the empty line after the header are the script's alone.
+
+### Final gate run
+
+`.claude/redline/checks.sh` over the snapshot, after the standards commit: every check exit 0; loop `2358 checks passed, 0 failed`, gh `457 passed, 0 failed`. The version stays `0.6.1`.

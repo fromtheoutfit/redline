@@ -180,6 +180,13 @@ Decided by: redline
 
 Decided by: @michaelfromtheoutfit
 
+### As built: two deviations in Task 5
+
+- **`classify`'s comment says "the end of the line", not "the line's end".** The comment sits inside the single-quoted jq program `prior-findings` runs, so the apostrophe of "line's" ended the quote and the script stopped parsing (`bash -n` and shellcheck failed at that line on the first green run). The meaning is the plan's; no proof grep reads that line. The header's four places, outside the jq program, keep "the line's end" as the plan wrote them.
+- **`docs/upgrading.md`'s second measured line names the thread.** The red run's readers found R1-5's reply, posted as a PR comment under its finding's marker, with `Redline round 1:` left at the start of its text, where the draft said such a reply "is no reply of Redline's". The line now says that holds for a reply in a thread, and what an older release does with the PR comment, as the plan asks a measured line to be corrected to the red run.
+
+Decided by: redline
+
 ## Declined
 
 None. The shaper declined R1-2, and the person overruled the decline to `fix` (Decisions, R1-2; Task 5).
