@@ -1383,7 +1383,23 @@ The first two lines show `&`, then `#58` as a link to `https://github.com/fromth
 
 ## Standards retrospective
 
-To be recorded at the gate (Task 9).
+Done at the gate, on 2026-12-08: every decision above (1 to 21), every deviation as built and every check that went red was listed and classified. The person was shown the seven drafted edits in full and answered "Apply all seven". They land in their own commit, after the record of Task 8.
+
+Missing, and added:
+
+1. `workflow/agents.md`, a new bullet at the end: a construct GitHub reads for the whole comment is measured outside its own text as well as inside it and is closed wherever a line of prose can begin a paragraph; a clause of the scan that read the construct goes in the same change, after a render (decisions 13 and 14, Table A).
+2. `workflow/agents.md`, the layout bullet, after "and the sweep.": a row that needs a hand-made input no one writes does not weigh against the form without the test (decision 13).
+3. `process/docs-gate.md`, the bullet on a behaviour stated as expected, appended: when a later round can measure it, it is measured, and each sentence is edited only as the measurement shows (decisions 5 and 18).
+4. `process/docs-gate.md`, a new bullet at the end: a sentence that names the places a text is posted is read off a run that posts them (R4-1).
+5. `process/standards-retrospective.md`, a new bullet at the end: a proposed line that names what became of a finding is read against the finding's outcome when it is applied (R4-2).
+6. `testing/tests.md`, the bullet on a row that says a reader takes nothing, appended: the harness row that pins such a table row holds the returned input in its own fixture (R4-4).
+7. `testing/tests.md`, the sweep bullet, appended: a case a plan adds to the list of an earlier scenario makes that scenario differ, so the plan names it (decision 20).
+
+Already in a standard: a sentence about what an older release did is read off the base's code (R4-3; `process/docs-gate.md`); a cost the renders record is named in Known limits in the same pull request, and what an older release did is said in one place (decisions 15 and 17; `process/docs-gate.md`); each clause of a rule is seen red under a mutation, which is how the case of two definitions on one line was found, a fix lands red before green, and a count is read off the run (`testing/tests.md`); a reference a reader decodes by an exact inverse stays where that reader knows it (decision 16; `workflow/agents.md`); no line of a standard states a count (decision 12; `process/standards-retrospective.md`); the version is kept on purpose (decision 9; `process/release.md`).
+
+Needs none: decision 21, declined by the person; the reply drafts; the `git stash` slip, which the repository's own rule against a git write by the session already covers.
+
+Contradicting a standard: none left. The one line that was wrong, the bullet that called R3-5 deferred, is R4-2's own fix (`4072bd9`). Edit 2 records how the layout bullet's test was applied here: the form without a test was taken although the tested form holds the hand-made rows. No pattern was used that the standards do not hold.
 
 ## Context
 

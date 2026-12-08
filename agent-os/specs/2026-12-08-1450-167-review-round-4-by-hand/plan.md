@@ -181,7 +181,8 @@ Built on 2026-12-08, one commit a task, each made by the person.
 | 5. R4-4 | `93a18b8` | `tests/gh-test.sh` 457 passed, 0 failed; the new row under `@nobody` 456 passed, 1 failed; the old row under `@nobody` 457 passed, 0 failed |
 | 6. R4-5 | `71e8513` | cases first: 2373 passed, 16 failed; with the rule: green; statement checks red with the docs set aside (2389 passed, 3 failed); final 2392 passed, 0 failed |
 | 7. R2-1 and R3-5 as rendered | `2fb3379` | the check first: 2391 passed, 1 failed; with the README: 2392 passed, 0 failed |
-| 8. This record and the reply drafts | (this commit) | none |
+| 8. The record as built and the reply drafts | `9543379` | none |
+| 9. The standards retrospective | (its own commit, and this record's) | none |
 
 What was built is what the plan says, with these differences (each is under "Deviations as built" in `shape.md`):
 
@@ -202,6 +203,6 @@ What was built is what the plan says, with these differences (each is under "Dev
 
 **Version (gate step 11).** 0.6.1 in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` and `REDLINE_VERSION`, kept on purpose (decision 9): the pull request bumped it once and no template or marker moved.
 
-**Standards retrospective (gate step 12):** Task 9; its outcome is recorded in `shape.md`.
+**Standards retrospective (gate step 12):** done on 2026-12-08. Seven edits, shown to the person in full and approved as drafted ("Apply all seven"): two in `workflow/agents.md`, two in `process/docs-gate.md`, one in `process/standards-retrospective.md`, two in `testing/tests.md`, in their own commit. `shape.md`, "Standards retrospective", lists each with what it came from. After them `node tests/loop-test.mjs` reads 2392 checks passed, 0 failed, and no standards heading changed.
 
 **Reply drafts:** `redline/round-4-reply-R4-1.md` to `R4-5.md`. Nothing was posted.
