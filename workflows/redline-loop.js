@@ -1819,12 +1819,14 @@ function spansOf(text) {
 // and its plan's As built).
 // `quote` is for the review's summary (#152): every line of what the rule returns follows `> `,
 // an empty line is `>`, and the tabs of a line's indent are written as spaces, since after `> ` a
-// tab no longer makes an indented block (rendered). So the summary keeps its lines, and no line
-// of it can start a line a reader in redline-gh.sh takes, whatever it holds: each begins with
-// `>`. That is the writer's rule and nothing is scanned for it. GitHub ends every block inside a
-// quote where the quote ends, so a fence or a list in a summary takes none of the lines the
-// workflow writes under it. A text the scan escapes whole is a quote already and is returned as
-// it is, one quote and not two. Under `quote` a text of one line goes behind `> ` like any
+// tab no longer makes an indented block (rendered). Those of a line inside a fenced block are
+// too, which that reason does not reach: the quote is laid over the rule's whole result, which
+// does not mark its fenced lines (the #145 spec; #167, R3-3). So the summary keeps its lines, and
+// no line of it can start a line a reader in redline-gh.sh takes, whatever it holds: each begins
+// with `>`. That is the writer's rule and nothing is scanned for it. GitHub ends every block
+// inside a quote where the quote ends, so a fence or a list in a summary takes none of the lines
+// the workflow writes under it. A text the scan escapes whole is a quote already and is returned
+// as it is, one quote and not two. Under `quote` a text of one line goes behind `> ` like any
 // other.
 function postedBlock(text, { inline = false, item = false, quote = false } = {}) {
   const DEEP_FENCE = /^(?= {4}|[ \t]*\t)[ \t]*(?:`{3,}|~{3,})/

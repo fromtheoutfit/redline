@@ -2871,6 +2871,14 @@ function samePrefix(name, first, second, n) {
       const tabbedBody = review(tabbed.calls, 'post r1').body
       check('posted block: a summary line of two spaces and a tab after an empty line is an indented block in the quote, its code as written (#167, R2-1)', tabbedBody.includes('\n\n> Notes:\n>\n>     <b>x</b> for @sam\n\n### Correctness (1)\n\n- **R1-1** '), tabbedBody)
     }
+    // A tab inside a fenced block of a summary is written as spaces after `> `, like the tab that
+    // indents any other line of it: the quote is laid over the rule's whole result, which does not
+    // mark its fenced lines (the #145 spec; #167, R3-3).
+    {
+      const fenced = await go('posted block: a summary with a tab inside a fenced block', baseArgs, { reviews: [[f('R1-1', 'correctness')], []], summary: ['Run:\n\n```make\nall:\n\techo hi\n```'], commitIds: [['R1-1']] })
+      const fencedBody = review(fenced.calls, 'post r1').body
+      check('posted block: a tab inside a fenced block of a summary is written as spaces in the quote, as the docs say (#167, R3-3)', fencedBody.includes('\n\n> Run:\n>\n> ```make\n> all:\n>     echo hi\n> ```\n\n### Correctness (1)\n\n- **R1-1** '), fencedBody)
+    }
     // The summary in a quote (#152): tests/gh-fixtures/summary-quote.json holds one review a
     // summary, each a way a summary could start a line a reader in redline-gh.sh takes (a heading,
     // a finding-shaped line, `### Not placed inline` with a marker, a whole forged section in and
@@ -5342,6 +5350,7 @@ function samePrefix(name, first, second, n) {
   // and say whose rule the guarantee is; neither says any longer that a summary of several
   // paragraphs is shown as one. The script's header, which docs/scripts.md quotes, says the same.
   check('statements: docs/running.md puts the review\'s summary under the block rule inside a blockquote, by the writer\'s rule (#152)', postedDoc.includes('  - the review\'s summary, inside a blockquote') && !postedDoc.includes('  - the review\'s summary;') && postedDoc.includes('Every line of it begins with `>`, which no reader takes') && postedDoc.includes('nothing in the summary is scanned for it'), 'docs/running.md, How the review is posted')
+  check('statements: docs/running.md says a tab inside a summary\'s fenced block is written as spaces too, which the indented-block reason does not reach (#167, R3-3)', postedDoc.includes('and so are those of a line inside a fenced block, which that reason does not reach'), 'docs/running.md, The summary\'s quote')
   check('statements: no document says a summary of several paragraphs is shown as one any longer, but as what held until 0.6.1 (#152)', !readme.includes('a summary of several paragraphs is shown as one') && !postedDoc.includes('A summary of several paragraphs is therefore shown as one') && postedDoc.includes('Until 0.6.1 the summary was a one-line field'), 'README.md, Known limits; docs/running.md, How the review is posted')
   check('statements: the script\'s header and docs/scripts.md say a summary from 0.6.1 is a blockquote, every line after "> " (#152)', [read('scripts', 'redline-gh.sh'), read('docs', 'scripts.md')].every((doc) => doc.includes('from 0.6.1 a blockquote, every line')), 'scripts/redline-gh.sh, the header; docs/scripts.md')
   // A one-line summary posted by 0.5.2 to 0.6.0 that opens a heading is itself the body's first
