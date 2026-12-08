@@ -1838,8 +1838,7 @@ function postedBlock(text, { inline = false, item = false, quote = false } = {})
   if (lines.length === 1) {
     return after ? postedText(lines[0]) : inQuote(unfenced(postedText(lines[0])))
   }
-  const own = after
-  const laid = (rows, apart) => (apart ? '\n\n' : '') + (item ? rows.map((row, i) => (emptyLine(row) ? '' : i === 0 && !apart ? row : `  ${untabbed(row)}`)).join('\n') : rows.join('\n'))
+  const laid = (rows, apart) => (apart ? '\n\n' : '') + (item ? rows.map((row) => (emptyLine(row) ? '' : `  ${untabbed(row)}`)).join('\n') : rows.join('\n'))
   const quoted = () => laid([...lines.map((line) => (emptyLine(line) ? '>' : `> ${escaped(untabbed(line))}`)), '>'], after)
   const out = []
   let container = false
@@ -1884,7 +1883,7 @@ function postedBlock(text, { inline = false, item = false, quote = false } = {})
     const whole = prose.length > 1 && prose.some((row) => triggered(row) || delimiterRow(row) || spansOf(row).open)
     out.push(...prose.map((row) => (whole ? inert(row) : postedText(row))))
   }
-  return inQuote(laid(out, own))
+  return inQuote(laid(out, after))
 }
 
 // A line that opens a fenced block, as its indent, its run and its info string. A backtick fence
