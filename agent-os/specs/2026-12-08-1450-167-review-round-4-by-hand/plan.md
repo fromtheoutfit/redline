@@ -167,3 +167,41 @@ No change to `scripts/`, `agents/`, `skills/`, `templates/`, the guard or `hooks
 - `node tests/loop-test.mjs` and `tests/gh-test.sh` at each task that touches them, red before green.
 - `.claude/redline/checks.sh --baseline` green at the end.
 - The as-built bodies equal the rendered candidate's, so the table stands for what ships.
+
+## As built
+
+Built on 2026-12-08, one commit a task, each made by the person.
+
+| Task | Commit | Red, then green |
+|---|---|---|
+| 1. Spec folder | `81ffca3` | none |
+| 2. R4-1 | `bd866f8` | no check pins the clause; `node tests/loop-test.mjs` 2367 passed, 0 failed |
+| 3. R4-2 | `4072bd9` | words no check pins; 2367 passed, 0 failed |
+| 4. R4-3 | `6ddb5b7` | no check pins the sentence; 2367 passed, 0 failed |
+| 5. R4-4 | `93a18b8` | `tests/gh-test.sh` 457 passed, 0 failed; the new row under `@nobody` 456 passed, 1 failed; the old row under `@nobody` 457 passed, 0 failed |
+| 6. R4-5 | `71e8513` | cases first: 2373 passed, 16 failed; with the rule: green; statement checks red with the docs set aside (2389 passed, 3 failed); final 2392 passed, 0 failed |
+| 7. R2-1 and R3-5 as rendered | `2fb3379` | the check first: 2391 passed, 1 failed; with the README: 2392 passed, 0 failed |
+| 8. This record and the reply drafts | (this commit) | none |
+
+What was built is what the plan says, with these differences (each is under "Deviations as built" in `shape.md`):
+
+- **Task 5.** The `pr-comments` row counts two bodies (four delimiter lines, two author lines), read off the run. Both rows' names changed to say what they prove.
+- **Task 6.** One case more: two definitions on one line, which the mutation that replaces only the first colon needed. The proposed-fix neighbour and its pair sit in the proposed-fix list, an earlier scenario, so the sweep shows that scenario too (decision 20, accepted by the person). `docs/upgrading.md`'s new section also says each older release reads a 0.6.1 reply as its own.
+- **Task 6, a slip.** `git stash` and `git stash pop` were used once to see the statement checks red. Nothing was staged and the tree came back as it was. Every other red run used a scratch copy.
+- **Task 8.** Two questions were put to the person while it was built: the sweep difference (decision 20) and a typed numeric character reference linked as an issue (decision 21, declined). The gate's baseline ran before this record, so its result is here and Task 9 is the standards retrospective alone.
+
+**The sweep** (Task 8; the detail is in `shape.md`, "As built"): 927 scenario runs and 15,448 calls under each script. 7 scenario runs differ, in 9 calls and 1 result: the scan's scenario (the two #88 footnote cases and this spec's cases in its list), the proposed-fix scenario (one line, in this spec's case), and the five scenarios this spec added. No other earlier scenario differs.
+
+**Table A as built:** every one of its 893 rows, and the 60 bodies of decisions 3 and 5, the footnote clause, the text escaped whole and the reposted rows, equals the body that was rendered, byte for byte.
+
+**Mutations:** eight, one a clause of the rule, each red on a scratch copy (`shape.md`, "As built").
+
+**The gate** (`.claude/redline/checks.sh --baseline`, at `2fb3379` with this folder's record uncommitted): `ok: true`; syntax, hooks, shellcheck, validate, guard, loop, prefs, gate, setup, gh and background each exit 0. Read off their own runs: loop 2392 checks passed, 0 failed; gh 457 passed, 0 failed.
+
+**Docs (gate step 10).** `workflows/redline-loop.js` is the one plugin file this round changed: `docs/running.md`, "How the review is posted" (the bullet "A bracket and a colon", and the two sentences that named a footnote), and `README.md`, Known limits (the item "a link written by reference and a footnote show as typed", the entities a text escaped whole shows in code, the pointer under "Text posted before 0.5.2"), both in `71e8513`. `docs/upgrading.md` gained "A definition in text posted before 0.6.1 (0.6.1)" in the same commit. No script, skill, agent file, template or hook changed, and no config key, subcommand, allow rule or exit code was added.
+
+**Version (gate step 11).** 0.6.1 in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` and `REDLINE_VERSION`, kept on purpose (decision 9): the pull request bumped it once and no template or marker moved.
+
+**Standards retrospective (gate step 12):** Task 9; its outcome is recorded in `shape.md`.
+
+**Reply drafts:** `redline/round-4-reply-R4-1.md` to `R4-5.md`. Nothing was posted.

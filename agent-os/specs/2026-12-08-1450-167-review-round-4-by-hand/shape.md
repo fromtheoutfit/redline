@@ -51,6 +51,22 @@ Approved with the plan:
 
 Decided by: @michaelfromtheoutfit
 
+Asked while building, on 2026-12-08:
+
+20. **A sweep difference the plan did not list is accepted and recorded.** The earlier scenario `posted block: a proposed fix per layout` differs in its `post` call by one line, in a case this spec added to its list (a fix of several lines whose first line would open a definition). The two proposed-fix cases stay in that list, beside the other proposed-fix layouts. Offered beside it: moving the two cases into a scenario of their own.
+    - Decided by: @michaelfromtheoutfit
+21. **A typed numeric character reference whose number is an issue's is declined** (Declined, 3). The person's words: "Declined, no issue. It needs a typed numeric character reference whose number is an issue's, which outside this repository's own commits no one writes, and the cost is a stray link. Recorded with its renders." Offered beside it: a drafted issue (the shaper's recommendation), and a fix here, not measured.
+    - Decided by: @michaelfromtheoutfit
+
+### Deviations as built
+
+- **Task 5.** The `pr-comments` row of the summary-quote loop counts two bodies, four delimiter lines and two author lines, read off the run; the plan said the counts would be. Both rows' names say what they now prove, and a comment above the loop says why the second review is there.
+- **Task 6.** One case more than the plan listed: two definitions on one line. Without it the mutation that replaces only the first colon on a line stayed green. The rule's long comment sits above its helper, `noDefinition`, and the comment above `postedBlock` points to it. The `docs/upgrading.md` section also says an older release reads a reply 0.6.1 posted as it reads its own, which the reader runs measured. The proposed-fix neighbour and its pair went into the proposed-fix list, an earlier scenario, where the plan said the scan's list (decision 20).
+- **Task 6, a slip.** To see the three statement checks red, the docs edits were set aside with `git stash` and put back with `git stash pop`. Nothing was staged and the tree came back as it was, but the repository's rule is no git write by the session; a scratch copy does the same and is what every other red run here used.
+- **Task 8.** The gate's baseline ran before this record was written, so its result is in `plan.md`'s As built with the rest, and Task 9 is the standards retrospective alone. The reply draft for R4-5 quotes its commit's subject with the reference inside a code span, where Redline's own reply would post the subject by the one-line rule (decision 21).
+
+Decided by: @michaelfromtheoutfit
+
 ## How the tables were measured
 
 Nothing was traced.
@@ -138,12 +154,14 @@ Each is a scratch copy of the workflow at `a53d76c`:
 
 ## Declined
 
-1. **The three hand-made forms the colon rule leaves** (d19, d20, o04; decision 13). The label's closing bracket and its destination sit inside one code span (``[a `b]: c` ``), so the rule, which leaves code as written, does not reach the colon, and GitHub reads the line as a definition before it pairs the backticks. It needs a label with a lone backtick that pairs with one in its destination, which no one writes; closing it takes code formatting from ordinary text that holds `]:` in a code span (rendered: the span clause). README Known limits names it. No draft.
+1. **The three hand-made forms the colon rule leaves** (d19, d20, o04; decision 13). The label's closing bracket and its destination sit inside one code span (`` [a `b]: c` ``), so the rule, which leaves code as written, does not reach the colon, and GitHub reads the line as a definition before it pairs the backticks. It needs a label with a lone backtick that pairs with one in its destination, which no one writes; closing it takes code formatting from ordinary text that holds `]:` in a code span (rendered: the span clause). README Known limits names it. No draft.
 2. **Text an older release posted, reposted as read** (decision 15, in the person's words there). Measured under the head and under the colon rule alike: an earlier reply as 0.6.0 posted it, on an Earlier rounds line, has a definition after an empty line and one in a `-` item taken again, and a first-line one shown, since 0.6.0 left it on the workflow's line; an earlier comment's text carried as a description has all three taken and a footnote's note at the foot of the body. Each shows what its own thread already shows. `docs/upgrading.md` says so in one place and README Known limits points to it. No draft.
+
+3. **A typed numeric character reference whose number is an issue's** (decision 21, in the person's words there). Found while the R4-5 reply was drafted: Task 6's commit subject holds `&#58;` as text. The one-line rule, which posts a commit subject, a title and every other one-line field, writes a typed `&` as `&amp;`, so the reference is posted `&amp;#58;`: GitHub shows `&`, then `#58` as a link to issue 58, then `;`. Rendered: a quoted subject and a typed entity in a free text both link `#58`; a number no issue has (`&amp;#9999999;`) is plain text; inside a code span nothing links. It is the one-line rule's behaviour since #87, not this round's: the colon rule writes `&#58;` itself, GitHub decodes it, and no render of Table A shows a link. The cost is a stray link, and a mention on that issue's timeline when such a text is posted on a pull request. No draft.
 
 ## For you to open
 
-Nothing. The open issues were searched on 2026-12-08 for a link reference definition, a footnote, text reposted as read and text posted before a release; none covers this class. The two gaps the tables found and this spec leaves are declined above, by decisions 13 and 15.
+Nothing. The open issues were searched on 2026-12-08 for a link reference definition, a footnote, text reposted as read, text posted before a release, and a typed entity or a character reference linked as an issue; none covers these. The three gaps this spec found and leaves are declined above, by decisions 13, 15 and 21.
 
 ## For you
 
@@ -1238,6 +1256,130 @@ colon | an earlier reply as 0.6.0 posted it, on an Earlier rounds line | d15 foo
 colon | an earlier comment's text as 0.6.0 posted it, carried as a description | d15 footnote definition, referenced | note moved to the foot of the body
 ~~~~
 
+
+### As built
+
+**The sweep, against the head the run left.** The whole harness ran once under `workflows/redline-loop.js` at `a53d76c` and once as built, each under the harness as built: 927 scenario runs, 15,448 calls; two runs of the built script are identical. Under the script at `a53d76c` the harness reads 2376 checks passed, 16 failed, the sixteen this spec's own; as built, 2392 passed, 0 failed.
+
+- Scenario runs that differ: 7. Calls that differ: 9 (`post` 4, `push and reply` 2, `handoff comment` 2, `file deferred` 1). Results that differ: 1, the filing scenario's, whose result carries the draft as filed.
+- `posted block: a description per clause of the scan`, an earlier scenario, its `post` call: the two #88 footnote cases and the cases this spec added to its list. The whole difference:
+
+~~~~text
+384c384
+< [^1]: note
+---
+> [^1]&#58; note
+386c386
+<     &lt;b>x&lt;/b> @&#8288;param"
+---
+>     <b>x</b> @param"
+466,470c466,469
+< > [^n]: note
+< >   ```
+< >   &lt;b>x&lt;/b> @&#8288;param
+< >   ```
+< >"
+---
+> [^n]&#58; note
+>   ```
+>   <b>x</b> @param
+>   ```"
+700c699
+< [WIP]: refactor
+---
+> [WIP]&#58; refactor
+711c710
+< [1]: https://example.com/doc
+---
+> [1]&#58; https://example.com/doc
+723c722
+< - [1]: a
+---
+> - [1]&#58; a
+725c724
+< > [2]: b
+---
+> > [2]&#58; b
+727c726
+< [3]: c [4]: d"
+---
+> [3]&#58; c [4]&#58; d"
+737c736
+< [`<c>`]: y
+---
+> [`<c>`]&#58; y
+750c749
+< [^1]: the note"
+---
+> [^1]&#58; the note"
+760c759
+< [WIP]: refactor"
+---
+> [WIP]&#58; refactor"
+772c771
+< >     if a[i]: &lt;b>x&lt;/b> @&#8288;param
+---
+> >     if a[i]&#58; &lt;b>x&lt;/b> @&#8288;param
+774c773
+< > [1]: c
+---
+> > [1]&#58; c
+~~~~
+
+- `posted block: a proposed fix per layout`, an earlier scenario, its `post` call: one line, `[WIP]: refactor` to `[WIP]&#58; refactor`, in the case this spec added to its list (decision 20). No earlier case in it moved.
+- Five scenarios this spec added, each differing only in lines that now hold `]&#58;`: `posted block: a summary of several lines that would open a definition`, `posted block: a summary of one line that would open a definition`, `posted reply: reasons that would open a link reference definition` (its reply and its handoff), `filing: a draft whose fields would open a definition` (its filing call and its result), `left: a decision of several lines, then a dropped draft whose one-line reason would open a definition` (its reply and its handoff).
+- No other earlier scenario differs, in a call or in its result.
+
+**Table A as built.** Every row was composed again under the built workflow and compared byte for byte with the body that was rendered: all 893 rows of Table A (47 forms in 19 places) equal the colon candidate's; the 5 bodies of decision 3 and the 8 reposted ones equal the colon candidate's; the 3 footnote-clause bodies and the text escaped whole equal those of the candidate with the clause dropped; the 43 bodies of decision 5 equal the head's. So every render above stands for what ships, and none was rendered again.
+
+**Mutations of the rule,** each on a scratch copy of the workflow, the harness loaded with its read pointed at the copy (the harness's own summary line):
+
+~~~~text
+the one-line site (the block argument dropped there) | 2388 checks passed, 4 failed
+the text escaped whole (the helper dropped from the quote) | 2391 checks passed, 1 failed
+a paragraph escaped whole (the helper dropped there) | 2387 checks passed, 5 failed
+a paragraph posted by parts (the block argument dropped there) | 2385 checks passed, 7 failed
+the block argument ignored, so the rule reaches a text on the workflow's line | 2388 checks passed, 4 failed
+only the first colon on a line | 2391 checks passed, 1 failed
+the footnote branch put back in the scan | 2390 checks passed, 2 failed
+the reference written inside a code span too | 2391 checks passed, 1 failed
+~~~~
+
+**R4-1, run before the edit.** A human review pass with a decided finding (a restatement that ends in a `-` list) whose draft is dropped with a reason that opens `-`, once with a mitigation commit and once with none. The reply, the one posted body that carries the reason:
+
+~~~~text
+Redline human review 1: 
+
+Track it:
+- in an issue
+- after the merge ZLAST
+
+Applied in 1bbbbbb (redline: H1-1 fix). - not worth it ZRSN No issue was opened. · decided by: @author
+
+<!-- redline:answers 900 -->
+~~~~
+
+With no commit the line reads `No code change. - not worth it ZRSN No issue was opened. · decided by: @author`. The pass's summary comment does not hold the reason; the final nit pass's prompt holds the plain outcome and posts nothing.
+
+**R4-3, measured before the edit.** Under 0.6.0's workflow (`main`) and under this head's, a covered round with one earlier finding and a candidate that matches it: the verifier is shown the finding with the disposition the readers gave it (`"disposition": "decided"`, or `"declined"`), and the list's header reads the same in both releases: "never re-raise one, except a fixed one a coverage candidate shows still reproduces at this head, which is new and carries no knownAs, and one declined for want of confirmation that you now confirm, which is new the same way; a decided one stays settled whatever its commits".
+
+**R4-4, the row seen red.** `tests/gh-test.sh` as built: 457 passed, 0 failed. A scratch copy with the row's selector changed to `@nobody`: 456 passed, 1 failed, the row red for every summary. The row as it stood before the fix, under `@nobody`: 457 passed, 0 failed, which is the fault. With the second review in the fixture and the old `pr-comments` counts, that row was red first (456 passed, 1 failed) and its counts were then read off the run.
+
+**The statement checks.** The three for R4-5 were red with the docs edits set aside (2389 passed, 3 failed) and green with them. Round 3's check for the R3-5 sentence was changed first and red (2391 passed, 1 failed), then green with the README edit.
+
+**The reply drafts** were each given the reply's marker by the script's own `mark`, which reads all five as a reply's opening, and rendered: one paragraph each, the owner's mention live, each code span as written.
+
+**A typed numeric character reference** (decision 21), as posted and as GitHub drew it:
+
+~~~~text
+Posted by the one-line rule: fixed in abc1234 (post the colon as &amp;#58; in prose) ZA
+
+Typed in a free text: the entity &amp;#58; and &amp;#9999999; ZB
+
+In a code span: `&#58;` ZC
+~~~~
+
+The first two lines show `&`, then `#58` as a link to `https://github.com/fromtheoutfit/redline/issues/58`, then `;`. `&amp;#9999999;` is shown as `&#9999999;` with no link. The code span shows `&#58;` with no link.
 
 ## Standards retrospective
 

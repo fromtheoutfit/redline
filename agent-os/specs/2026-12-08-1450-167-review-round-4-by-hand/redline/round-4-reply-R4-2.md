@@ -1,0 +1,1 @@
+Redline round 4: fixed in 4072bd9 (redline: call R3-5 not tracked, not deferred, in the agents standard and loop test (#145)). The standard and the comment above the statement check say not tracked; a search of the standards, tests, README and docs finds no other place that called R3-5 deferred. · decided by: @michaelfromtheoutfit
