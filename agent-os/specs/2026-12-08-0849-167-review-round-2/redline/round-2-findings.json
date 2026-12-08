@@ -1,0 +1,57 @@
+{
+  "round": 2,
+  "reviewed": "fix-diff",
+  "range": {
+    "from": "99b99affa579d8d9c9172cd02fef4846d901fd8e",
+    "to": "33b86524482bd1ddbff5939233de8aefd7412c61"
+  },
+  "summary": "Round 1's fixes hold:\n- **R1-2:** the round readers in `redline-gh.sh` now accept a reply whose first line ends at the round's colon or at `declined:`, and the header and `docs/scripts.md` match.\n- **R1-4:** `postedSentence` now starts the workflow's next words on a paragraph of their own after a one-line text that begins a paragraph.\n- **R1-1 and R1-3:** both comments now read correctly.\n\nEvery caller's part sequence was traced for the new `apart` rule, and none places a field or a reposted text after a paragraph break. The one finding comes from the coverage pass. It is in the block rule's indented-block test, which dates from #88, and this pull request now also sends the summary through it. Nothing scheduled or queued exists in this repository to overlap with what changed.",
+  "findings": [
+    {
+      "id": "R2-1",
+      "file": "workflows/redline-loop.js",
+      "line": 1830,
+      "side": "RIGHT",
+      "category": "correctness",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "A line indented by one to three spaces and a tab after an empty line is escaped as prose, but GitHub draws it as code, now in the summary's quote too",
+      "description": "`postedBlock` recognises an indented block with `INDENTED = /^(?: {4}|\\t)/` (line 1830, used at lines 1866-1867). It knows only four spaces or a leading tab. GitHub counts a tab to the next multiple of four columns, and this file already says so: `untabbed` (lines 1904-1913) is documented 'to the next multiple of four as GitHub counts them', and `DEEP_FENCE` on line 1828 accepts `[ \\t]*\\t`. So ` \\t`, `  \\t` and `   \\t` also open an indented code block after an empty line (CommonMark's Tabs example 2: `  \\tfoo\\tbaz\\t\\tbim` is an indented code block).\n\nTraced for `Notes:\\n\\n  \\t<b>x</b> for @sam`:\n- line 3 fails `INDENTED` and `fenceOpening`, so it is collected as prose (lines 1872-1875);\n- `DEEP_FENCE` needs a fence run, so it does not quote the text;\n- `postedText` escapes the line to `  \\t&lt;b>x&lt;/b> for @&#8288;sam`.\n\nGitHub then draws that line as an indented code block, where references are not decoded, so the code shows `&lt;b>x&lt;/b> for @&#8288;sam` and not `<b>x</b> for @sam`. With `quote: true`, `inQuote` (line 1833) writes the line through `untabbed` as `>     &lt;b>x&lt;/b> for @&#8288;sam`. After the `>` line above it, that is an indented code block inside the quote, with the same references showing. The same applies to a line of that form that continues an indented block, since the loop at line 1867 stops at it.\n\nScope:\n- **Descriptions, proposed fixes, a draft's fields and reply reasons:** the regex dates from #88 (`faa66da`), so it already did this.\n- **The summary:** this pull request routes it through the block rule for the first time (line 1496, #152). On `main` it was `unfenced(postedText(summary))`, one line with its line breaks written as references, so it could not open a code block.\n\nSo the PR's #152 promise, that a summary is shown 'with its code as written', does not hold for a summary that indents a code line with one to three spaces and then a tab.\n\nConditions: an agent's free text with a line indented by one to three spaces followed by a tab, after an empty line or inside an indented block. No live tag or mention results; the cost is entities shown inside code. README's Known limits (line 124) lists lines of four spaces after a closing fence, a heading or a thematic break, but not this form. No open issue covers it (searched `indented block tab`, `postedBlock indent`).\n\nNot rendered: no Redline role can call GitHub's renderer, and the guard refuses `node` to the reviewer. The scan's result is traced through the code above, and the rendering follows CommonMark's tab rule, which this file already relies on.",
+      "proposedFix": "Make the test `const INDENTED = /^(?: {4}| {0,3}\\t)/`, which covers both uses at lines 1866-1867. Change 'lines of four spaces or a tab' in `docs/running.md` (\"How the review is posted\", the indented block item) to match, along with any comment that says the same. Add loop-test cases where a description and a summary hold `Notes:\\n\\n  \\t<b>x</b> for @sam`: the posted line keeps `<b>x</b> for @sam` as written, the description as `  \\t<b>x</b> for @sam` and the summary as `>     <b>x</b> for @sam`, and neither holds `&lt;b>`.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    }
+  ],
+  "coverage": {
+    "head": "33b86524482bd1ddbff5939233de8aefd7412c61",
+    "candidates": 1,
+    "counts": {
+      "verified": 1,
+      "unconfirmed": 0,
+      "refuted": 0,
+      "duplicate": 0,
+      "settled": 0,
+      "known": 0
+    },
+    "accounting": [
+      {
+        "index": 1,
+        "outcome": "verified",
+        "ref": "R2-1"
+      }
+    ],
+    "list": [
+      {
+        "index": 1,
+        "file": "workflows/redline-loop.js",
+        "line": 1830,
+        "summary": "A code block whose lines are indented by spaces and then a tab shows character references (`&lt;b>`, `&amp;`, `@&#8288;sam`) instead of the code. The block rule's `INDENTED` test (`/^(?: {4}|\\t)/`, used at line 1866) only knows four spaces or a leading tab, but GitHub expands a tab to the next multiple of four columns, so ` \\t`, `  \\t` and `   \\t` are also code-block indents after an empty line. The scan treats such a line as prose and escapes it, and GitHub then draws the escaped text as code. This already happened to descriptions, proposed fixes, drafted-issue fields and reply reasons. Because #152 now sends the review summary through the same scan, and `inQuote` turns the tab into spaces (`>     &lt;b>…`), it now happens in summaries too. `DEEP_FENCE` on the line above already accepts `[ \\t]*\\t`. Fix: make the test `/^(?: {4}| {0,3}\\t)/`, and change the \"lines of four spaces or a tab\" wording in the comment and in docs/running.md to match.",
+        "failure_scenario": "The reviewer returns the summary \"Notes:\\n\\n  \\t<b>x</b> for @sam\" (two spaces, then a tab). reviewBody posts \"> Notes:\\n>\\n>     &lt;b>x&lt;/b> for @&#8288;sam\". GitHub draws an indented code block inside the quote that literally reads `&lt;b>x&lt;/b> for @&#8288;sam` instead of `<b>x</b> for @sam`. The same input as an inline comment's description posts \"  \\t&lt;b>x&lt;/b>…\", which GitHub also draws as code with the references showing."
+      }
+    ]
+  }
+}

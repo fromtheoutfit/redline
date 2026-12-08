@@ -1,0 +1,1 @@
+Redline round 3: fixed in b62e776 (redline: R3-3 say a tab inside a summary's fenced block is written as spaces too (#145)). · decided by: redline

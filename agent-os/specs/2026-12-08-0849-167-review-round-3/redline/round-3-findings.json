@@ -1,0 +1,177 @@
+{
+  "round": 3,
+  "reviewed": "fix-diff",
+  "range": {
+    "from": "33b86524482bd1ddbff5939233de8aefd7412c61",
+    "to": "521e91c391bd6635f83aa62a1b2109a9af5de6cb"
+  },
+  "summary": "Round 2's fix holds. `INDENTED` now counts a tab to the next multiple of four, so a line of one to three spaces and a tab after an empty line is kept as written as code in a description, a list item and the summary's quote. The README, `docs/running.md` and the standard all match. The five findings come from the coverage pass, and none is in the fix diff:\n- one pre-existing join in `postedSentence` that lets a free text become an item of the list before it;\n- three stale or loose statements: the PR description, the `prior-findings` header and a dead branch in `laid`;\n- the summary quote's documented untabbing inside fences.\n\nNothing scheduled or queued exists in this repository to overlap with what changed.",
+  "findings": [
+    {
+      "id": "R3-1",
+      "file": "scripts/redline-gh.sh",
+      "line": 83,
+      "side": "RIGHT",
+      "category": "nit",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "The prior-findings header says a summary from 0.5.2 on always sits before the first heading, but a 0.5.2 to 0.6.0 summary can be that heading",
+      "description": "This pull request rewrote the sentence at lines 82-85. It says a summary posted from 0.5.2 on \"sits before\" the body's first `### ` line, and that it \"is one line until 0.6.1\". The same claim is at line 870 (\"sits before the first heading and holds none\"), in `docs/running.md` line 287 and in the header copy in `docs/scripts.md` line 93.\n\nReleases 0.5.2 to 0.6.0 posted the summary as `unfenced(postedText(review.summary.trim()))` (main's `reviewBody`). `postedText` escapes `&`, `<`, an `@` and backticks and leaves a leading `#` as written. So a one-line summary such as `### Two fixes` is itself the first line that begins `### `, and `body_lines` (line 875, `index(true)` over `startswith(\"### \")`) sets `$from` to the summary line, not to the workflow's heading.\n\nWhat readers return does not change. Lines are listed from the line after `$from`, so the summary line is never listed, and the workflow's real heading and finding lines below it are listed as before. Only the stated start position is wrong for that case.\n\nFacts for the shaper:\n- `main`'s wording (\"one line before it, is never one\") had the same gap. This pull request rewrote the sentence and kept it.\n- From 0.6.1 the claim holds, since every summary line begins with `>`.",
+      "proposedFix": "In the four places, say that a one-line summary posted by 0.5.2 to 0.6.0 that opens `### ` is itself the first heading line, so the lists are read from the line after it and the summary is never listed; and that from 0.6.1 every line of it begins with `>`, so it never is.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R3-2",
+      "file": "scripts/redline-gh.sh",
+      "line": 324,
+      "side": "RIGHT",
+      "category": "nit",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "The PR description still says no reader's code changes, but R1-2 changed five readers and added an upgrading section",
+      "description": "Round 1's R1-2 (`3123611`) changed reader code in `scripts/redline-gh.sh`:\n- `opening(\"reply\")`, line 324;\n- `whole_reply`, line 367;\n- `prior-findings`' reply pick and its `sub`;\n- `classify`'s `declined`.\n\nThe same commit added a `docs/upgrading.md` section, \"A round reply whose first line ends at the colon (0.6.1)\". That section says a release before 0.6.1 reads such a reply differently.\n\nThe PR description was written for `99b99af`. These statements in it are now false:\n- \"no reader's code changes\" (in What this is and in the #145 section);\n- \"0.6.1 reads an older post as 0.6.0 does, since no reader's code changes\";\n- \"So `docs/upgrading.md` gains no section for a new form\", and the Docs bullet that names a single new upgrading section;\n- \"No reader's behaviour changes here, so none of them shares a changed reader\". Open issue #158 (\"Retire the whole-line test for posts with no marker\") is about the whole-line test that `whole_reply` is, and this pull request changed `whole_reply`.\n\nThe test counts (451 and 2,355) and the gate head (`99b99af`) are also out of date. `3123611` added gh-test cases and `dc2189e` added loop-test cases.\n\nNeither round's spec folder holds a `pr-body.md` (`agent-os/specs/2026-12-08-0849-167-review-round-1/` and `-round-2/`). Finish's update reads only those files (`workflows/redline-loop.js` lines 6214-6216), so as things stand the handoff leaves the description as it is.",
+      "proposedFix": "Redraft the description for the current head as `pr-body.md` in this round's spec folder. Name R1-2's reader changes and the new `docs/upgrading.md` section, note the overlap with #158 through `whole_reply`, and give the test counts and the gate head as measured at the new head.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R3-3",
+      "file": "workflows/redline-loop.js",
+      "line": 1835,
+      "side": "RIGHT",
+      "category": "nit",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "The summary's quote writes tabs as spaces inside a fenced block too, where a tab needs no change",
+      "description": "`inQuote` (line 1835) passes every non-empty row through `untabbed`, and fenced lines are included. Traced for the summary `Run:\\n\\n```make\\nall:\\n\\techo hi\\n````:\n- The scan keeps the fence lines as written (lines 1852-1866).\n- `laid` joins them.\n- `inQuote` posts `>     echo hi`, four spaces where the tab was.\n\nThe stated reason (comment at lines 1820-1822) is that after `> ` a tab no longer opens an indented block. That reason applies only to lines outside a fence. Inside a fenced block, CommonMark keeps a content line's tab literally after the quote's `> ` is taken off, so the rewrite is not needed there. A quoted Makefile copied from the review fails, and tab-indented code shows as spaces.\n\nFacts for the shaper:\n- This is stated behaviour, not a broken promise. README's Known limits says that in a summary's quote a tab that indents a line is posted as spaces. The PR description's Known gaps says so for a fenced block too.\n- The PR's #152 text also says the summary is shown \"with its code as written\". This is the exception to that sentence.\n- The case needs a summary holding a fenced block whose lines are indented by tabs.\n- The scan already finds the fence ranges, so the change could be skipped for them.\n\nThe rewrite of the posted text was traced through the code. That GitHub keeps the tab inside a quoted fence follows CommonMark's fenced-block rule and was not rendered: the guard refuses `node` and every renderer to the reviewer.",
+      "proposedFix": "Untab only the rows outside fenced blocks under `quote`. For example, have the scan mark the rows it pushes from a fence, and give `inQuote` those indexes so it writes them after `> ` as they are. Pin it with a loop case whose summary holds a tab-indented line in a fence. Otherwise, keep the behaviour and narrow \"with its code as written\" in the spec and the docs.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R3-4",
+      "file": "workflows/redline-loop.js",
+      "line": 1840,
+      "side": "RIGHT",
+      "category": "nit",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "postedBlock's laid keeps a branch for a first line left on the item's line, which no call can reach",
+      "description": "`own` (line 1839) is now just another name for `after`. `laid` is called only as `laid(out, own)` (line 1885) and from `quoted()` as `laid([...], after)` (line 1841). `after = inline || item` (line 1834), so `item` true means `apart` true. The branch `i === 0 && !apart ? row` in `laid` therefore never runs.\n\nThe branch is what is left of the layout before decision 15, where a text's first line stayed on the item's line. Read on its own, it suggests that layout still exists. No test exercises it. The output does not change.",
+      "proposedFix": "Drop `own` and use `after` at line 1885. Have `laid` indent every non-empty row two spaces when `item` is set: `rows.map((row) => (emptyLine(row) ? '' : `  ${untabbed(row)}`))`.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R3-5",
+      "file": "workflows/redline-loop.js",
+      "line": 2068,
+      "side": "RIGHT",
+      "category": "correctness",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "A free text after another that ends in a list becomes one more item of that list when it opens with the same bullet",
+      "description": "In `postedSentence`, a free text that is set apart is joined to the piece before it with only an empty line (line 2070). Markdown makes list items with the same bullet that an empty line separates into one list. This is the fault #145 fixes in `issueDraft` with the `<!-- -->` line.\n\nTwo free texts meet directly in `draftCloseParts` (line 3992), whose drop branch is `[' ', said(dropNotes), ' No issue was opened.']`. With `apart` set, its `' '` part strips to empty and is skipped (lines 2057-2059). So the drop reason follows the decision's restatement directly in three places:\n- a `left` reply (`replyBody`, line 2305);\n- a `left` handoff line (`outcomeParts`, line 4016);\n- a human pass's `decided` line (line 4012, whose `''` part is skipped too).\n\nTraced for restatement `Track it:\\n- in an issue\\n- after the merge` and drop reason `- not worth it`:\n- `postedBlock(restatement, { inline: true })` returns `\\n\\nTrack it:\\n- in an issue\\n- after the merge`, and `apart` becomes true (line 2071).\n- The drop reason is posted as `\\n\\n- not worth it` (line 2068).\n- `No issue was opened.` follows on a paragraph of its own.\n\nGitHub draws the drop reason as the third item of the restatement's list. In the handoff item both texts are indented two spaces, and it becomes an item of the nested list the same way. The same happens with an ordered list followed by an item with the same delimiter. A drop reason that does not open with the list's marker starts a paragraph at the item's column and ends the list.\n\nFacts for the shaper:\n- The behaviour is the same on `main`: its `postedSentence` joined set-apart pieces with `\\n\\n` and set `apart` from `piece.includes('\\n')`. The join at line 2070 is unchanged, so the cause is in code this pull request did not change.\n- #145 tracks only the draft's found taking in Redline's items. This place, where the next free text is taken in, is not in it.\n- The failure needs a restatement of several lines that ends in a list, followed by a drop reason that opens with the same bullet. The words are all still shown; only the block the drop reason is drawn in changes.\n- Traced through the code. The guard refuses `node` to the reviewer, so no case was run.",
+      "proposedFix": "When a set-apart free text follows a piece that ended in a list, write the workflow's `<!-- -->` line between them, as `issueDraft` does (indented two inside a handoff item), or write it before every set-apart `said` part. Pin it with a loop case: the `hostile` scenario with a left finding whose notes end in `- after the merge` and whose drop notes are `- not worth it`, checking that the posted reply holds `- after the merge\\n\\n<!-- -->\\n\\n- not worth it`. Otherwise, add the case to README's Known limits.",
+      "wouldConfirm": "",
+      "outsideDiff": true,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    }
+  ],
+  "coverage": {
+    "head": "521e91c391bd6635f83aa62a1b2109a9af5de6cb",
+    "candidates": 5,
+    "counts": {
+      "verified": 5,
+      "unconfirmed": 0,
+      "refuted": 0,
+      "duplicate": 0,
+      "settled": 0,
+      "known": 0
+    },
+    "accounting": [
+      {
+        "index": 1,
+        "outcome": "verified",
+        "ref": "R3-5"
+      },
+      {
+        "index": 2,
+        "outcome": "verified",
+        "ref": "R3-3"
+      },
+      {
+        "index": 3,
+        "outcome": "verified",
+        "ref": "R3-2"
+      },
+      {
+        "index": 4,
+        "outcome": "verified",
+        "ref": "R3-1"
+      },
+      {
+        "index": 5,
+        "outcome": "verified",
+        "ref": "R3-4"
+      }
+    ],
+    "list": [
+      {
+        "index": 1,
+        "file": "workflows/redline-loop.js",
+        "line": 2068,
+        "summary": "A free text that starts its own paragraph right after a text ending in a `-` (or numbered) list becomes one more item of that list. In `postedSentence`, the second text is laid after an empty line with no separator, and Markdown joins same-bullet items across empty lines into one list. This is the same fault #145 fixes for drafted issues with `<!-- -->`, but it is not handled here; it is reached through `draftCloseParts` (a dropped draft's reason after the decision's restatement) in replies, handoff lines and Left to lines. Fix: when a text that is apart follows a piece that ended in a list, write the same `<!-- -->` line (indented two in an item) between them, or note the limit in README Known limits.",
+        "failure_scenario": "Restatement notes `Track it:\\n- in an issue\\n- after the merge` with a drop reason `- not worth it`. The reply posts `...- after the merge\\n\\n- not worth it\\n\\nNo issue was opened.`, and GitHub shows the person's drop reason as a third bullet of their restatement's list, inside the reply and the handoff item."
+      },
+      {
+        "index": 2,
+        "file": "workflows/redline-loop.js",
+        "line": 1835,
+        "summary": "A fenced code block in the review summary does not keep its code as written. `inQuote` changes every leading tab to spaces and every whitespace-only line to a bare `>`, including lines inside a fence. The stated reason (after `> ` a tab no longer makes an indented block) only applies to indented-block lines. After `> ` a tab inside a fence is kept literally by CommonMark, so the change is not needed there. The PR description lists this as a Known gap, but it could be avoided. Fix: only untab rows outside fenced blocks (track the fence ranges the scan already finds), or narrow the comment and docs so they no longer promise that the summary's code stays as written.",
+        "failure_scenario": "Summary `Run:\\n\\n```make\\nall:\\n\\techo hi\\n```` is posted as `> all:\\n>     echo hi`. The quoted Makefile now indents with spaces and fails with 'missing separator' when copied, and Go code shows 4-column indents instead of tabs."
+      },
+      {
+        "index": 3,
+        "file": "scripts/redline-gh.sh",
+        "line": 324,
+        "summary": "The PR description no longer matches the branch. Round 1's R1-2 changed reader code (`opening`, `whole_reply`, the `prior-findings` reply pick, its `sub` and `classify`) and added a `docs/upgrading.md` section for the colon-ended form. The description still says \"no reader's code changes\", \"0.6.1 reads an older post as 0.6.0 does, since no reader's code changes\", \"docs/upgrading.md gains no section for a new form\" and \"No reader's behaviour changes here, so none of them shares a changed reader\". The last is now false: #158 (retire the whole-line test) shares the changed `whole_reply`. Its test counts (451 / 2,355) and head (`99b99af`) are also out of date. Neither round folder has a `pr-body.md`, so Finish's `update` will not refresh it. Fix: rewrite the description for the current head.",
+        "failure_scenario": "A reviewer who trusts 'no reader's code changes' skips the redline-gh.sh regex changes in R1-2, and the #158 overlap goes unnoticed. CLAUDE.md asks reviewers to check against the PR's own record."
+      },
+      {
+        "index": 4,
+        "file": "scripts/redline-gh.sh",
+        "line": 83,
+        "summary": "A sentence this PR rewrote is wrong for releases 0.5.2 to 0.6.0. It says a summary posted from 0.5.2 on 'is never one' (never the first `### ` heading line) and 'holds none'. Those releases posted the summary as `unfenced(postedText(summary))`, which leaves a leading `#` as written, so a one-line summary such as `### Fix` is itself the first heading line `body_lines` starts at. The readers' result is unchanged, because lines are listed from the line after it. The same wording is at scripts/redline-gh.sh:870, docs/running.md:287 and in the header copy in docs/scripts.md. Fix: say that such a summary can be the first heading line but is never listed, and that from 0.6.1 every line of it begins with `>`.",
+        "failure_scenario": "A 0.6.0 review whose summary is `### Two fixes` has `$from` pointing at the summary line, which contradicts the header and docs. Someone reasoning from the docs about older posts gets the reader's start position wrong."
+      },
+      {
+        "index": 5,
+        "file": "workflows/redline-loop.js",
+        "line": 1840,
+        "summary": "Leftover code in `postedBlock` still describes the old layout. Since `const own = after`, `laid` is always called with `apart` true whenever `item` is true (an item is always `after`), so the `i === 0 && !apart ? row` branch can never run. `own` is also now just another name for `after`. The branch implies the first line can stay on the item's line, the layout decision 15 removed. Fix: drop `own` and the dead branch, indenting every non-empty row two spaces when `item` is set.",
+        "failure_scenario": "No wrong output today. A later edit that trusts the branch, for example reintroducing a first line kept on the item's line, would rely on code that no test exercises."
+      }
+    ]
+  }
+}

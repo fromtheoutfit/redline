@@ -1,0 +1,1 @@
+Redline round 3: fixed in d4c40d9 (redline: R3-4 drop postedBlock's unreachable first-line branch (#145)). · decided by: redline

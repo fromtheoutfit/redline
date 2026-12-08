@@ -1,0 +1,1 @@
+Redline round 3: fixed in fedcc15 (redline: R3-1 say a one-line summary that opens a heading is that heading in the prior-findings header and docs (#145)). · decided by: redline
