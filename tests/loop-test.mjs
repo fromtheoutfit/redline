@@ -2764,14 +2764,17 @@ function samePrefix(name, first, second, n) {
       ['four spaces right after a closing fence line are prose', '```\n' + X + '\n```\n    ' + X, '```\n' + X + '\n```\n    ' + E],
       ['four spaces right after a paragraph line are prose', 'p\n    ' + X + ' `<c>`\n\nq', 'p\n    ' + E + ' `<c>`\n\nq'],
       ['after a list marker an indented line is prose', '- item\n\n    ' + X, '- item\n\n    ' + E],
-      ['after a footnote label an indented line is prose', '[^1]: note\n\n    ' + X, '[^1]: note\n\n    ' + E],
+      // A footnote label is no container (#167, R4-5): the colon after its bracket is written as
+      // a reference like any other, so no footnote forms, and an indented line after it is the
+      // indented block GitHub draws. Until then the scan read the line as the footnote's text.
+      ['a footnote label is no container: an indented line after one is a block as written (#167, R4-5)', '[^1]: note\n\n    ' + X, '[^1]&#58; note\n\n    ' + X],
       ['a line of other white space is not a blank line', 'p\n' + WIDE + '\n    ' + X, 'p\n' + WIDE + '\n    ' + E],
       ['a fence indented four under a list item sends the text into a quote, escaped whole with its backticks kept, an empty line as a bare mark and a bare mark to end it',
         '- item `<c>`\n\n    ```\n    ' + X + '\n    ```\n\n' + X, '> - item `&lt;c>`\n>\n>     ```\n>     ' + E + '\n>     ```\n>\n> ' + E + '\n>'],
       ['a fence indented by a tab does the same, the tab written as spaces', '- item\n\t~~~\n\t' + X, '> - item\n>     ~~~\n>     ' + E + '\n>'],
       ['a fence indented two after a list marker does the same', '1. item\n  ```\n  ' + X + '\n  ```', '> 1. item\n>   ```\n>   ' + E + '\n>   ```\n>'],
       ['a fence indented one after a list marker does the same', '- item\n ```\n' + X + '\n ```', '> - item\n>  ```\n> ' + E + '\n>  ```\n>'],
-      ['a fence indented two after a footnote label does the same', '[^n]: note\n  ```\n  ' + X + '\n  ```', '> [^n]: note\n>   ```\n>   ' + E + '\n>   ```\n>'],
+      ['a fence indented two after a footnote label is kept, as with no list marker (#167, R4-5)', '[^n]: note\n  ```\n  ' + X + '\n  ```', '[^n]&#58; note\n  ```\n  ' + X + '\n  ```'],
       ['a fence at column 0 after a list marker is kept', '- item ' + X + '\n```\n' + X + '\n```', '- item ' + E + '\n```\n' + X + '\n```'],
       ['with no list marker a fence indented two is kept', 'p\n  ```\n  ' + X + '\n  ```', 'p\n  ```\n  ' + X + '\n  ```'],
       ['a hyphen with no space after it is no list marker', '-item\n  ```\n  ' + X + '\n  ```', '-item\n  ```\n  ' + X + '\n  ```'],
@@ -2792,6 +2795,21 @@ function samePrefix(name, first, second, n) {
       ['a tilde fence inside a blockquote the writer wrote is prose: its run is left as written and its lines escaped (#144, R3-1)', 'p\n> ~~~\n> ' + X + '\n> ~~~\nq', 'p\n> ~~~\n> ' + E + '\n> ~~~\nq'],
       ['a backtick fence inside a blockquote the writer wrote is prose: its runs are written as references, so it shows as lines of text (#144, R3-1)', 'p\n> ```\n> ' + X + '\n> ```\nq', 'p\n> &#96;&#96;&#96;\n> ' + E + '\n> &#96;&#96;&#96;\nq'],
       ['a tilde fence on a list item\'s marker line is prose: its run is left as written and the line after it escaped (#144, R3-1)', 'Steps:\n- ~~~\n  ' + X, 'Steps:\n- ~~~\n  ' + E],
+      // The colon after a closing bracket (#167, R4-5). At the start of a paragraph GitHub takes a
+      // line of the form `[label]: destination` for a link reference definition, and one of the
+      // form `[^label]: note` for a footnote's: it shows nothing for the line, links the label
+      // wherever the body holds it in brackets, and draws a footnote's note below the body's last
+      // line (rendered in every place; the round 4 by-hand spec's Table A). So in the prose the
+      // rule posts, outside code, the colon is written as a reference, which GitHub shows as the
+      // colon: nothing tests the line's shape or where it sits. Code is left as written.
+      ['a first line that would open a link reference definition has the colon after its bracket written as a reference (#167, R4-5)', '[WIP]: refactor\nsee [WIP] above', '[WIP]&#58; refactor\nsee [WIP] above'],
+      ['in a paragraph escaped whole too, here by its bare URL (#167, R4-5)', '[1]: https://example.com/doc\nsee [1] above ' + X, '[1]&#58; https://example.com/doc\nsee [1] above ' + E],
+      ['behind a list marker and a quote mark of the text\'s own, and after an empty line, every one on a line (#167, R4-5)', 'Refs:\n- [1]: a\n\n> [2]: b\n\n[3]: c [4]: d', 'Refs:\n- [1]&#58; a\n\n> [2]&#58; b\n\n[3]&#58; c [4]&#58; d'],
+      ['a label that holds a code span keeps the span, the colon after it a reference (#167, R4-5)', '[`<c>`]: y\nz', '[`<c>`]&#58; y\nz'],
+      ['a footnote\'s line is shown where it was written, its reference left as typed (#167, R4-5)', 'see[^1] it\n\n[^1]: the note', 'see[^1] it\n\n[^1]&#58; the note'],
+      ['a one-line text that begins a line and would open a definition (#167, R4-5)', '[WIP]: refactor', '[WIP]&#58; refactor'],
+      ['in a text escaped whole the colon is a reference on every line, code included (#167, R4-5)', '- item\n    ```\n    if a[i]: ' + X + '\n\n[1]: c', '> - item\n>     ```\n>     if a[i]&#58; ' + E + '\n>\n> [1]&#58; c\n>'],
+      ['a code span, a fenced block and an indented block keep a bracket and colon as written (#167, R4-5)', 'p `a[i]: x`\n\n```\n[1]: c\n```\n\n    [2]: d', 'p `a[i]: x`\n\n```\n[1]: c\n```\n\n    [2]: d'],
       // A text of one line that opens with a fence run and words (#151; #144, R3-3 pinned the fenced
       // block it was until then, shown empty with its words as the info string): the one-line rule
       // posts it, a tilde run that begins the line and a backtick run with no closer written as
@@ -2831,6 +2849,8 @@ function samePrefix(name, first, second, n) {
       ['a first line that reads as a list marker still counts as one', '- a\n\n    ' + X, 'Proposed fix: \n\n- a\n\n    ' + E],
       ['a one-line fix that opens with a backtick run and words stays on the workflow\'s line, posted by the one-line rule (#151)', '```js use the guard', 'Proposed fix: &#96;&#96;&#96;js use the guard'],
       ['a one-line fix that opens with a tilde run and words stays on the workflow\'s line, its run as written, since it begins no line (#151)', '~~~ is the separator the parser misses <b>', 'Proposed fix: ~~~ is the separator the parser misses &lt;b>'],
+      ['a one-line fix with a bracket and colon stays on the workflow\'s line as written, since it begins no line (#167, R4-5)', '[WIP]: refactor', 'Proposed fix: [WIP]: refactor'],
+      ['a fix of several lines whose first line would open a definition has its colon written as a reference (#167, R4-5)', '[WIP]: refactor\nsee [WIP] above', 'Proposed fix: \n\n[WIP]&#58; refactor\nsee [WIP] above'],
     ]
     const fixIds = fixes.map((_, i) => `R1-${i + 1}`)
     const fixed = await go('posted block: a proposed fix per layout', baseArgs, { reviews: [fixes.map(([, raw], i) => f(fixIds[i], 'correctness', { proposedFix: raw })), []], commitIds: [fixIds] })
@@ -2878,6 +2898,17 @@ function samePrefix(name, first, second, n) {
       const fenced = await go('posted block: a summary with a tab inside a fenced block', baseArgs, { reviews: [[f('R1-1', 'correctness')], []], summary: ['Run:\n\n```make\nall:\n\techo hi\n```'], commitIds: [['R1-1']] })
       const fencedBody = review(fenced.calls, 'post r1').body
       check('posted block: a tab inside a fenced block of a summary is written as spaces in the quote, as the docs say (#167, R3-3)', fencedBody.includes('\n\n> Run:\n>\n> ```make\n> all:\n>     echo hi\n> ```\n\n### Correctness (1)\n\n- **R1-1** '), fencedBody)
+    }
+    // A summary that would open a link reference definition (#167, R4-5): inside the quote GitHub
+    // took the line too, and linked the label in the finding lines under it (rendered). The colon
+    // is written as a reference in a summary of several lines and in one of one line.
+    for (const [what, raw, want] of [
+      ['of several lines', '[1]: https://example.com/doc\nsee [1] above', '> [1]&#58; https://example.com/doc\n> see [1] above'],
+      ['of one line', '[WIP]: refactor', '> [WIP]&#58; refactor'],
+    ]) {
+      const defined = await go(`posted block: a summary ${what} that would open a definition`, baseArgs, { reviews: [[f('R1-1', 'correctness')], []], summary: [raw], commitIds: [['R1-1']] })
+      const body = review(defined.calls, 'post r1').body
+      check(`posted block: a summary ${what} that would open a link reference definition has its colon written as a reference inside the quote (#167, R4-5)`, body.includes('\n\n' + want + '\n\n### Correctness (1)\n\n- **R1-1** '), body)
     }
     // The summary in a quote (#152): tests/gh-fixtures/summary-quote.json holds one review a
     // summary, each a way a summary could start a line a reader in redline-gh.sh takes (a heading,
@@ -3005,6 +3036,17 @@ function samePrefix(name, first, second, n) {
     // Two free texts in one paragraph (decision 22): a backtick left open in the first is written
     // as a reference, so it cannot pair with the opening backtick of a span in the second.
     check('posted reply: a reason of one line stays on the workflow\'s line, the owner after it (decision 15\'s neighbour)', replyFor(long.calls, 'push and reply r1', 'R1-3') === 'Redline round 1: declined: see `<b>x</b> @param` there · decided by: redline', replyFor(long.calls, 'push and reply r1', 'R1-3'))
+    // A reason whose first line would open a link reference definition (#167, R4-5): since
+    // decision 15 it starts a paragraph, where GitHub took the line and showed nothing for it.
+    // The colon after its bracket is a reference, in the reply and in the handoff's item. A reason
+    // of one line stays on the workflow's line, where it opens nothing, and is as written.
+    {
+      const defs = { 'R1-1': '[1]: https://example.com/doc\nsee [1] above', 'R1-2': '[1]: https://example.com/doc' }
+      const defined = await go('posted reply: reasons that would open a link reference definition', baseArgs, { reviews: [[f('R1-1', 'correctness'), f('R1-2', 'correctness')], []], decline: ['R1-1', 'R1-2'], reason: defs, commitIds: [[]] })
+      check('posted reply: a reason of several lines whose first line would open a link reference definition has its colon written as a reference (#167, R4-5)', defined.res.status === 'done' && replyFor(defined.calls, 'push and reply r1', 'R1-1') === 'Redline round 1: declined: \n\n[1]&#58; https://example.com/doc\nsee [1] above\n\n· decided by: redline', [defined.res.status, defined.res.error, replyFor(defined.calls, 'push and reply r1', 'R1-1')])
+      check('posted reply: a one-line reason of that shape stays on the workflow\'s line as written (#167, R4-5)', replyFor(defined.calls, 'push and reply r1', 'R1-2') === 'Redline round 1: declined: [1]: https://example.com/doc · decided by: redline', replyFor(defined.calls, 'push and reply r1', 'R1-2'))
+      check('posted handoff: the same reason inside its item, indented two, its colon a reference (#167, R4-5)', handoffOf(defined).includes('\n- **R1-1** title R1-1: declined: \n\n  [1]&#58; https://example.com/doc\n  see [1] above\n\n  · decided by: redline\n- **R1-2** title R1-2: declined: [1]: https://example.com/doc · decided by: redline'), handoffOf(defined))
+    }
     // A reason of several lines by how it opens (decision 15): prose, a list, and a link that
     // opens on its first line and closes on its second. Each starts under the reply's first
     // line, where redline-gh.sh puts the reply's marker on line 2, so the marker splits no text:
@@ -4060,6 +4102,12 @@ function samePrefix(name, first, second, n) {
   const [e] = draftsOf(escaped)
   check('filing: the body is escaped field by field and the title is filed as written', e && e.content === `# Escape <b> in @mention labels\n\nThe label prints &lt;b> raw, @${WJ}sam is linked &amp; \`Map<K, V>\` stays in its span.\n\n<!-- -->\n\n- **Where:** \`app/x.php:1\`\n- **Why it is not fixed in #114:** It is @${WJ}param territory: A &amp; B share \`x<y\`.\n- **Proposed fix:** Escape &lt;i> at the edge, as \`e(@value)\` does.\n\nDeferred from pull request #114 by Redline (round 1, finding R1-1).\n`, e && e.content)
   check('filing: the result gives the title as filed, for the session to print', ((escaped.res.deferred || [])[0] || {}).draft && (escaped.res.deferred || [])[0].draft.title === 'Escape <b> in @mention labels', (escaped.res.deferred || [])[0])
+  // A draft's fields that would open a link reference definition (#167, R4-5): the found begins
+  // a line and a why of several lines starts a paragraph inside its item, so each has its colon
+  // written as a reference; a one-line fix stays on its item's line as written.
+  const defining = await go('filing: a draft whose fields would open a definition', filedArgs, { ...scenario, drafts: { 'R1-1': { title: 'Name the doc', found: '[1]: https://example.com/doc', why: '[1]: https://example.com/doc\nsee [1] above', fullFix: '[WIP]: later' } } })
+  const [dfn] = draftsOf(defining)
+  check('filing: a found and a why that would open a link reference definition have the colon written as a reference, and a one-line fix on its item\'s line is as written (#167, R4-5)', dfn && dfn.content === '# Name the doc\n\n[1]&#58; https://example.com/doc\n\n<!-- -->\n\n- **Where:** `app/x.php:1`\n- **Why it is not fixed in #114:** \n\n  [1]&#58; https://example.com/doc\n  see [1] above\n- **Proposed fix:** [WIP]: later\n\nDeferred from pull request #114 by Redline (round 1, finding R1-1).\n', dfn && dfn.content)
   check('filing: no raw word joiner is in the filing prompt', !(pick(escaped.calls, 'file deferred r1') || { prompt: '\u2060' }).prompt.includes('\u2060'))
   // #101: a field with a line break goes through the block rule (#88, decision 1), so a fenced
   // block in it is filed as written and the prose around it is escaped. Why and Proposed fix sit
@@ -5314,6 +5362,11 @@ function samePrefix(name, first, second, n) {
   check('statements: docs/running.md gives the one-line rule, the block rule, what is posted as read and what each reader takes', ['- **A one-line field** is posted on one line', '- **A text that may run over several lines** goes through the block rule (#88, #101):', '- **What is posted as read.**', '- **What each reader takes (#88).**'].every((opening) => postedDoc.split('\n').some((line) => line.startsWith(opening))), 'docs/running.md, How the review is posted')
   check('statements: no document says a drafted issue\'s fields are asked for as one paragraph', [readme, postedDoc].every((text) => !/as one paragraph|escaped whole, as below/.test(text)), 'README.md, docs/running.md')
   check('statements: docs/upgrading.md says which release reads what 0.5.2 posts', read('docs', 'upgrading.md').includes('## Two Redline versions on one pull request (0.5.2, #88)\n') && read('docs', 'upgrading.md').includes('Continue a pull request that a 0.5.2 run reviewed with 0.5.2 or later.'), 'docs/upgrading.md')
+  // The colon after a closing bracket (#167, R4-5): the rule, what it costs, the form it leaves
+  // and what text posted before it does, each said where a reader meets it.
+  check('statements: docs/running.md says the colon after a closing bracket is posted as a reference wherever a line of prose can begin a paragraph, and that nothing tests the line (#167, R4-5)', postedDoc.split('\n').some((line) => line.startsWith('  - **A bracket and a colon.**') && line.includes('the colon after a closing bracket is posted as `&#58;`') && line.includes('nothing tests the line\'s shape or where it sits')), 'docs/running.md, How the review is posted')
+  check('statements: the README\'s Known limits says a link written by reference and a footnote show as typed, and names the form still taken as a definition (#167, R4-5)', readme.split('\n').some((line) => line.startsWith('  - a link written by reference and a footnote show as typed') && line.includes('is still taken as a definition')), 'README.md, Known limits')
+  check('statements: docs/upgrading.md says a definition in text posted before 0.6.1 is reposted as it was, and the README points to it (#167, R4-5)', read('docs', 'upgrading.md').includes('\n## A definition in text posted before 0.6.1 (0.6.1)\n') && read('docs', 'upgrading.md').includes('Text already on GitHub is reposted as read, so the same holds where 0.6.1 reposts it') && readme.includes('"A definition in text posted before 0.6.1 (0.6.1)"'), 'docs/upgrading.md; README.md, Known limits')
   // A carried description that leaves a fence open (#144, R2-1): once place moves its comment
   // under Not placed inline, the fence is expected to run to the end of the review body, which
   // was traced, not rendered, so both documents state it as expected.
@@ -5774,6 +5827,12 @@ function samePrefix(name, first, second, n) {
   const headingReply = replyFor(hostileHeading.calls, 'push and reply r1', 'R1-1')
   check('left: after a one-line drop\'s reason that opens a heading, the closing sentence and the owner start a paragraph of their own, in the reply (#167, R1-4)', hostileHeading.res.status === 'done' && headingReply === `Redline round 1: ${LEFT} (Config &lt;b> &amp; @${WJ}ops). \n\nTrack it:\n\n- in an issue &lt;b>\n- after the merge, @${WJ}sam\n\n# not worth tracking\n\nNo issue was opened. · decided by: @author` && !headingReply.includes('# not worth tracking No issue was opened.'), [detail(hostileHeading), headingReply])
   check('left: and in the handoff\'s item, indented two (#167, R1-4)', bodyOf(hostileHeading).includes(`\n  - after the merge, @${WJ}sam\n\n  # not worth tracking\n\n  No issue was opened. · decided by: @author`) && !bodyOf(hostileHeading).includes('# not worth tracking No issue was opened.'), bodyOf(hostileHeading))
+
+  // A one-line reason there that would open a link reference definition (#167, R4-5): since R1-4
+  // it stands on a paragraph of its own, where GitHub took the line and showed nothing for it.
+  const hostileDef = await go('left: a decision of several lines, then a dropped draft whose one-line reason would open a definition', { ...ruleArgs, decisions: pickOf(DEFER, longNotes), deferrals: { 'R1-1': { action: 'drop', title: '', notes: '[1]: https://example.com/doc', date: '2026-12-08', draft: 1 } } }, deferredUnderRule)
+  const defReply = replyFor(hostileDef.calls, 'push and reply r1', 'R1-1')
+  check('left: a one-line drop\'s reason that would open a link reference definition has its colon written as a reference, in the reply and in the handoff\'s item (#167, R4-5)', hostileDef.res.status === 'done' && defReply.endsWith(`\n- after the merge, @${WJ}sam\n\n[1]&#58; https://example.com/doc\n\nNo issue was opened. · decided by: @author`) && bodyOf(hostileDef).includes(`\n  - after the merge, @${WJ}sam\n\n  [1]&#58; https://example.com/doc\n\n  No issue was opened. · decided by: @author`), [detail(hostileDef), defReply, bodyOf(hostileDef)])
 
   // Raised at the end of the run: the round holds the draft and its reply, the run stops once
   // before Finish, and the answer completes the left finding's outcome there.

@@ -1605,14 +1605,17 @@ function setAsideBlock(entries, round) {
 // R1-1): a finding line's title, and the text of a Resolved and an Already tracked line. There a
 // middle dot is written `&#183;`, which GitHub shows as the dot, so a title's words cannot be read
 // as one of the suffixes a finding line ends with, nor a Resolved or Already tracked text as a
-// finding line's fields.
-function postedText(text, tail) {
+// finding line's fields. `block` is the block rule's alone (#167, R4-5): a line it posts can begin
+// a paragraph, so the colon after a closing bracket is written as a reference there (noDefinition).
+// A one-line field never begins a paragraph, and readBack decodes only what this rule writes for
+// one, so a field is posted without it.
+function postedText(text, tail, block) {
   return textParts(text).map((p, i, parts) => {
     if (p.span) {
       return p.text
     }
     const made = inert(p.text, i + 1 < parts.length)
-    return (tail ? made.replace(/·/g, '&#183;') : made).replace(/\r/g, '&#13;').replace(/\n/g, '&#10;')
+    return (tail ? made.replace(/·/g, '&#183;') : block ? noDefinition(made) : made).replace(/\r/g, '&#13;').replace(/\n/g, '&#10;')
   }).join('')
 }
 
@@ -1647,6 +1650,23 @@ function inert(text, beforeSpan) {
 // code span, which keeps its text as written, or is already written as references.
 function unfenced(line) {
   return line.replace(/^( {0,3})(~{3,})/, (all, indent, run) => indent + run.replace(/~/g, '&#126;'))
+}
+
+// The colon after a closing bracket, written as a character reference, so no line opens a
+// definition (#167, R4-5): GitHub shows the colon. At the start of a paragraph GitHub takes a line
+// of the form `[label]: destination` for a link reference definition, and one of the form
+// `[^label]: note` for a footnote's. It shows nothing for the line and links the label wherever
+// the body holds it in brackets, another finding's title and the lines under a summary included.
+// It draws a footnote's note below the body's last line, and shows nothing of a footnote that
+// nothing refers to. A paragraph starts in more places than a scan can list: after an empty
+// line, a heading, a closing fence or a thematic break, and behind a list marker or a quote mark
+// of the text's own. So nothing tests the line's shape or where it sits: the block rule applies
+// this to every piece of prose it posts, and a line that was no definition reads as it did (each
+// form rendered in each place; Table A of the round 4 by-hand spec of #167). What it costs: a
+// link written by reference and a footnote show as typed. What it leaves: a label whose closing
+// bracket sits inside a code span with its destination, since code is left as written.
+function noDefinition(text) {
+  return text.replace(/\]:/g, ']&#58;')
 }
 
 // A value the workflow posts as code (#88, decision 23): a path, a command, a folder. The one
@@ -1771,10 +1791,11 @@ function spansOf(text) {
 // lines.
 // A text of one line never reaches the scan (#151): it is posted as a one-line field is, by
 // postedText, and where it begins a line a run of tildes that opens it is written as references
-// too (unfenced), as a backtick run with no closer already is. So a line that opens with a fence
-// run and words shows its words. Until #151 it was read as a fenced block and given a closing
-// line, and GitHub showed an empty code block with the words as its info string (rendered at
-// every call; the #145 spec's Table G).
+// too (unfenced), as a backtick run with no closer already is, and so is the colon after a
+// closing bracket (noDefinition). So a line that opens with a fence run and words shows its
+// words, and one that would open a definition is shown. Until #151 it was read as a fenced block
+// and given a closing line, and GitHub showed an empty code block with the words as its info
+// string (rendered at every call; the #145 spec's Table G).
 // A longer text is read line by line, a carriage return alone or before a newline being a line
 // break, as GitHub reads one:
 // - A fenced block: a line of up to three spaces and three or more backticks or tildes (a
@@ -1786,26 +1807,29 @@ function spansOf(text) {
 //   holds an `&` gets it too, since GitHub decodes a character reference there (`&#109;ath`).
 // - An indented block: the lines indented four columns that follow an empty line, by four spaces
 //   or by up to three spaces and a tab, since GitHub counts a tab to the next multiple of four as
-//   untabbed does (#167, R2-1), when no list marker and no footnote label came before them. After
-//   one of those GitHub reads such a line as the item's text, and right after a line of prose as
-//   more of that prose.
+//   untabbed does (#167, R2-1), when no list marker came before them. After one GitHub reads
+//   such a line as the item's text, and right after a line of prose as more of that prose. A
+//   footnote label is no such marker: its colon is written as a reference, so no footnote forms
+//   and the lines after it are no part of one (#167, R4-5).
 // - Prose: every other run of lines up to an empty line or a fence. One line goes through the
 //   one-line rule. Several keep each line's code spans only when every line pairs all its own
 //   backticks and none holds a trigger or is a table's delimiter row: a backtick left open on one
 //   line pairs with one on the next, and a table row is cut into cells before its spans are read.
 //   Otherwise each line is escaped whole, its backticks written as references (inert), so the
-//   last paragraph of a text leaves none that can pair with what follows it.
+//   last paragraph of a text leaves none that can pair with what follows it. Either way the colon
+//   after a closing bracket is written as a reference outside code (noDefinition), so no line of
+//   prose opens a link reference definition or a footnote's.
 // The scan errs only toward escaping (decision 19). An empty line is one of spaces and tabs alone,
 // as GitHub has it. And where it cannot place a fence, it does not guess: a fence run indented
-// four or more or by a tab outside an indented block, or any indented fence once a list marker or
-// a footnote label has appeared, since GitHub reads those against the item's own column and ends
-// the block where the item ends. Then the whole text is escaped, code included, and posted inside
-// a blockquote (decision 21): GitHub ends every block inside a quote where the quote ends, so no
-// fence it pairs its own way can take the workflow's lines after the text. The quote keeps its
-// backticks, since its fences are among them, and ends with a bare `>` line: that closes its last
-// paragraph, so nothing written after it, on its line or the next, is drawn into the quote or
-// pairs with a backtick in it (decision 22). A text of one line is never escaped whole into such
-// a quote: it never reaches the scan.
+// four or more or by a tab outside an indented block, or any indented fence once a list marker
+// has appeared, since GitHub reads those against the item's own column and ends the block where
+// the item ends. Then the whole text is escaped, code included, the colon after a closing bracket
+// with the rest, and posted inside a blockquote (decision 21): GitHub ends every block inside a
+// quote where the quote ends, so no fence it pairs its own way can take the workflow's lines
+// after the text. The quote keeps its backticks, since its fences are among them, and ends with
+// a bare `>` line: that closes its last paragraph, so nothing written after it, on its line or
+// the next, is drawn into the quote or pairs with a backtick in it (decision 22). A text of one
+// line is never escaped whole into such a quote: it never reaches the scan.
 // `inline` says the text follows the workflow's words on their line (`Proposed fix: `). A text
 // of one line stays on that line. A text of several lines starts a paragraph of its own under it,
 // whatever its first line is (the #145 spec, decision 15): left on the workflow's line, a first
@@ -1830,16 +1854,16 @@ function spansOf(text) {
 // other.
 function postedBlock(text, { inline = false, item = false, quote = false } = {}) {
   const DEEP_FENCE = /^(?= {4}|[ \t]*\t)[ \t]*(?:`{3,}|~{3,})/
-  const LIST_OR_NOTE = /^ {0,3}(?:(?:[-+*]|\d{1,9}[.)])(?:[ \t]|$)|\[\^[^\]]+\]:)/
+  const LIST = /^ {0,3}(?:[-+*]|\d{1,9}[.)])(?:[ \t]|$)/
   const INDENTED = /^(?: {4}| {0,3}\t)/
   const lines = text.replace(/\r\n?/g, '\n').split('\n')
   const after = inline || item
   const inQuote = (body) => (quote ? body.split('\n').map((row) => (emptyLine(row) ? '>' : `> ${untabbed(row)}`)).join('\n') : body)
   if (lines.length === 1) {
-    return after ? postedText(lines[0]) : inQuote(unfenced(postedText(lines[0])))
+    return after ? postedText(lines[0]) : inQuote(unfenced(postedText(lines[0], false, true)))
   }
   const laid = (rows, apart) => (apart ? '\n\n' : '') + (item ? rows.map((row) => (emptyLine(row) ? '' : `  ${untabbed(row)}`)).join('\n') : rows.join('\n'))
-  const quoted = () => laid([...lines.map((line) => (emptyLine(line) ? '>' : `> ${escaped(untabbed(line))}`)), '>'], after)
+  const quoted = () => laid([...lines.map((line) => (emptyLine(line) ? '>' : `> ${noDefinition(escaped(untabbed(line)))}`)), '>'], after)
   const out = []
   let container = false
   let i = 0
@@ -1879,9 +1903,9 @@ function postedBlock(text, { inline = false, item = false, quote = false } = {})
     if (prose.some((row) => DEEP_FENCE.test(row))) {
       return quoted()
     }
-    container = container || prose.some((row) => LIST_OR_NOTE.test(row))
+    container = container || prose.some((row) => LIST.test(row))
     const whole = prose.length > 1 && prose.some((row) => triggered(row) || delimiterRow(row) || spansOf(row).open)
-    out.push(...prose.map((row) => (whole ? inert(row) : postedText(row))))
+    out.push(...prose.map((row) => (whole ? noDefinition(inert(row)) : postedText(row, false, true))))
   }
   return inQuote(laid(out, after))
 }
