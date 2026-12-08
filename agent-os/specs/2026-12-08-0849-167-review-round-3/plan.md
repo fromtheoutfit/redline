@@ -402,3 +402,29 @@ Steps 10, 11, 12 and 13 stay as written:
   Any deviation is recorded under Decisions in `shape.md`. Its files:
   - `agent-os/specs/2026-12-08-0849-167-review-round-3/plan.md`
   - `agent-os/specs/2026-12-08-0849-167-review-round-3/shape.md`
+
+---
+
+## As built
+
+Built by the implementer as planned, with no deviation, so `shape.md` is unchanged. Counts are read off each run's summary line, the green ones from the gate's kept result, since its stdout carries a passing check's exit only.
+
+- **Task 1:** `30eb59d`, the spec folder (`plan.md`, `shape.md`, `standards.md`, `references.md`).
+- **Task 2 (R3-1):** `fedcc15`.
+  - Red: loop `2361 checks passed, 2 failed`. Red checks: `statements: the docs say what is read of a title or a summary posted before 0.5.2 that holds a line break` and `statements: the script's header, docs/scripts.md and docs/running.md say a one-line summary that opens a heading is that heading (#167, R3-1)`. The neighbour (`... say a summary from 0.6.1 is a blockquote, every line after "> " (#152)`) passed.
+  - Green: loop `2363 checks passed, 0 failed`, gh `457 passed, 0 failed`.
+  - Proof greps: 2; 1; 1; 0 and 0; 0 and 0; 1 and 1; 2, 1, 1 and 2, each as the plan expects.
+- **Task 3 (R3-3):** `b62e776`.
+  - Red: loop `2365 checks passed, 1 failed`. Red check: `statements: docs/running.md says a tab inside a summary's fenced block is written as spaces too, which the indented-block reason does not reach (#167, R3-3)`. The pin, `posted block: a tab inside a fenced block of a summary is written as spaces in the quote, as the docs say (#167, R3-3)`, passed, as the plan says it must.
+  - Green: loop `2366 checks passed, 0 failed`, gh `457 passed, 0 failed`.
+  - Proof greps: 1 and 1; 1, 1 and 3.
+- **Task 4 (R3-4):** `d4c40d9`.
+  - Run: loop `2366 checks passed, 0 failed` (unchanged from Task 3's green), gh `457 passed, 0 failed`; every check exited 0.
+  - Proof greps: 0; 0; 1.
+- **Task 5 (R3-5, deferred):** `06f47bc`.
+  - Red: loop `2366 checks passed, 1 failed`. Red check: `statements: the README says a reason right after a restatement that ends in a list is expected to join that list (#167, R3-5)`.
+  - Green: loop `2367 checks passed, 0 failed`, gh `457 passed, 0 failed`.
+  - Proof greps: 1; 1 and 2.
+- **Standards retrospective:** `435f4f0`, `redline: record the round 3 review lessons in the standards (#145)`. The one approved bullet is added at the end of `agent-os/standards/workflow/agents.md`, read back whole. It is a lesson only and carries no finding's fix, so the message names none.
+- **Final gate** (at `435f4f0`): `ok: true`, no check failed, no unexpected or uncommitted file; loop `2367 checks passed, 0 failed`, gh `457 passed, 0 failed`.
+- Version `0.6.1`, unchanged.
