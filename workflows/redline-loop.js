@@ -2035,7 +2035,9 @@ function plainSentence(...parts) {
 // take the workflow's words, and the owner's `decided by: @login` stays live. A free text that begins such
 // a paragraph is at the start of a line, so it is read as a block from its first line, or, when it
 // is one line, posted by the one-line rule with a run of tildes that opens it as references (#151),
-// and the workflow's words after it stay on its line. `item` says
+// and whatever follows such a text starts a paragraph of its own, as after a text of several
+// lines, so a heading, a quote or a list it opens cannot take the workflow's words (#167, R1-4).
+// `item` says
 // the sentence is a list item's (a handoff line): every line after its first is indented two
 // spaces to stay inside the item. A carriage return, alone or before a newline, ends a line there as a newline
 // does, as GitHub reads one (decision 24): a reposted text can hold one, and a fence run behind a
@@ -2047,6 +2049,7 @@ function postedSentence(parts, item) {
   let out = ''
   let apart = false
   for (const part of parts.flat(Infinity)) {
+    const opened = apart
     let piece
     if (typeof part === 'string') {
       piece = apart ? part.replace(/^[ ;]+/, '') : part
@@ -2063,7 +2066,7 @@ function postedSentence(parts, item) {
       piece = apart ? inItem(postedBlock(text), 0) : /[\r\n]/.test(text) ? postedBlock(text, { inline: true, item }) : postedText(text)
     }
     out += `${apart ? '\n\n' : ''}${piece}`
-    apart = piece.includes('\n')
+    apart = piece.includes('\n') || (opened && typeof part !== 'string')
   }
   return out
 }
