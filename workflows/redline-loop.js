@@ -1487,9 +1487,13 @@ function reviewBody(round, reviewed, range, review, active, known, source) {
   if (coverage) {
     lines.push('', coverageSentence(coverage))
   }
-  // The summary is the one one-line field that begins a line of the body, so a run of tildes that
-  // begins it is written as references (unfenced): it would open a code block there.
-  lines.push('', unfenced(postedText(review.summary.trim())))
+  // The summary goes through the block rule inside a quote (#152): it keeps its lists and its
+  // paragraphs, and every line of it begins with `>`, so none can start a line a reader takes (a
+  // heading, a finding line, `### Not placed inline`, a marker). Until #152 it was one line, a line
+  // break in it written as a reference, and a summary written as a list read as one paragraph.
+  // An empty summary is an empty line, as before: there is no line to quote.
+  const summary = review.summary.trim()
+  lines.push('', summary === '' ? '' : postedBlock(summary, { quote: true }))
   if (active.length === 0 && scoped.length === 0) {
     lines.push('', 'No findings.')
   }
@@ -1637,9 +1641,9 @@ function inert(text, beforeSpan) {
 }
 
 // A run of tildes that begins a line, written as character references, so the line opens no code
-// block: GitHub shows the same characters (the #88 spec's Evidence). For a one-line text that
-// begins a line: the summary, and a text of one line the block rule is given where it follows no
-// words of the workflow's (#151). A run of backticks there needs nothing more: it either opens a
+// block: GitHub shows the same characters (the #88 spec's Evidence). For a text of one line the
+// block rule is given where it follows no words of the workflow's (#151), a summary of one line
+// inside its quote included (#152). A run of backticks there needs nothing more: it either opens a
 // code span, which keeps its text as written, or is already written as references.
 function unfenced(line) {
   return line.replace(/^( {0,3})(~{3,})/, (all, indent, run) => indent + run.replace(/~/g, '&#126;'))
@@ -1811,14 +1815,23 @@ function spansOf(text) {
 // The first line of a text is never indented, since every caller trims, so it is never an
 // indented block. Every construct was checked against GitHub's renderer (the #88 spec's Evidence
 // and its plan's As built).
-function postedBlock(text, { inline = false, item = false } = {}) {
+// `quote` is for the review's summary (#152): every line of what the rule returns follows `> `,
+// an empty line is `>`, and the tabs of a line's indent are written as spaces, since after `> ` a
+// tab no longer makes an indented block (rendered). So the summary keeps its lines, and no line
+// of it can start a line a reader in redline-gh.sh takes, whatever it holds: each begins with
+// `>`. That is the writer's rule and nothing is scanned for it. GitHub ends every block inside a
+// quote where the quote ends, so a fence or a list in a summary takes none of the lines the
+// workflow writes under it. A text the scan escapes whole is a quote already and is returned as
+// it is, one quote and not two. A text of one line is quoted like any other.
+function postedBlock(text, { inline = false, item = false, quote = false } = {}) {
   const DEEP_FENCE = /^(?= {4}|[ \t]*\t)[ \t]*(?:`{3,}|~{3,})/
   const LIST_OR_NOTE = /^ {0,3}(?:(?:[-+*]|\d{1,9}[.)])(?:[ \t]|$)|\[\^[^\]]+\]:)/
   const INDENTED = /^(?: {4}|\t)/
   const lines = text.replace(/\r\n?/g, '\n').split('\n')
   const after = inline || item
+  const inQuote = (body) => (quote ? body.split('\n').map((row) => (emptyLine(row) ? '>' : `> ${untabbed(row)}`)).join('\n') : body)
   if (lines.length === 1) {
-    return after ? postedText(lines[0]) : unfenced(postedText(lines[0]))
+    return after ? postedText(lines[0]) : inQuote(unfenced(postedText(lines[0])))
   }
   const own = after
   const laid = (rows, apart) => (apart ? '\n\n' : '') + (item ? rows.map((row, i) => (emptyLine(row) ? '' : i === 0 && !apart ? row : `  ${untabbed(row)}`)).join('\n') : rows.join('\n'))
@@ -1866,7 +1879,7 @@ function postedBlock(text, { inline = false, item = false } = {}) {
     const whole = prose.length > 1 && prose.some((row) => triggered(row) || delimiterRow(row) || spansOf(row).open)
     out.push(...prose.map((row) => (whole ? inert(row) : postedText(row))))
   }
-  return laid(out, own)
+  return inQuote(laid(out, own))
 }
 
 // A line that opens a fenced block, as its indent, its run and its info string. A backtick fence

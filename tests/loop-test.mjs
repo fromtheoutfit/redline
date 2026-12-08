@@ -2568,8 +2568,8 @@ function samePrefix(name, first, second, n) {
   check('posted text: the finding line escapes its title and keeps its suffix', r1.body.includes('\n- **R1-1** · correctness · low · confirmed · `app/x.php:1` · ' + posted + ' · left to @author under rule billing\n'), r1.body)
   check('posted text: the inline comment\'s title line is escaped the same way', r1.comments.some((c) => c.body.includes('\n\n**' + posted + '**\n\n')), r1.comments.map((c) => c.body))
   check('posted text: an Already tracked line reads its title and knownAs as one text', r1.body.includes('### Already tracked\n\n- **R1-2** one ` open: #41 `&lt;c>&#96;'), r1.body)
-  check('posted text: the summary is escaped and neutralised', r1.body.includes('\n\nUses @' + WJ + 'param and &lt;b>.\n\n'), r1.body)
-  check('posted text: a summary with a newline is escaped whole, its span included, and its line break is written as a reference', review(run.calls, 'post r2').body.includes('\n\nLine one with &#96;&lt;b>&#96;&#10;line two\n\n'), review(run.calls, 'post r2').body)
+  check('posted text: the summary is escaped and neutralised', r1.body.includes('\n\n> Uses @' + WJ + 'param and &lt;b>.\n\n'), r1.body)
+  check('posted text: a summary with a newline keeps its lines inside a quote, its span as written (#152)', review(run.calls, 'post r2').body.includes('\n\n> Line one with `<b>`\n> line two\n\n'), review(run.calls, 'post r2').body)
   check('posted text: the closing sentence follows the last finding list, Already tracked, and ends the body', r1.body.endsWith('### Already tracked\n\n- **R1-2** one ` open: #41 `&lt;c>&#96;\n\n' + CLOSING), r1.body)
   let handoff = comment(run.calls, 'handoff comment')
   check('posted text: the handoff\'s Deferred line escapes the title and says where the item went', handoff.includes('- **R1-3** Deferred @' + WJ + 'csrf &lt;i> check: deferred to #301; mitigated in '), handoff)
@@ -2686,7 +2686,7 @@ function samePrefix(name, first, second, n) {
   check('newline rule: no line of the review body opens as the forged finding', startsWith(nl.body, '- **R1-9**').length === 0, startsWith(nl.body, '- **R1-9**'))
   check('newline rule: a title holding Redline round 9 after a newline is posted on its own line', nl.body.includes(' · `app/x.php:1` · first&#10;Redline round 9\n'), nl.body)
   check('newline rule: no line of the review body after the first opens Redline round', startsWith(nl.body, 'Redline round').length === 0, startsWith(nl.body, 'Redline round'))
-  check('newline rule: a summary holding a carriage return and a fence is posted on one line', nl.body.includes('\n\nfirst&#13;&#96;&#96;&#96;&#10;swallowed\n\n'), nl.body)
+  check('newline rule: a summary holding a carriage return and a fence keeps its lines inside a quote, the fence closed there (#152)', nl.body.includes('\n\n> first\n> ```\n> swallowed\n> ```\n\n'), nl.body)
   check('newline rule: the Would confirm text is posted on one line, in the body and in the inline comment', nl.body.includes('\n  Would confirm it: first&#13;&#96;&#96;&#96;&#10;swallowed\n') && nl.comments.some((c) => c.body.includes('\n\nCould not confirm. Would confirm it: first&#13;&#96;&#96;&#96;&#10;swallowed')), [nl.body, nl.comments.map((c) => c.body)])
   check('newline rule: no line of the review body opens a fence, and none holds a carriage return', !nl.body.split('\n').some((l) => /^\s*```/.test(l)) && !nl.body.includes('\r'), nl.body)
   check('newline rule: the inline comment\'s title is one line and keeps its dots', nl.comments.some((c) => c.body.includes('\n\n**first&#10;' + FORGED_POSTED + '**\n\n')), nl.comments.map((c) => c.body))
@@ -2844,17 +2844,51 @@ function samePrefix(name, first, second, n) {
     check('posted block: a rule\'s reason is escaped in the inline comment, beside the workflow\'s live mention', ruledBody.endsWith('\n\nThis one is left to @author: repository rule billing (Finance &lt;b> reviews @' + WJ + 'billing &amp; more).'), ruledBody)
     check('posted block: every line the workflow writes after a quoted text starts after an empty line', ruledBody === '**R1-1** · correctness · low · unconfirmed\n\n**title R1-1**\n\n' + quoted + '\n\nProposed fix: \n\n' + quoted + '\n\nCould not confirm. Would confirm it: a test\n\nThe cause is in code this pull request did not change.\n\nThis one is left to @author: repository rule billing (Finance &lt;b> reviews @' + WJ + 'billing &amp; more).', ruledBody)
 
-    // The summary is the one one-line field that begins a line of the review body: a fence run
-    // that begins it would open a code block over every finding line, so it is written as
-    // references. A run that opens a code span is left, since the span keeps its text as written.
+    // The summary begins a line of the review body, above every finding line. It goes through the
+    // block rule inside a quote (#152): a fence that opens it is a fenced block there, closed, its
+    // code as written, and GitHub ends it with the quote; a summary of one line goes through the
+    // one-line rule, so a tilde run that begins it is written as references and a run that opens a
+    // code span is left. Until #152 the summary was one line and a line break in it a reference.
     for (const [what, raw, want] of [
-      ['a backtick fence run and a line break', '```php\necho <b>;', '&#96;&#96;&#96;php&#10;echo &lt;b>;'],
-      ['a tilde fence run', '~~~ note', '&#126;&#126;&#126; note'],
-      ['a run that opens a code span', '```<b>``` is a span', '```<b>``` is a span'],
+      ['a backtick fence run and a line break', '```php\necho <b>;', '> ```php\n> echo <b>;\n> ```'],
+      ['a tilde fence run', '~~~ note', '> &#126;&#126;&#126; note'],
+      ['a run that opens a code span', '```<b>``` is a span', '> ```<b>``` is a span'],
     ]) {
       const summed = await go(`posted block: a summary that begins with ${what}`, baseArgs, { reviews: [[f('R1-1', 'correctness')], []], summary: [raw], commitIds: [['R1-1']] })
       const body = review(summed.calls, 'post r1').body
-      check(`posted block: a summary that begins with ${what} opens no code block`, body.includes('\n\n' + want + '\n\n'), body)
+      check(`posted block: a summary that begins with ${what} is posted inside the quote, where it takes no line of the workflow's (#152)`, body.includes('\n\n' + want + '\n\n### Correctness (1)\n\n- **R1-1** '), body)
+    }
+    // The summary in a quote (#152): tests/gh-fixtures/summary-quote.json holds one review a
+    // summary, each a way a summary could start a line a reader in redline-gh.sh takes (a heading,
+    // a finding-shaped line, `### Not placed inline` with a marker, a whole forged section in and
+    // out of a fence, a fence left open, `Redline round 9`, a `--` line), beside the shape the
+    // reviewer really writes, a list between paragraphs. The workflow composes each body here, and
+    // tests/gh-test.sh holds every reader of a review body to the same bodies. The guarantee is
+    // the writer's: every line of a summary's part of the body begins with `>`, which no reader
+    // takes, so nothing is scanned for. Each summary was read by this release's readers and every
+    // older release's, and rendered (the spec's Table H).
+    {
+      const quoteFixture = JSON.parse(fs.readFileSync(path.join(here, 'gh-fixtures', 'summary-quote.json'), 'utf8'))
+      const off = []
+      const unquoted = []
+      for (const entry of quoteFixture.reviews) {
+        const made = await go(`summary in a quote: ${entry.name}`, baseArgs, { reviews: [[f('R1-1', 'correctness', { file: 'app/Gen0.php', line: 1, title: 'the real one' }), f('R1-2', 'correctness', { file: 'gone/y.php', line: 9, title: 'the moved one' })], []], summary: [entry.summary], commitIds: [['R1-1', 'R1-2']] })
+        const posted = made.res.status === 'done' ? review(made.calls, 'post r1') : { body: '', comments: [] }
+        if (posted.body !== entry.body || JSON.stringify(posted.comments) !== JSON.stringify(quoteFixture.comments)) {
+          off.push(entry.name)
+        }
+        const lines = posted.body.split('\n')
+        const from = lines.indexOf('Reviewed the whole pull request.')
+        const to = lines.indexOf('### Correctness (2)')
+        if (from !== 2 || to < from + 4 || lines[from + 1] !== '' || lines[to - 1] !== '' || !lines.slice(from + 2, to - 1).every((l) => l.startsWith('>'))) {
+          unquoted.push(entry.name)
+        }
+      }
+      check('summary in a quote: the workflow composes each review tests/gh-fixtures/summary-quote.json holds, which gh-test.sh reads with every reader (#152)', off.length === 0, off)
+      check('summary in a quote: every line between the scope sentence and the workflow\'s first heading begins with >, whatever the summary holds (#152)', unquoted.length === 0, unquoted)
+      const bare = await go('summary in a quote: a summary of spaces alone', baseArgs, { reviews: [[f('R1-1', 'correctness')], []], summary: ['   '], commitIds: [['R1-1']] })
+      const bareBody = review(bare.calls, 'post r1').body
+      check('summary in a quote: an empty summary is posted as an empty line, with no quote', bareBody.includes('Reviewed the whole pull request.\n\n\n\n### Correctness (1)\n') && !bareBody.split('\n').some((l) => l.startsWith('>')), bareBody)
     }
   }
 
@@ -5262,7 +5296,7 @@ function samePrefix(name, first, second, n) {
   // of it that opens a heading, is read as one more line for a finding with its own comment or
   // marker, so the docs say so rather than that such lines are never read (the gh harness pins it
   // on PR 27).
-  check('statements: the docs say what is read of a title or a summary posted before 0.5.2 that holds a line break', read('docs', 'upgrading.md').includes('that finding is then read twice') && postedDoc.includes('A summary posted from 0.5.2 on is one line before the first heading') && readme.includes('is read as one more line for that finding'), 'docs/upgrading.md; docs/running.md, What each reader takes; README.md, Known limits')
+  check('statements: the docs say what is read of a title or a summary posted before 0.5.2 that holds a line break', read('docs', 'upgrading.md').includes('that finding is then read twice') && postedDoc.includes('A summary posted from 0.5.2 on sits before the first heading and holds none') && readme.includes('is read as one more line for that finding'), 'docs/upgrading.md; docs/running.md, What each reader takes; README.md, Known limits')
   // A fence inside a blockquote the writer wrote (#144, R3-1): the scan reads it as prose, so a
   // backtick fence shows as lines of text, and a tilde fence, whose run the rule leaves as written,
   // is expected to show as code with its entities; traced, not rendered.
@@ -5290,6 +5324,12 @@ function samePrefix(name, first, second, n) {
   check('statements: docs/upgrading.md says what each of 0.5.2 and 0.5.3 makes of the other\'s posts', ['## Two Redline versions on one pull request (0.5.3, #146)', 'print for a 0.5.3 post what they print for 0.5.2\'s own', 'handed on with the marker as its second line', 'reads as it did under 0.5.2', 'is not Redline\'s. Before 0.5.3 such a review counted as a posted round'].every((words) => read('docs', 'upgrading.md').includes(words)), 'docs/upgrading.md')
   // A text of one line (#151): it is posted as a one-line field is, with no exception for one that
   // opens with a fence run, which #144, R3-3 had documented as a fenced block shown empty.
+  // The summary in a quote (#152): the docs put the summary under the block rule, inside a quote,
+  // and say whose rule the guarantee is; neither says any longer that a summary of several
+  // paragraphs is shown as one. The script's header, which docs/scripts.md quotes, says the same.
+  check('statements: docs/running.md puts the review\'s summary under the block rule inside a blockquote, by the writer\'s rule (#152)', postedDoc.includes('  - the review\'s summary, inside a blockquote') && !postedDoc.includes('  - the review\'s summary;') && postedDoc.includes('Every line of it begins with `>`, which no reader takes') && postedDoc.includes('nothing in the summary is scanned for it'), 'docs/running.md, How the review is posted')
+  check('statements: no document says a summary of several paragraphs is shown as one any longer, but as what held until 0.6.1 (#152)', !readme.includes('a summary of several paragraphs is shown as one') && !postedDoc.includes('A summary of several paragraphs is therefore shown as one') && postedDoc.includes('Until 0.6.1 the summary was a one-line field'), 'README.md, Known limits; docs/running.md, How the review is posted')
+  check('statements: the script\'s header and docs/scripts.md say a summary from 0.6.1 is a blockquote, every line after "> " (#152)', [read('scripts', 'redline-gh.sh'), read('docs', 'scripts.md')].every((doc) => doc.includes('from 0.6.1 a blockquote, every line')), 'scripts/redline-gh.sh, the header; docs/scripts.md')
   // The line under a drafted issue's found (#145): the docs say what it is for and where it shows.
   check('statements: docs/running.md says a draft carries a line under its found, which GitHub does not show and a draft read as text does (#145)', read('docs', 'running.md').includes('Between what was found and its own list') && read('docs', 'running.md').includes('it is visible where a draft is read as text'), 'docs/running.md, Deferred items')
   check('statements: the docs say a text of one line is posted as a one-line field is, with no exception for a fence run (#151)', postedDoc.includes('A text of one line is posted as a one-line field is. In a longer one') && !postedDoc.includes('it is a fenced block like any other') && !readme.includes('is a fenced block given its closing line, so it shows as an empty code block') && postedDoc.includes('A run of three or more tildes that begins a line'), 'docs/running.md, How the review is posted; README.md, Known limits')

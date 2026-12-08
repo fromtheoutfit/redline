@@ -54,6 +54,12 @@ Build defaults of Task 1 (not asked; reported at the task's boundary):
 - **Table H's decided column was run again on the decided form** (every chosen change in one copy of the script), after the answers: the readers of this release with the marker and without, each older release's readers, and the renders. All eighteen hold in each, and the two one-line fence summaries show their words inside the quote.
 - **The R3-1 link row reads "not drawn, the bare URL linked on its own"** for today's layout. The first reading of the render took the bare URL's link for the link itself.
 
+Build defaults of Task 5 (not asked; reported at the task's boundary):
+
+- **Inside the summary's quote the tabs of a line's indent are written as spaces,** as in a list item. Rendered: after `> ` a line indented by a tab is drawn as a paragraph, not as a code block; with the tab written as four spaces it is a code block. A tab that indents a line inside a fenced block of a summary is written as spaces too, since the layout does not tell the two apart; Known limits says so.
+- **Table H's `human-review` row was run again.** The first run's selector, `latest`, leaves out a review by the `gh` user, who was the review's author, so the row showed nothing. With `@author` it holds in all eighteen, with the marker and without, and under every older release (the correction under Evidence).
+- **The fixture's two findings sit on PR 7's listing of the gh harness** (`app/Gen0.php:1`, on a line of its diff, and `gone/y.php:9`, outside it), so the gh harness can run the real `place` over each review. It holds one more summary than Table H: a block indented by a tab and a tab inside a fence.
+
 ## How the tables were measured
 
 Nothing was traced.
@@ -305,6 +311,19 @@ Different from the plan:
 - A third statement check changed: `statements: the README no longer says a teammate's text … and names what the marker does not prove` listed the removed README item among the items it expects, so that one entry is taken out of its list.
 - The two `left:` checks are edited here a second time, which the plan's list had under Task 2 only.
 - A decline's reason loses its final full stop where it is posted, as before; the new case's input has none.
+
+### Task 5: the summary in a quote (2026-12-07)
+
+`postedBlock` takes `quote`, and `reviewBody` posts the summary through it: every line of the summary follows `> `. The eighteen review bodies of Table H are composed by the built script exactly as the measured copy composed them.
+
+Red, then green, in `node tests/loop-test.mjs`: eight checks failed before the code change (the six summary checks and the two fixture cases); 2355 checks pass as built. The case for an empty summary passed before and after.
+
+- New fixture, `tests/gh-fixtures/summary-quote.json`: one review a summary, as the workflow composes it. The loop test holds `reviewBody` to every body and checks that every line between the scope sentence and the workflow's first heading begins with `>`. `tests/gh-test.sh` runs the real `place` over each, puts the marker on line 2, and holds `has-review`, `last-round`, `prior-findings`, `human-review` and `pr-comments` to it: 451 passed.
+- The gh cases hold before the change, since no reader changes. Seen red under a mutation, on a scratch copy of the harness: with the quote taken off four of the fixture's summaries (the two forged sections, the `--` line, `Redline round 9`), the `prior-findings` case and the `pr-comments` case fail (449 passed, 2 failed). The `has-review`, `last-round` and `human-review` cases stay green under it: they read by position and by the marker, and no summary reaches them.
+- `scripts/redline-gh.sh`: two comments, the header's `prior-findings` entry and the one over `body_lines`; `docs/scripts.md` follows the header. `shellcheck -S warning` reports nothing in either script.
+- Docs: `docs/running.md`, "How the review is posted": the summary leaves the one-line list for the block list, a paragraph "The summary's quote", the tilde bullet, and "What each reader takes". `README.md`, Known limits: "a summary of several paragraphs is shown as one" is gone, and the line on tabs names the quote. Three statement checks added.
+
+Different from the plan: one more existing statement check changed, `statements: the docs say what is read of a title or a summary posted before 0.5.2 that holds a line break`, which pinned the reworded sentence of "What each reader takes". The three build defaults of Task 5 are under Decisions.
 
 ## For you
 

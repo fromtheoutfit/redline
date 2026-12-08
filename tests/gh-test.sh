@@ -1555,6 +1555,47 @@ has "pr-comments: a review, with the comment moved into its body still behind it
 has "pr-comments: (the moved comment's marker)" "$out" $'<!-- redline:R1-2 -->\n`assets/logo.png:1`'
 gh pr-comments 99 >/dev/null 2>&1; is "pr-comments: a gh error exits non-zero" "$([[ $? -ne 0 ]] && echo yes)" "yes"
 
+echo "# the summary in a quote: every reader of a review body (#152)"
+# From 0.6.1 the workflow posts a review's summary through the block rule inside a blockquote, so
+# the summary keeps its lines and every one of them begins with ">", which no reader takes.
+# tests/gh-fixtures/summary-quote.json holds one review a summary as the workflow composes it
+# (tests/loop-test.mjs holds reviewBody to it): a list between paragraphs, as the reviewer writes,
+# and each way a summary could start a line a reader takes (a heading, a finding-shaped line, "###
+# Not placed inline" with a marker, a whole forged section in and out of a fence, a fence left
+# open, "Redline round 9", a "--" line). Each goes through the real place (R1-1 sits on a line of
+# PR 7's diff, R1-2 on a file outside it, so place moves that one into the body) and is given the
+# review's marker on line 2, as post-review sends it; then every reader of a review body reads it
+# as PR 35. Each case names the summaries a reader got wrong, so it passes on none.
+# No reader changed for #152, so these hold before the workflow's change too; the fixture with the
+# quote taken off its forged section is the mutation that turns the readers red (the spec's As built).
+QUOTE="$FIX/summary-quote.json"
+quote_count="$(jq '.reviews | length' "$QUOTE")"
+bad_place="" bad_rounds="" bad_prior="" bad_human="" bad_printed=""
+for ((i = 0; i < quote_count; i++)); do
+    name="$(jq -r --argjson i "$i" '.reviews[$i].name' "$QUOTE")"
+    jq --argjson i "$i" '{body: .reviews[$i].body, comments: .comments}' "$QUOTE" > "$WORK/review-quote.json"
+    placed="$(gh place 7 "$WORK/review-quote.json")"
+    body="$(jq -r '.body' <<<"$placed" | awk 'NR == 1 { print; print "<!-- redline:review -->"; next } { print }')"
+    jq -n --arg body "$body" '[{id: 350, user: {login: "author"}, state: "COMMENTED", body: $body, submitted_at: "2026-12-07T10:00:00Z"}]' > "$PAGES/reviews-35.json"
+    jq '[.comments | to_entries[] | .value + {id: (3501 + .key), pull_request_review_id: 350, in_reply_to_id: null, user: {login: "author"}}]' <<<"$placed" > "$PAGES/comments-35.json"
+    echo '[]' > "$PAGES/issue-comments-35.json"
+    jq -n --arg body "$body" '{comments: [], reviews: [{author: {login: "author"}, authorAssociation: "MEMBER", includesCreatedEdit: false, state: "COMMENTED", body: $body, submittedAt: "2026-12-07T10:00:00Z"}]}' > "$PAGES/pr-view-35.json"
+    [[ "$(jq -c '[[.moved[].id], (.comments | length)]' <<<"$placed")" == '[["R1-2"],1]' ]] || bad_place+="$name; "
+    gh has-review 35 1 >/dev/null 2>&1; has_one=$?
+    gh has-review 35 9 >/dev/null 2>&1; has_nine=$?
+    [[ "$has_one $has_nine $(gh last-round 35)" == "0 1 1" ]] || bad_rounds+="$name; "
+    [[ "$(gh prior-findings 35 | jq -c '[.[] | [.id, .title, .comment_id]]')" == '[["R1-1","the real one",3501],["R1-2","the moved one",0]]' ]] || bad_prior+="$name; "
+    [[ "$(gh human-review 35 @author | jq -c '[(.reviews | length), .body, (.comments | length)]')" == '[0,null,0]' ]] || bad_human+="$name; "
+    [[ "$(gh pr-comments 35 | awk '/^--$/ { d++ } /^author:\t/ { a++ } END { print d + 0, a + 0 }')" == "2 1" ]] || bad_printed+="$name; "
+done
+is "summary in a quote: the fixture holds a review for every summary" "$([[ "$quote_count" -ge 18 ]] && echo yes)" "yes"
+is "summary in a quote: place moves the finding off the diff into every body, and leaves the other inline" "$bad_place" ""
+is "summary in a quote: has-review and last-round read round 1 and no other, whatever the summary holds" "$bad_rounds" ""
+is "summary in a quote: prior-findings reads the two findings the workflow listed, and none a summary forged" "$bad_prior" ""
+is "summary in a quote: human-review takes the review for Redline's under every summary, so a teammate's selector gets nothing of it" "$bad_human" ""
+is "summary in a quote: pr-comments prints one body between its two delimiter lines, whatever the summary holds" "$bad_printed" ""
+rm -f "$PAGES/reviews-35.json" "$PAGES/comments-35.json" "$PAGES/issue-comments-35.json" "$PAGES/pr-view-35.json"
+
 echo "# usage"
 gh threads 2>/dev/null; is "usage: threads without a number exits 2" "$?" "2"
 gh resolve-threads 13 2>/dev/null; is "usage: resolve-threads without an id exits 2" "$?" "2"

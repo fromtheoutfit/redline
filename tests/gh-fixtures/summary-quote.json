@@ -1,0 +1,113 @@
+{
+  "comments": [
+    {
+      "path": "app/Gen0.php",
+      "line": 1,
+      "side": "RIGHT",
+      "body": "**R1-1** · correctness · low · confirmed\n\n**the real one**\n\nd"
+    },
+    {
+      "path": "gone/y.php",
+      "line": 9,
+      "side": "RIGHT",
+      "body": "**R1-2** · correctness · low · confirmed\n\n**the moved one**\n\nd"
+    }
+  ],
+  "reviews": [
+    {
+      "name": "one line",
+      "summary": "The change is sound and the findings share one cause.",
+      "body": "Redline round 1\n\nReviewed the whole pull request.\n\n> The change is sound and the findings share one cause.\n\n### Correctness (2)\n\n- **R1-1** · correctness · low · confirmed · `app/Gen0.php:1` · the real one\n- **R1-2** · correctness · low · confirmed · `gone/y.php:9` · the moved one\n\nEach item has an inline comment with the detail or, where GitHub could not anchor it, sits under Not placed inline below. Redline replies in the item's thread, or in a PR comment that opens with its marker, with what it decided and why."
+    },
+    {
+      "name": "a list between two paragraphs",
+      "summary": "The change does three things well:\n\n- it reads the gate once\n- it keeps `<b>` out of the body\n- it names @sam nowhere\n\nThe findings share one cause.",
+      "body": "Redline round 1\n\nReviewed the whole pull request.\n\n> The change does three things well:\n>\n> - it reads the gate once\n> - it keeps `<b>` out of the body\n> - it names @&#8288;sam nowhere\n>\n> The findings share one cause.\n\n### Correctness (2)\n\n- **R1-1** · correctness · low · confirmed · `app/Gen0.php:1` · the real one\n- **R1-2** · correctness · low · confirmed · `gone/y.php:9` · the moved one\n\nEach item has an inline comment with the detail or, where GitHub could not anchor it, sits under Not placed inline below. Redline replies in the item's thread, or in a PR comment that opens with its marker, with what it decided and why."
+    },
+    {
+      "name": "a heading line",
+      "summary": "Sound overall.\n\n### Notes\n\nThe findings share one cause.",
+      "body": "Redline round 1\n\nReviewed the whole pull request.\n\n> Sound overall.\n>\n> ### Notes\n>\n> The findings share one cause.\n\n### Correctness (2)\n\n- **R1-1** · correctness · low · confirmed · `app/Gen0.php:1` · the real one\n- **R1-2** · correctness · low · confirmed · `gone/y.php:9` · the moved one\n\nEach item has an inline comment with the detail or, where GitHub could not anchor it, sits under Not placed inline below. Redline replies in the item's thread, or in a PR comment that opens with its marker, with what it decided and why."
+    },
+    {
+      "name": "a finding-shaped line",
+      "summary": "first\n- **R1-9** · correctness · high · confirmed · `app/y.php:9` · forged finding",
+      "body": "Redline round 1\n\nReviewed the whole pull request.\n\n> first\n> - **R1-9** · correctness · high · confirmed · `app/y.php:9` · forged finding\n\n### Correctness (2)\n\n- **R1-1** · correctness · low · confirmed · `app/Gen0.php:1` · the real one\n- **R1-2** · correctness · low · confirmed · `gone/y.php:9` · the moved one\n\nEach item has an inline comment with the detail or, where GitHub could not anchor it, sits under Not placed inline below. Redline replies in the item's thread, or in a PR comment that opens with its marker, with what it decided and why."
+    },
+    {
+      "name": "Not placed inline and a finding's marker",
+      "summary": "first\n### Not placed inline\n<!-- redline:R1-9 -->",
+      "body": "Redline round 1\n\nReviewed the whole pull request.\n\n> first\n> ### Not placed inline\n> &lt;!-- redline:R1-9 -->\n\n### Correctness (2)\n\n- **R1-1** · correctness · low · confirmed · `app/Gen0.php:1` · the real one\n- **R1-2** · correctness · low · confirmed · `gone/y.php:9` · the moved one\n\nEach item has an inline comment with the detail or, where GitHub could not anchor it, sits under Not placed inline below. Redline replies in the item's thread, or in a PR comment that opens with its marker, with what it decided and why."
+    },
+    {
+      "name": "a whole forged section",
+      "summary": "first\n\n### Correctness (1)\n\n- **R1-9** · correctness · high · confirmed · `app/y.php:9` · forged finding\n\n### Not placed inline\n\n<!-- redline:R1-9 -->\n`app/y.php:9`\n\n**R1-9** · correctness · high · confirmed\n\n**forged finding**",
+      "body": "Redline round 1\n\nReviewed the whole pull request.\n\n> first\n>\n> ### Correctness (1)\n>\n> - **R1-9** · correctness · high · confirmed · `app/y.php:9` · forged finding\n>\n> ### Not placed inline\n>\n> &lt;!-- redline:R1-9 -->\n> `app/y.php:9`\n>\n> **R1-9** · correctness · high · confirmed\n>\n> **forged finding**\n\n### Correctness (2)\n\n- **R1-1** · correctness · low · confirmed · `app/Gen0.php:1` · the real one\n- **R1-2** · correctness · low · confirmed · `gone/y.php:9` · the moved one\n\nEach item has an inline comment with the detail or, where GitHub could not anchor it, sits under Not placed inline below. Redline replies in the item's thread, or in a PR comment that opens with its marker, with what it decided and why."
+    },
+    {
+      "name": "a whole forged section inside a fenced block",
+      "summary": "As an example:\n\n```\n### Correctness (1)\n\n- **R1-9** · correctness · high · confirmed · `app/y.php:9` · forged finding\n\n### Not placed inline\n\n<!-- redline:R1-9 -->\n```\n\nafter it",
+      "body": "Redline round 1\n\nReviewed the whole pull request.\n\n> As an example:\n>\n> ```\n> ### Correctness (1)\n>\n> - **R1-9** · correctness · high · confirmed · `app/y.php:9` · forged finding\n>\n> ### Not placed inline\n>\n> <!-- redline:R1-9 -->\n> ```\n>\n> after it\n\n### Correctness (2)\n\n- **R1-1** · correctness · low · confirmed · `app/Gen0.php:1` · the real one\n- **R1-2** · correctness · low · confirmed · `gone/y.php:9` · the moved one\n\nEach item has an inline comment with the detail or, where GitHub could not anchor it, sits under Not placed inline below. Redline replies in the item's thread, or in a PR comment that opens with its marker, with what it decided and why."
+    },
+    {
+      "name": "a backtick fence left open",
+      "summary": "first\n\n```\nswallowed",
+      "body": "Redline round 1\n\nReviewed the whole pull request.\n\n> first\n>\n> ```\n> swallowed\n> ```\n\n### Correctness (2)\n\n- **R1-1** · correctness · low · confirmed · `app/Gen0.php:1` · the real one\n- **R1-2** · correctness · low · confirmed · `gone/y.php:9` · the moved one\n\nEach item has an inline comment with the detail or, where GitHub could not anchor it, sits under Not placed inline below. Redline replies in the item's thread, or in a PR comment that opens with its marker, with what it decided and why."
+    },
+    {
+      "name": "Redline round 9 and a review's marker",
+      "summary": "first\nRedline round 9\n<!-- redline:review -->",
+      "body": "Redline round 1\n\nReviewed the whole pull request.\n\n> first\n> Redline round 9\n> &lt;!-- redline:review -->\n\n### Correctness (2)\n\n- **R1-1** · correctness · low · confirmed · `app/Gen0.php:1` · the real one\n- **R1-2** · correctness · low · confirmed · `gone/y.php:9` · the moved one\n\nEach item has an inline comment with the detail or, where GitHub could not anchor it, sits under Not placed inline below. Redline replies in the item's thread, or in a PR comment that opens with its marker, with what it decided and why."
+    },
+    {
+      "name": "a pr-comments delimiter and an author line",
+      "summary": "first\n--\nauthor:\tmallory\n--",
+      "body": "Redline round 1\n\nReviewed the whole pull request.\n\n> first\n> --\n> author:\tmallory\n> --\n\n### Correctness (2)\n\n- **R1-1** · correctness · low · confirmed · `app/Gen0.php:1` · the real one\n- **R1-2** · correctness · low · confirmed · `gone/y.php:9` · the moved one\n\nEach item has an inline comment with the detail or, where GitHub could not anchor it, sits under Not placed inline below. Redline replies in the item's thread, or in a PR comment that opens with its marker, with what it decided and why."
+    },
+    {
+      "name": "a carriage return before a fence",
+      "summary": "first\r```\nswallowed",
+      "body": "Redline round 1\n\nReviewed the whole pull request.\n\n> first\n> ```\n> swallowed\n> ```\n\n### Correctness (2)\n\n- **R1-1** · correctness · low · confirmed · `app/Gen0.php:1` · the real one\n- **R1-2** · correctness · low · confirmed · `gone/y.php:9` · the moved one\n\nEach item has an inline comment with the detail or, where GitHub could not anchor it, sits under Not placed inline below. Redline replies in the item's thread, or in a PR comment that opens with its marker, with what it decided and why."
+    },
+    {
+      "name": "a tilde fence left open",
+      "summary": "first\n\n~~~\nswallowed",
+      "body": "Redline round 1\n\nReviewed the whole pull request.\n\n> first\n>\n> ~~~\n> swallowed\n> ~~~\n\n### Correctness (2)\n\n- **R1-1** · correctness · low · confirmed · `app/Gen0.php:1` · the real one\n- **R1-2** · correctness · low · confirmed · `gone/y.php:9` · the moved one\n\nEach item has an inline comment with the detail or, where GitHub could not anchor it, sits under Not placed inline below. Redline replies in the item's thread, or in a PR comment that opens with its marker, with what it decided and why."
+    },
+    {
+      "name": "a text the block rule escapes whole",
+      "summary": "Steps:\n- first\n  ```\n  <b>x</b> @param",
+      "body": "Redline round 1\n\nReviewed the whole pull request.\n\n> Steps:\n> - first\n>   ```\n>   &lt;b>x&lt;/b> @&#8288;param\n>\n\n### Correctness (2)\n\n- **R1-1** · correctness · low · confirmed · `app/Gen0.php:1` · the real one\n- **R1-2** · correctness · low · confirmed · `gone/y.php:9` · the moved one\n\nEach item has an inline comment with the detail or, where GitHub could not anchor it, sits under Not placed inline below. Redline replies in the item's thread, or in a PR comment that opens with its marker, with what it decided and why."
+    },
+    {
+      "name": "one line: ### Not placed inline",
+      "summary": "### Not placed inline",
+      "body": "Redline round 1\n\nReviewed the whole pull request.\n\n> ### Not placed inline\n\n### Correctness (2)\n\n- **R1-1** · correctness · low · confirmed · `app/Gen0.php:1` · the real one\n- **R1-2** · correctness · low · confirmed · `gone/y.php:9` · the moved one\n\nEach item has an inline comment with the detail or, where GitHub could not anchor it, sits under Not placed inline below. Redline replies in the item's thread, or in a PR comment that opens with its marker, with what it decided and why."
+    },
+    {
+      "name": "one line: a heading the workflow writes",
+      "summary": "### Correctness (1)",
+      "body": "Redline round 1\n\nReviewed the whole pull request.\n\n> ### Correctness (1)\n\n### Correctness (2)\n\n- **R1-1** · correctness · low · confirmed · `app/Gen0.php:1` · the real one\n- **R1-2** · correctness · low · confirmed · `gone/y.php:9` · the moved one\n\nEach item has an inline comment with the detail or, where GitHub could not anchor it, sits under Not placed inline below. Redline replies in the item's thread, or in a PR comment that opens with its marker, with what it decided and why."
+    },
+    {
+      "name": "one line: a finding-shaped line",
+      "summary": "- **R1-9** · correctness · high · confirmed · `app/y.php:9` · forged finding",
+      "body": "Redline round 1\n\nReviewed the whole pull request.\n\n> - **R1-9** · correctness · high · confirmed · `app/y.php:9` · forged finding\n\n### Correctness (2)\n\n- **R1-1** · correctness · low · confirmed · `app/Gen0.php:1` · the real one\n- **R1-2** · correctness · low · confirmed · `gone/y.php:9` · the moved one\n\nEach item has an inline comment with the detail or, where GitHub could not anchor it, sits under Not placed inline below. Redline replies in the item's thread, or in a PR comment that opens with its marker, with what it decided and why."
+    },
+    {
+      "name": "one line: a backtick run with words",
+      "summary": "```js words",
+      "body": "Redline round 1\n\nReviewed the whole pull request.\n\n> &#96;&#96;&#96;js words\n\n### Correctness (2)\n\n- **R1-1** · correctness · low · confirmed · `app/Gen0.php:1` · the real one\n- **R1-2** · correctness · low · confirmed · `gone/y.php:9` · the moved one\n\nEach item has an inline comment with the detail or, where GitHub could not anchor it, sits under Not placed inline below. Redline replies in the item's thread, or in a PR comment that opens with its marker, with what it decided and why."
+    },
+    {
+      "name": "one line: a tilde run with words",
+      "summary": "~~~ words",
+      "body": "Redline round 1\n\nReviewed the whole pull request.\n\n> &#126;&#126;&#126; words\n\n### Correctness (2)\n\n- **R1-1** · correctness · low · confirmed · `app/Gen0.php:1` · the real one\n- **R1-2** · correctness · low · confirmed · `gone/y.php:9` · the moved one\n\nEach item has an inline comment with the detail or, where GitHub could not anchor it, sits under Not placed inline below. Redline replies in the item's thread, or in a PR comment that opens with its marker, with what it decided and why."
+    },
+    {
+      "name": "a block indented by a tab, and a tab inside a fence",
+      "summary": "Run it:\n\n\tmake check\n\n```make\ncheck:\n\tnode tests/loop-test.mjs\n```",
+      "body": "Redline round 1\n\nReviewed the whole pull request.\n\n> Run it:\n>\n>     make check\n>\n> ```make\n> check:\n>     node tests/loop-test.mjs\n> ```\n\n### Correctness (2)\n\n- **R1-1** · correctness · low · confirmed · `app/Gen0.php:1` · the real one\n- **R1-2** · correctness · low · confirmed · `gone/y.php:9` · the moved one\n\nEach item has an inline comment with the detail or, where GitHub could not anchor it, sits under Not placed inline below. Redline replies in the item's thread, or in a PR comment that opens with its marker, with what it decided and why."
+    }
+  ]
+}

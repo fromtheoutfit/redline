@@ -60,6 +60,12 @@ Build defaults of Task 1 (not asked; reported at the task's boundary):
 - **Table H's decided column was run again on the decided form** (every chosen change in one copy of the script), after the answers: the readers of this release with the marker and without, each older release's readers, and the renders. All eighteen hold in each, and the two one-line fence summaries show their words inside the quote.
 - **The R3-1 link row reads "not drawn, the bare URL linked on its own"** for today's layout. The first reading of the render took the bare URL's link for the link itself.
 
+Build defaults of Task 5 (not asked; reported at the task's boundary):
+
+- **Inside the summary's quote the tabs of a line's indent are written as spaces,** as in a list item. Rendered: after `> ` a line indented by a tab is drawn as a paragraph, not as a code block; with the tab written as four spaces it is a code block. A tab that indents a line inside a fenced block of a summary is written as spaces too, since the layout does not tell the two apart; Known limits says so.
+- **Table H's `human-review` row was run again.** The first run's selector, `latest`, leaves out a review by the `gh` user, who was the review's author, so the row showed nothing. With `@author` it holds in all eighteen, with the marker and without, and under every older release (the correction under Evidence).
+- **The fixture's two findings sit on PR 7's listing of the gh harness** (`app/Gen0.php:1`, on a line of its diff, and `gone/y.php:9`, outside it), so the gh harness can run the real `place` over each review. It holds one more summary than Table H: a block indented by a tab and a tab inside a fence.
+
 ## How the tables were measured
 
 Nothing was traced.
@@ -2070,6 +2076,8 @@ as decided | O3 one line: a finding-shaped line | the lists as written | forged 
 as decided | O4 one line: a backtick fence run with words | the lists as written | tail in blockquote>p
 as decided | O5 one line: a tilde fence run with words | the lists as written | tail in blockquote>p
 ~~~~
+
+**Correction, made while building Task 5.** The `human-review` figures in the reader runs above were read with the selector `latest` under a `gh` user that is the review's own author. `latest` leaves out every review by that user, so those figures showed nothing about whose the review is. The reader was run again with `@author`, a selector that does return a review that is not Redline's (checked on one of these bodies with its first line changed: one review, its body, one comment). With it `human-review` returns no review, no body and no comment in all eighteen: for today's writer, the decided form and the unquoted block; with the marker and without; and under each of the thirteen older releases, for today's writer and the decided form. The other readers' figures are unchanged by the rerun.
 
 ### `prior-findings` on replies, today's layout and the unconditional form
 
