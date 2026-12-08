@@ -1583,6 +1583,10 @@ echo "# the summary in a quote: every reader of a review body (#152)"
 # PR 7's diff, R1-2 on a file outside it, so place moves that one into the body) and is given the
 # review's marker on line 2, as post-review sends it; then every reader of a review body reads it
 # as PR 35. Each case names the summaries a reader got wrong, so it passes on none.
+# Beside Redline's review the PR holds one written by hand from the same login, with no marker
+# (#167, R4-4): human-review by @author has to return that one and never Redline's. With Redline's
+# review alone the reader returned nothing, as it does for a selector that matches no review at
+# all, so the row could not tell the two apart.
 # No reader changed for #152, so these hold before the workflow's change too; the fixture with the
 # quote taken off its forged section is the mutation that turns the readers red (the spec's As built).
 QUOTE="$FIX/summary-quote.json"
@@ -1593,24 +1597,24 @@ for ((i = 0; i < quote_count; i++)); do
     jq --argjson i "$i" '{body: .reviews[$i].body, comments: .comments}' "$QUOTE" > "$WORK/review-quote.json"
     placed="$(gh place 7 "$WORK/review-quote.json")"
     body="$(jq -r '.body' <<<"$placed" | awk 'NR == 1 { print; print "<!-- redline:review -->"; next } { print }')"
-    jq -n --arg body "$body" '[{id: 350, user: {login: "author"}, state: "COMMENTED", body: $body, submitted_at: "2026-12-07T10:00:00Z"}]' > "$PAGES/reviews-35.json"
+    jq -n --arg body "$body" '[{id: 350, user: {login: "author"}, state: "COMMENTED", body: $body, submitted_at: "2026-12-07T10:00:00Z"}, {id: 351, user: {login: "author"}, state: "COMMENTED", body: "Looks fine.", submitted_at: "2026-12-07T11:00:00Z"}]' > "$PAGES/reviews-35.json"
     jq '[.comments | to_entries[] | .value + {id: (3501 + .key), pull_request_review_id: 350, in_reply_to_id: null, user: {login: "author"}}]' <<<"$placed" > "$PAGES/comments-35.json"
     echo '[]' > "$PAGES/issue-comments-35.json"
-    jq -n --arg body "$body" '{comments: [], reviews: [{author: {login: "author"}, authorAssociation: "MEMBER", includesCreatedEdit: false, state: "COMMENTED", body: $body, submittedAt: "2026-12-07T10:00:00Z"}]}' > "$PAGES/pr-view-35.json"
+    jq -n --arg body "$body" '{comments: [], reviews: [{author: {login: "author"}, authorAssociation: "MEMBER", includesCreatedEdit: false, state: "COMMENTED", body: $body, submittedAt: "2026-12-07T10:00:00Z"}, {author: {login: "author"}, authorAssociation: "MEMBER", includesCreatedEdit: false, state: "COMMENTED", body: "Looks fine.", submittedAt: "2026-12-07T11:00:00Z"}]}' > "$PAGES/pr-view-35.json"
     [[ "$(jq -c '[[.moved[].id], (.comments | length)]' <<<"$placed")" == '[["R1-2"],1]' ]] || bad_place+="$name; "
     gh has-review 35 1 >/dev/null 2>&1; has_one=$?
     gh has-review 35 9 >/dev/null 2>&1; has_nine=$?
     [[ "$has_one $has_nine $(gh last-round 35)" == "0 1 1" ]] || bad_rounds+="$name; "
     [[ "$(gh prior-findings 35 | jq -c '[.[] | [.id, .title, .comment_id]]')" == '[["R1-1","the real one",3501],["R1-2","the moved one",0]]' ]] || bad_prior+="$name; "
-    [[ "$(gh human-review 35 @author | jq -c '[(.reviews | length), .body, (.comments | length)]')" == '[0,null,0]' ]] || bad_human+="$name; "
-    [[ "$(gh pr-comments 35 | awk '/^--$/ { d++ } /^author:\t/ { a++ } END { print d + 0, a + 0 }')" == "2 1" ]] || bad_printed+="$name; "
+    [[ "$(gh human-review 35 @author | jq -c '[[.reviews[].id], .body.review_id, (.comments | length)]')" == '[[351],351,0]' ]] || bad_human+="$name; "
+    [[ "$(gh pr-comments 35 | awk '/^--$/ { d++ } /^author:\t/ { a++ } END { print d + 0, a + 0 }')" == "4 2" ]] || bad_printed+="$name; "
 done
 is "summary in a quote: the fixture holds a review for every summary" "$([[ "$quote_count" -ge 18 ]] && echo yes)" "yes"
 is "summary in a quote: place moves the finding off the diff into every body, and leaves the other inline" "$bad_place" ""
 is "summary in a quote: has-review and last-round read round 1 and no other, whatever the summary holds" "$bad_rounds" ""
 is "summary in a quote: prior-findings reads the two findings the workflow listed, and none a summary forged" "$bad_prior" ""
-is "summary in a quote: human-review takes the review for Redline's under every summary, so a teammate's selector gets nothing of it" "$bad_human" ""
-is "summary in a quote: pr-comments prints one body between its two delimiter lines, whatever the summary holds" "$bad_printed" ""
+is "summary in a quote: human-review takes the review for Redline's under every summary, so the selector returns the hand-written review beside it and nothing of Redline's (#167, R4-4)" "$bad_human" ""
+is "summary in a quote: pr-comments prints the two reviews, each body between its two delimiter lines, whatever the summary holds" "$bad_printed" ""
 rm -f "$PAGES/reviews-35.json" "$PAGES/comments-35.json" "$PAGES/issue-comments-35.json" "$PAGES/pr-view-35.json"
 
 echo "# usage"
