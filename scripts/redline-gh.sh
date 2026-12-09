@@ -68,6 +68,22 @@
 #   last-round <n>                 the highest round among the reviews that are Redline's, as
 #                                  has-review tells one, as a JSON number, 0 when none; exit 2
 #                                  on a gh error
+#   posted-review <n> <round>      the round's review as post-review printed it, for a post that
+#                                  has-review skipped (#147): {review_id, html_url, comments:
+#                                  [{id, finding, path, line, side, body}], moved: [{id}]}. The
+#                                  review is the one that is Redline's, as has-review tells one,
+#                                  whose first line is the round (the oldest, should two be). Its
+#                                  comments are its own root inline comments that open
+#                                  **R<round>-<k>** · , by GitHub's review id, so a teammate's
+#                                  comment that opens the same way, in a review of theirs or as a
+#                                  reply in a thread, is not one; finding is the id a body opens
+#                                  with, and a line that opens the same way later in a body names
+#                                  nothing. moved lists each finding the body lists, as
+#                                  prior-findings reads its lines, that has no such comment and
+#                                  whose marker sits below "### Not placed inline"; a marker
+#                                  quoted there for an id the body does not list is free text.
+#                                  Exit 1, with one line on stderr, when the pull request holds
+#                                  no such review; 2 on a gh error
 #   prior-findings <n>             every finding Redline's posted rounds list, with its disposition,
 #                                  for the next run's known-finding check (#35): [{id, round,
 #                                  review_id, category, severity, confidence, file, line, title,
@@ -212,7 +228,9 @@
 #                                  after `place` (a comment GitHub could not anchor would fail the
 #                                  whole post with a 422 that names no line), the body with
 #                                  <!-- redline:review --> on its second line (#146); prints
-#                                  {review_id, html_url, comments:[{id,path,line,side,body}], moved}.
+#                                  {review_id, html_url, comments:[{id,finding,path,line,side,body}],
+#                                  moved}, finding being the id each comment's body opens with, so
+#                                  no reader maps a comment to its finding (#147).
 #                                  A refused post posts nothing, and two refusals are answered
 #                                  with a different review, never the same one again (#96). A
 #                                  refusal is a 422 by the status in GitHub's body or, when the
@@ -385,6 +403,38 @@ def whole_issue:
     ((.body // "") | split("\n") | map(bare)) as $l
     | any($l[]; test("^- \\*\\*Why it is not fixed in #[0-9]+:\\*\\* ")) and any($l[]; startswith("- **Proposed fix:** "));
 def redline_issue: ((.body // "") | marked) == "issue" or whole_issue;
+# The finding an inline comment is (#147): the id its body opens with, where the workflow writes
+# it (commentBody), or "". It is the capture place reads a moved comment's id by. A line that
+# opens the same way later in a body names nothing.
+def finding_id: ((. // "") | capture("^\\*\\*(?<id>R[0-9]+-[0-9]+)\\*\\*") | .id) // "";
+JQ
+
+# The lines of a review body (#88), shared by the two subcommands that read a round's findings
+# off one: prior-findings, and posted-review (#147). jq, put after the marker library.
+read -r -d '' LINES <<'JQ' || true
+# The lines of a review body by where the workflow writes them (reviewBody in the workflow;
+# #88): `listed` are the lines after the first heading and above the first "### Not
+# placed inline" after it, where the finding lists are, and `moved` the lines below
+# that one, where place puts each moved comment behind its marker. A summary posted
+# from 0.5.2 on has no line listed, whatever it reads: until 0.6.1 it is one line,
+# before the first heading or, when it opens "### ", that heading itself, so the
+# lists are read from the line after it (#167, R3-1), and from 0.6.1 a blockquote
+# whose every line begins with ">" (#152). One posted before 0.5.2 can hold a heading
+# line, and its lines after that one are listed (#144, R2-2).
+def body_lines: ((.body // "") | split("\n") | map(sub("\r$"; ""))) as $l
+    | ($l | map(startswith("### ")) | index(true)) as $from
+    | if $from == null then {listed: [], moved: []} else
+        ([range($from + 1; $l | length) | select($l[.] == "### Not placed inline")] | first) as $cut
+        | {listed: $l[$from + 1:($cut // ($l | length))], moved: (if $cut == null then [] else $l[$cut + 1:] end)}
+      end;
+# The finding lines among them, whatever heading they sit under. The path is in one
+# backtick each side, or in the longer run the workflow writes for one that holds a
+# backtick, with a space each side when it begins or ends with one. The two spaces are
+# taken off only together: the value ends in its line number, so a span that ends in a
+# space was padded at both ends, and the leading space of a path is kept (#144, R2-3).
+def finding_lines: [.[]
+    | capture("^- \\*\\*(?<id>R[0-9]+-[0-9]+)\\*\\* · (?<category>correctness|nit) · (?<severity>high|medium|low) · (?<confidence>confirmed|unconfirmed|likely|unsure) · (?<run>`+)(?<span>.+?)\\k<run> · (?<tail>.*)$")
+    | . + (.span | if startswith(" ") and endswith(" ") then .[1:-1] else . end | capture("^(?<file>.+):(?<line>[0-9]+)$"))];
 JQ
 
 usage() { sed -n '2,/^$/p' "$0" >&2; exit 2; }
@@ -852,6 +902,45 @@ case "$cmd" in
         jq 'max // 0' <<<"$rounds"
         ;;
 
+    posted-review)
+        [[ $# -eq 2 ]] || usage
+        need_int "$1" "pr number"
+        need_int "$2" "round"
+        # The round's review as post-review printed it (#147), for a post that has-review skipped:
+        # the review is Redline's as has-review tells one (#146), its comments are its own root
+        # inline comments, by GitHub's review id, each with the finding its body opens with, and
+        # a moved finding is one the body lists that has no such comment and whose marker sits
+        # below "### Not placed inline", as prior-findings reads one (#88). Nothing is taken by
+        # its shape from another review, a reply or a later line.
+        # The temp files are made in one folder the EXIT trap removes, so an interrupt while the
+        # lists are read leaves none behind (#157, R1-4).
+        scratch="$(mktemp -d "${TMPDIR:-/tmp}/redline-gh.XXXXXX")"
+        trap 'rm -rf "$scratch"' EXIT
+        TMPDIR="$scratch"
+        reviews_file="$(mktemp "${TMPDIR:-/tmp}/redline-gh.XXXXXX")"
+        comments_file="$(mktemp "${TMPDIR:-/tmp}/redline-gh.XXXXXX")"
+        gh api --paginate --slurp "repos/{owner}/{repo}/pulls/$1/reviews" | jq '[.[][]]' > "$reviews_file" || exit 2
+        gh api --paginate --slurp "repos/{owner}/{repo}/pulls/$1/comments" | jq '[.[][]]' > "$comments_file" || exit 2
+        posted="$(jq -n --slurpfile reviews "$reviews_file" --slurpfile comments "$comments_file" --argjson round "$2" "$MARKS$LINES"'
+            $comments[0] as $all
+            | ([$reviews[0][] | select(redline_review($all) and review_round == $round)] | sort_by(.id) | first) as $r
+            | if $r == null then empty else
+                ($r | body_lines) as $b
+                | [$all[] | select(.in_reply_to_id == null and .pull_request_review_id == $r.id and ((.body // "") | test("^\\*\\*R\($round)-[0-9]+\\*\\* · ")))] as $own
+                | {review_id: $r.id, html_url: ($r.html_url // ""),
+                   comments: ($own | map({id, finding: (.body | finding_id), path, line, side, body})),
+                   moved: [($b.listed | finding_lines)[] | .id as $id
+                           | select(($own | any(.body | startswith("**" + $id + "** · "))) | not)
+                           | select($b.moved | index("<!-- redline:" + $id + " -->") != null)
+                           | {id: $id}]}
+              end')" || exit 2
+        if [[ -z "$posted" ]]; then
+            echo "redline-gh.sh: no Redline round $2 review on pull request $1" >&2
+            exit 1
+        fi
+        printf '%s\n' "$posted"
+        ;;
+
     prior-findings)
         [[ $# -eq 1 ]] || usage
         need_int "$1" "pr number"
@@ -863,30 +952,7 @@ case "$cmd" in
         gh api --paginate --slurp "repos/{owner}/{repo}/pulls/$1/reviews" | jq '[.[][]]' > "$reviews_file" || exit 2
         gh api --paginate --slurp "repos/{owner}/{repo}/pulls/$1/comments" | jq '[.[][]]' > "$comments_file" || exit 2
         gh api --paginate --slurp "repos/{owner}/{repo}/issues/$1/comments" | jq '[.[][]]' > "$issues_file" || exit 2
-        jq -n --slurpfile reviews "$reviews_file" --slurpfile comments "$comments_file" --slurpfile issues "$issues_file" "$MARKS"'
-            # The lines of a review body by where the workflow writes them (reviewBody in the workflow;
-            # #88): `listed` are the lines after the first heading and above the first "### Not
-            # placed inline" after it, where the finding lists are, and `moved` the lines below
-            # that one, where place puts each moved comment behind its marker. A summary posted
-            # from 0.5.2 on has no line listed, whatever it reads: until 0.6.1 it is one line,
-            # before the first heading or, when it opens "### ", that heading itself, so the
-            # lists are read from the line after it (#167, R3-1), and from 0.6.1 a blockquote
-            # whose every line begins with ">" (#152). One posted before 0.5.2 can hold a heading
-            # line, and its lines after that one are listed (#144, R2-2).
-            def body_lines: ((.body // "") | split("\n") | map(sub("\r$"; ""))) as $l
-                | ($l | map(startswith("### ")) | index(true)) as $from
-                | if $from == null then {listed: [], moved: []} else
-                    ([range($from + 1; $l | length) | select($l[.] == "### Not placed inline")] | first) as $cut
-                    | {listed: $l[$from + 1:($cut // ($l | length))], moved: (if $cut == null then [] else $l[$cut + 1:] end)}
-                  end;
-            # The finding lines among them, whatever heading they sit under. The path is in one
-            # backtick each side, or in the longer run the workflow writes for one that holds a
-            # backtick, with a space each side when it begins or ends with one. The two spaces are
-            # taken off only together: the value ends in its line number, so a span that ends in a
-            # space was padded at both ends, and the leading space of a path is kept (#144, R2-3).
-            def finding_lines: [.[]
-                | capture("^- \\*\\*(?<id>R[0-9]+-[0-9]+)\\*\\* · (?<category>correctness|nit) · (?<severity>high|medium|low) · (?<confidence>confirmed|unconfirmed|likely|unsure) · (?<run>`+)(?<span>.+?)\\k<run> · (?<tail>.*)$")
-                | . + (.span | if startswith(" ") and endswith(" ") then .[1:-1] else . end | capture("^(?<file>.+):(?<line>[0-9]+)$"))];
+        jq -n --slurpfile reviews "$reviews_file" --slurpfile comments "$comments_file" --slurpfile issues "$issues_file" "$MARKS$LINES"'
             # The disposition a reply states, by the fixed wording replyBody in the workflow writes.
             # A decline opens "declined:" and a space or the end of the line (#93); a reply that only
             # mentions one is decided. The
@@ -1106,7 +1172,7 @@ case "$cmd" in
         # The reviews/{id}/comments endpoint omits `line`; the PR comments list has it. Slurp the
         # pages and filter once: --paginate --jq filters each page on its own and prints one array
         # per page, which jq --argjson rejects once the PR has more than one page of comments.
-        comments="$(gh api --paginate --slurp "repos/{owner}/{repo}/pulls/$1/comments" | jq --argjson id "$review_id" '[.[][] | select(.pull_request_review_id == $id) | {id, path, line, side, body}]')"
+        comments="$(gh api --paginate --slurp "repos/{owner}/{repo}/pulls/$1/comments" | jq --argjson id "$review_id" "$MARKS"'[.[][] | select(.pull_request_review_id == $id) | {id, finding: (.body | finding_id), path, line, side, body}]')"
         jq -n --argjson review "$review" --argjson comments "$comments" --argjson moved "$(jq '.moved' <<<"$placed")" \
             '{review_id: $review.id, html_url: $review.html_url, comments: $comments, moved: $moved}'
         ;;

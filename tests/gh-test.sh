@@ -91,6 +91,14 @@
 # With GH_FAKE_TMP_WATCH=<dir>, a files read, a reviews read or a review-threads query logs to
 # $PAGES/tmp-watch.log how many of the script's temp files sit directly in <dir> while it is in
 # flight, which is what an interrupt then would leave behind (#112, R2-3; #157, R1-4).
+# PR 38 is the fixture of the reads the GitHub agent made by its own reading until #147. Round 1
+# is a review as the script posts it, with two inline comments and one finding moved under Not
+# placed inline, whose description quotes a marker and a finding line of another id; the first
+# inline comment holds a line that opens as the second's does. Beside it: a teammate's review
+# that opens with Redline's words and has an inline comment that opens as a finding's does
+# (`**R1-9** · correctness · high · confirmed`), their reply inside a Redline thread that opens
+# `**R1-2** · `, a round 2 with no marker, as a release before 0.5.3 posted it, and a teammate's
+# review whose first line is `Redline round 3`, with the review's marker quoted in a fence.
 # Runs in a throwaway repository under the system temp directory.
 #
 #   tests/gh-test.sh
@@ -758,6 +766,7 @@ out="$(gh post-review 20 "$WORK/review-20-post.json" 2>"$WORK/err")"; code=$?
 is "post-review: a review GitHub takes: exits 0, posted once, nothing on stderr" "$code $(posts) $(cat "$WORK/err")" "0 1 "
 is "post-review: a review GitHub takes: the patch-less files' comments go inline" "$(post_paths 1)" "src/small.js,src/big.js,data/huge.json"
 is "post-review: a review GitHub takes: the output names the review, its comments and the moved one" "$(jq -c '[.review_id, [.comments[].id], [.moved[].id]]' <<<"$out")" '[900,[9001,9002,9003],["R1-4"]]'
+is "post-review: each comment it prints names its finding, read off the start of its body (#147)" "$(jq -c '[.comments[] | [.id, .finding]]' <<<"$out")" '[[9001,"R1-1"],[9002,"R1-2"],[9003,"R1-3"]]'
 
 fresh_posts; echo "data/huge.json" > "$PAGES/too-large.txt"
 out="$(gh post-review 20 "$WORK/review-20-post.json" 2>"$WORK/err")"; code=$?
@@ -1617,7 +1626,27 @@ is "summary in a quote: human-review takes the review for Redline's under every 
 is "summary in a quote: pr-comments prints the two reviews, each body between its two delimiter lines, whatever the summary holds" "$bad_printed" ""
 rm -f "$PAGES/reviews-35.json" "$PAGES/comments-35.json" "$PAGES/issue-comments-35.json" "$PAGES/pr-view-35.json"
 
+echo "# posted-review: a round's review as post-review printed it (#147)"
+cp "$FIX/reviews-38.json" "$FIX/comments-38.json" "$PAGES/"
+out="$(gh posted-review 38 1 2>"$WORK/err")"; code=$?
+is "posted-review: exits 0 with nothing on stderr" "$code $(cat "$WORK/err")" "0 "
+is "posted-review: the round's own review, by its id and its URL" "$(jq -c '[.review_id, .html_url]' <<<"$out")" '[3800,"https://github.com/o/r/pull/38#pullrequestreview-3800"]'
+is "posted-review: its own inline comments, each with the finding its body opens with: a line that opens as another finding's does, later in a body, names nothing" "$(jq -c '[.comments[] | [.id, .finding, .path, .line, .side]]' <<<"$out")" '[[3810,"R1-1","src/a.js",3,"RIGHT"],[3812,"R1-2","src/a.js",9,"RIGHT"]]'
+is "posted-review: a teammate's inline comment that opens as a finding's does is not listed, nor is their reply in a Redline thread that opens as one" "$(jq -c '[.comments[].id | select(. == 3811 or . == 3813)]' <<<"$out")" '[]'
+is "posted-review: each comment keeps its body, as post-review prints it" "$(jq -c --slurpfile c "$FIX/comments-38.json" '[.comments[].body] == [$c[0][] | select(.id == 3810 or .id == 3812) | .body]' <<<"$out")" "true"
+is "posted-review: the finding moved under Not placed inline is listed by its id, and a marker its description quotes there is not" "$(jq -c '.moved' <<<"$out")" '[{"id":"R1-3"}]'
+is "posted-review: the keys are post-review's" "$(jq -c 'keys' <<<"$out")" '["comments","html_url","moved","review_id"]'
+out="$(gh posted-review 38 2 2>"$WORK/err")"; code=$?
+is "posted-review: a round with no marker, as a release before 0.5.3 posted it, is read by its whole lines, as has-review reads it" "$code $(jq -c '[.review_id, [.comments[] | [.id, .finding]], .moved]' <<<"$out") $(gh has-review 38 2; echo $?)" '0 [3802,[[3821,"R2-1"]],[]] 0'
+out="$(gh posted-review 38 3 2>"$WORK/err")"; code=$?
+is "posted-review: a teammate's review whose first line is the round, with the marker quoted in a fence, is no round: exit 1, nothing printed, as has-review says" "$code [$out] $(gh has-review 38 3; echo $?)" "1 [] 1"
+has "posted-review: and one line on stderr names the round and the pull request" "$(cat "$WORK/err")" "redline-gh.sh: no Redline round 3 review on pull request 38"
+gh posted-review 38 9 >/dev/null 2>&1; is "posted-review: a round never posted exits 1" "$?" "1"
+gh posted-review 99 1 >/dev/null 2>&1; is "posted-review: a failed read exits 2" "$?" "2"
+
 echo "# usage"
+gh posted-review 38 2>/dev/null; is "usage: posted-review without a round exits 2" "$?" "2"
+gh posted-review 38 x 2>/dev/null; is "usage: posted-review with a non-number round exits 2" "$?" "2"
 gh threads 2>/dev/null; is "usage: threads without a number exits 2" "$?" "2"
 gh resolve-threads 13 2>/dev/null; is "usage: resolve-threads without an id exits 2" "$?" "2"
 gh resolve-threads 13 1301 x 2>/dev/null; is "usage: resolve-threads with an id that is not a number exits 2" "$?" "2"

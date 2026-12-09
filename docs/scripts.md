@@ -6,7 +6,7 @@ Every script starts `set -euo pipefail`, writes progress to stderr and exits 2 o
 
 ## `redline-gh.sh`
 
-The only door to GitHub. The reviewer, the shaper and the plan approver run its read subcommands (the guard group `gh-read`); the GitHub agent runs every subcommand (`gh-all`); `/redline:redline` runs `pr`, `files`, `login`, `last-round` and `prior-findings` in its precheck. `tests/gh-test.sh` pins the read subcommands, `post-review`, `reply`, `comment`, `resolve-threads` and `defer` against a fake `gh` that serves `tests/gh-fixtures/`; for `post-review` the fake takes PR 20's review or refuses it with the 422 bodies GitHub gave the #96 measurement, so the cases pin every review the script sends after a refusal. `defer` is the one subcommand that opens an issue (#95): it files a deferred finding's drafted issue from a file, keeps a record of what it filed beside the draft, and is safe to repeat. Every review, reply, comment and issue it posts carries one hidden line that only this script writes, `<!-- redline:<kind> -->`, directly under the workflow's opening line (#146): the header's second paragraph says which first line opens which kind, and a file that opens with none of them is posted as written, with one line on stderr.
+The only door to GitHub. The reviewer, the shaper and the plan approver run its read subcommands (the guard group `gh-read`); the GitHub agent runs every subcommand (`gh-all`), and a read that it alone runs (`posted-review`) is in no other group; `/redline:redline` runs `pr`, `files`, `login`, `last-round` and `prior-findings` in its precheck. `tests/gh-test.sh` pins the read subcommands, `post-review`, `reply`, `comment`, `resolve-threads` and `defer` against a fake `gh` that serves `tests/gh-fixtures/`; for `post-review` the fake takes PR 20's review or refuses it with the 422 bodies GitHub gave the #96 measurement, so the cases pin every review the script sends after a refusal. `defer` is the one subcommand that opens an issue (#95): it files a deferred finding's drafted issue from a file, keeps a record of what it filed beside the draft, and is safe to repeat. Every review, reply, comment and issue it posts carries one hidden line that only this script writes, `<!-- redline:<kind> -->`, directly under the workflow's opening line (#146): the header's second paragraph says which first line opens which kind, and a file that opens with none of them is posted as written, with one line on stderr.
 
 ```text
 #
@@ -78,6 +78,22 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #   last-round <n>                 the highest round among the reviews that are Redline's, as
 #                                  has-review tells one, as a JSON number, 0 when none; exit 2
 #                                  on a gh error
+#   posted-review <n> <round>      the round's review as post-review printed it, for a post that
+#                                  has-review skipped (#147): {review_id, html_url, comments:
+#                                  [{id, finding, path, line, side, body}], moved: [{id}]}. The
+#                                  review is the one that is Redline's, as has-review tells one,
+#                                  whose first line is the round (the oldest, should two be). Its
+#                                  comments are its own root inline comments that open
+#                                  **R<round>-<k>** · , by GitHub's review id, so a teammate's
+#                                  comment that opens the same way, in a review of theirs or as a
+#                                  reply in a thread, is not one; finding is the id a body opens
+#                                  with, and a line that opens the same way later in a body names
+#                                  nothing. moved lists each finding the body lists, as
+#                                  prior-findings reads its lines, that has no such comment and
+#                                  whose marker sits below "### Not placed inline"; a marker
+#                                  quoted there for an id the body does not list is free text.
+#                                  Exit 1, with one line on stderr, when the pull request holds
+#                                  no such review; 2 on a gh error
 #   prior-findings <n>             every finding Redline's posted rounds list, with its disposition,
 #                                  for the next run's known-finding check (#35): [{id, round,
 #                                  review_id, category, severity, confidence, file, line, title,
@@ -222,7 +238,9 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  after `place` (a comment GitHub could not anchor would fail the
 #                                  whole post with a 422 that names no line), the body with
 #                                  <!-- redline:review --> on its second line (#146); prints
-#                                  {review_id, html_url, comments:[{id,path,line,side,body}], moved}.
+#                                  {review_id, html_url, comments:[{id,finding,path,line,side,body}],
+#                                  moved}, finding being the id each comment's body opens with, so
+#                                  no reader maps a comment to its finding (#147).
 #                                  A refused post posts nothing, and two refusals are answered
 #                                  with a different review, never the same one again (#96). A
 #                                  refusal is a 422 by the status in GitHub's body or, when the

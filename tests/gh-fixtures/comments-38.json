@@ -1,0 +1,67 @@
+[
+  {
+    "id": 3810,
+    "pull_request_review_id": 3800,
+    "user": {
+      "login": "author"
+    },
+    "path": "src/a.js",
+    "line": 3,
+    "side": "RIGHT",
+    "in_reply_to_id": null,
+    "body": "**R1-1** · correctness · high · confirmed\n\n**First**\n\nIt fails when the list is empty.\n**R1-2** · correctness · low · confirmed has the same cause.",
+    "created_at": "2026-12-09T10:00:01Z"
+  },
+  {
+    "id": 3811,
+    "pull_request_review_id": 3801,
+    "user": {
+      "login": "marcamos"
+    },
+    "path": "src/a.js",
+    "line": 5,
+    "side": "RIGHT",
+    "in_reply_to_id": null,
+    "body": "**R1-9** · correctness · high · confirmed\n\n**A teammate's own**\n\nThis one is mine, not Redline's.",
+    "created_at": "2026-12-09T10:00:01Z"
+  },
+  {
+    "id": 3812,
+    "pull_request_review_id": 3800,
+    "user": {
+      "login": "author"
+    },
+    "path": "src/a.js",
+    "line": 9,
+    "side": "RIGHT",
+    "in_reply_to_id": null,
+    "body": "**R1-2** · correctness · low · confirmed\n\n**Second**\n\nText.",
+    "created_at": "2026-12-09T10:00:01Z"
+  },
+  {
+    "id": 3813,
+    "pull_request_review_id": 3850,
+    "user": {
+      "login": "marcamos"
+    },
+    "path": "src/a.js",
+    "line": 3,
+    "side": "RIGHT",
+    "in_reply_to_id": 3810,
+    "body": "**R1-2** · I think this is the same as the one below.",
+    "created_at": "2026-12-09T10:00:01Z"
+  },
+  {
+    "id": 3821,
+    "pull_request_review_id": 3802,
+    "user": {
+      "login": "author"
+    },
+    "path": "src/a.js",
+    "line": 3,
+    "side": "RIGHT",
+    "in_reply_to_id": null,
+    "body": "**R2-1** · correctness · low · confirmed\n\n**Again**\n\nText.",
+    "created_at": "2026-12-09T10:00:01Z"
+  }
+]

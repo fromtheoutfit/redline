@@ -5387,7 +5387,6 @@ function samePrefix(name, first, second, n) {
   // are gone, and the documents say what the marker is, where it sits and what it does not prove.
   const MARKER_KINDS = ['review', 'reply', 'handoff', 'cap', 'summary', 'issue']
   check('statements: the README no longer says a teammate\'s text that opens with Redline\'s own words is read as Redline\'s, and names what the marker does not prove', !readme.includes('A teammate\'s text that opens with Redline\'s own words** is read as Redline\'s') && ['  - **A post with no marker that holds Redline\'s whole lines** is read as Redline\'s, whoever wrote it and whenever.', '  - **An answers line under a code fence left open.**', '  - **A first line edited by hand is believed.**', '  - **A reply or a comment posted by hand without the script** carries no marker'].every((opening) => readme.split('\n').some((line) => line.startsWith(opening))), 'README.md, Known limits')
-  check('statements: the README names the agent\'s mapping after a skipped post beside its other checks', readme.includes('So is its mapping after a post it skipped as already posted'), 'README.md, Known limits')
   check('statements: docs/running.md says a reader tells whose a post is by a marker, where each kind\'s marker sits, the whole lines of a post with none, and how to post by hand', postedDoc.includes('A reader tells whose a post is by a marker, never by who posted it or by how it opens (#146)') && !postedDoc.includes('A reader tells one of the workflow\'s lines by its place, never by who posted the body') && postedDoc.split('\n').some((line) => line.startsWith('- **The marker (#146).**')) && MARKER_KINDS.every((kind) => postedDoc.includes(`\`<!-- redline:${kind} -->\``)) && postedDoc.includes('**A post with no marker** is Redline\'s when it holds the workflow\'s whole lines') && postedDoc.includes('**Posting by hand.** Post a reply or a comment for Redline through the script'), 'docs/running.md, How the review is posted')
   // The two kinds whose whole lines are an opening alone (#157, R3-2): a summary's opening, and a
   // reply posted as a PR comment's marker and header. A teammate's comment that copies one still
@@ -6593,6 +6592,30 @@ function samePrefix(name, first, second, n) {
   const klass = ['**Instance or class.**', '`one-place`, the fix is made where the cause lives', '`holds` when you measured it and the code as it stands already handles it', '`fixed` when you measured it exposed and this task\'s change closes it', 'fits neither value, and then the outcome is not a sweep', 'A finding may also carry `sameClassAs`', 'so its fix is `one-place` or `sweep`, never `instance`']
   check('template: point 5 has the step between investigating and sorting, its three outcomes, what each found value means and what a link asks (#75)', missing(klass).length === 0 && klass.slice(0, 5).every((phrase) => shaperAgent.includes(phrase)), missing(klass))
   check('template: the section stays numbered as it was, so the fill-ins and a repository\'s own points keep their places', ['1. **Plan mode.**', '5. **Investigate before you sort.**', '10. **What you return.**'].every((point) => both(point)) && template.includes('11. **The PR description.**') && section.includes('11. **The guard and the hook.**') && !/^12\. /m.test(template.slice(template.indexOf('## Unattended mode (Redline)'))), 'templates/shape-spec-unattended.md')
+}
+
+// ---------------------------------------------------------------------------
+// The GitHub agent's own reads (#147): each fact that agent stated or decided from its own
+//     reading is a read subcommand of redline-gh.sh, named in the prompt that needs it and in
+//     the agent's file, and no prompt asks the agent to tell a post or a finding's comment by
+//     reading for its shape.
+// ---------------------------------------------------------------------------
+{
+  const read = (...parts) => fs.readFileSync(path.join(here, '..', ...parts), 'utf8')
+  const githubAgent = read('agents', 'redline-github.md')
+  const scenario = { reviews: [[f('R1-1', 'correctness'), f('R1-2', 'nit')], []], commitIds: [['R1-1', 'R1-2']] }
+  const run = await go('own reads: a round posted and answered', { ...baseArgs, interrupt: 'autopilot' }, scenario)
+  // The mapping after a post, and after a post has-review skipped (Table A, A4 and A5): the
+  // script prints each comment's finding, on both paths, and the agent returns the object.
+  const post = pick(run.calls, 'post r1').prompt
+  check('own reads: after a post has-review skipped, the post prompt runs posted-review for the round', post.includes('Exit 0: the round is already posted; post nothing, set skipped to "already posted", and run `/p/scripts/redline-gh.sh posted-review 114 1`, which prints that review as post-review printed it'), post.slice(post.indexOf('Step 2.')))
+  check('own reads: the review the agent returns is the object either command prints, with the finding the script names', post.includes('Either command prints one object, and the review you return is that object') && post.includes('review.comments its comments, each with the finding and the id it prints') && post.includes('The script names each comment\'s finding: never work one out from a body'), post.slice(post.indexOf('Step 2.')))
+  check('own reads: the post prompt asks for no mapping by how a body opens, and names no read of every inline comment', !post.includes('review-comments') && !post.includes('Map every inline comment id') && !/body starts with/.test(post), post.slice(post.indexOf('Step 2.')))
+  check('own reads: the agent file\'s post-review says the same', githubAgent.includes('run `redline-gh.sh posted-review <pr> <round>`, which prints that review as `post-review` printed it') && githubAgent.includes('the script names each comment\'s finding, so you never work one out from a body'), 'agents/redline-github.md, post-review')
+  const dry = await go('own reads: a dry run', { ...baseArgs, postToGitHub: false }, { reviews: [[f('R1-1', 'nit')], []], commitIds: [['R1-1']] })
+  check('own reads: a dry run\'s post prompt names neither read', !pick(dry.calls, 'post r1').prompt.includes('posted-review') && !pick(dry.calls, 'post r1').prompt.includes('has-review'), pick(dry.calls, 'post r1').prompt.slice(-400))
+  // The Known limits item on the agent's own check loses each half as its read is closed.
+  check('own reads: the README no longer says the agent maps the comments after a post it skipped', !read('README.md').includes('its mapping after a post it skipped as already posted'), 'README.md, Known limits')
 }
 
 check('no prompt of any scenario holds a For the person section or asks for a forThePerson list', forThePerson.length === 0, forThePerson.slice(0, 5))

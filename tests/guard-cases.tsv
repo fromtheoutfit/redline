@@ -150,6 +150,13 @@ redline:redline-github	allow	Bash	PLUGIN/scripts/redline-gh.sh last-round 42
 redline:redline-reviewer	allow	Bash	PLUGIN/scripts/redline-gh.sh last-round 42
 redline:redline-standards-approver	deny	Bash	PLUGIN/scripts/redline-gh.sh last-round 42
 redline:redline-checker	deny	Bash	PLUGIN/scripts/redline-gh.sh last-round 42
+# The GitHub agent's own reads (#147): read subcommands that role alone runs, so gh-all covers them and they are in no other
+# group. Each is allowed to the GitHub agent, refused to a role that holds gh-read, and inert in a session with no role, where
+# the permission prompt decides. No guard change added them; the last-round rows above must not change.
+redline:redline-github	allow	Bash	PLUGIN/scripts/redline-gh.sh posted-review 42 1
+redline:redline-reviewer	deny	Bash	PLUGIN/scripts/redline-gh.sh posted-review 42 1
+redline:redline-shaper	deny	Bash	PLUGIN/scripts/redline-gh.sh posted-review 42 1
+-	inert	Bash	PLUGIN/scripts/redline-gh.sh posted-review 42 1
 # prior-findings (#35): a read subcommand beside last-round, run by the skill at launch; the roles with gh-read may run it, the rest may not.
 redline:redline-reviewer	allow	Bash	PLUGIN/scripts/redline-gh.sh prior-findings 42
 redline:redline-github	allow	Bash	PLUGIN/scripts/redline-gh.sh prior-findings 42
