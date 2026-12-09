@@ -115,6 +115,7 @@
 # as a reply posted as a PR comment does, neither with a marker. The summary is stored with
 # GitHub's line ends, and one more reply posted as a PR comment answers a finding under a header
 # that names another file.
+# A cap-hit comment of several lines is stored with GitHub's line ends on every line (#168, R1-1).
 # Runs in a throwaway repository under the system temp directory.
 #
 #   tests/gh-test.sh
@@ -1703,6 +1704,8 @@ printf '%s\n' $'Redline handoff\n\nRounds 1 and 2 are done.\n\n### Fixed (2)\n\n
 printf '%s' $'Redline handoff\n\nRounds 1 and 2 are done.\n\n### Fixed (2)\n\n- **R1-1** First\n- **R1-2** Second, reworded' > "$CM/handoff-other.md"
 printf '%s' $'Redline handoff\n\nAn older run\'s, posted before the marker existed.' > "$CM/handoff-unmarked.md"
 printf '%s' $'Redline stopped at the round cap\n\nRound 4 left two items open.' > "$CM/cap.md"
+printf '%s\n' $'Redline stopped at the round cap\n\nRound 3 left one item open:\n\n- **R3-1** First' > "$CM/cap-crlf.md"
+printf '%s\n' $'Redline stopped at the round cap\n\nRound 3 left one item open:\n\n- **R3-1** Second' > "$CM/cap-crlf-other.md"
 printf '%s' 'Redline human review 1 · review by @marcamos: fixed H1-1 in 1 commit (pushed).' > "$CM/summary.md"
 printf '%s' 'Redline human review 1 · review by @marcamos: fixed H1-1 and H1-2 in 2 commits (pushed).' > "$CM/summary-other.md"
 printf '%s' 'Looks good to me.' > "$CM/plain.md"
@@ -1720,6 +1723,7 @@ is "commented: an earlier run's handoff, and one that differs in a word, are not
 is "commented: a handoff with no marker is not counted: a run never meets one of its own" "$(posted handoff-unmarked.md)" "false"
 is "commented: a teammate's comment that is the cap-hit comment's text, and that text quoted on later lines of a handoff, are no cap-hit comment" "$(posted cap.md)" "false"
 is "commented: a summary is found by its whole text, here posted with GitHub's line ends and one after its marker, and one that differs is not" "$(posted summary.md) $(posted summary-other.md)" "true false"
+is "commented: a cap-hit comment of several lines stored with GitHub's line ends on every line is found by its whole text, each line without its carriage return, and one that differs in a word is not (#168, R1-1)" "$(posted cap-crlf.md) $(posted cap-crlf-other.md)" "true false"
 out="$(gh commented 38 "$CM/plain.md" 2>"$WORK/err")"; code=$?
 is "commented: a file that opens as none of the comments Redline posts is refused: exit 2, nothing printed" "$code [$out]" "2 []"
 has "commented: and one line names the file" "$(cat "$WORK/err")" "redline-gh.sh: $CM/plain.md opens as none of the comments Redline posts; nothing to look for"

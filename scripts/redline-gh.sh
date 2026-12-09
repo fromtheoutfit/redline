@@ -105,11 +105,12 @@
 #                                  pass's title the file's fourth line opens with, whatever the
 #                                  text after it; a later pass's reply to the same finding has
 #                                  another title. A handoff, a cap-hit comment and a summary are
-#                                  one whose text is the file's, the marker taken off and the
-#                                  line ends at the end aside: an earlier run's handoff opens as
-#                                  this run's does. A comment with no marker, a teammate's
-#                                  included, is never one. Exit 2 on a gh error, or when the file
-#                                  opens as none of them
+#                                  one whose text is the file's, the marker taken off, each line
+#                                  read without the carriage return GitHub's line ends leave on
+#                                  it, and the line ends at the end aside: an earlier run's
+#                                  handoff opens as this run's does. A comment with no marker, a
+#                                  teammate's included, is never one. Exit 2 on a gh error, or
+#                                  when the file opens as none of them
 #   spec-status <folder>          what a round's spec folder holds, read from the working tree (no
 #                                  GitHub call; #57, #147): {folder, plan, shape, decisions,
 #                                  standards, references}. folder is the argument as given, so
@@ -1025,8 +1026,10 @@ case "$cmd" in
         # positions, the finding's marker, its header and the pass's title opening the fourth,
         # whatever the text after it; the title is needed because a later pass answers the same
         # finding behind the same two lines. A handoff, a cap-hit comment and a summary are told
-        # by their whole text, the marker taken off and the line ends at the end aside: an
-        # earlier run's handoff opens as this run's does.
+        # by their whole text, the marker taken off, each line read without the carriage return
+        # GitHub's line ends leave on it, and the line ends at the end aside: an earlier run's
+        # handoff opens as this run's does, and a comment saved in GitHub's web editor keeps a
+        # carriage return on every line (#168, R1-1).
         kind="$(jq -Rrs "$MARKS"'(split("\n")) as $l | ($l | opening("comment")) as $kind
             | if $kind == "body-reply" and ((($l[3] // "") | bare | pass_title) == null) then "untitled" else ($kind // "") end' "$2")"
         case "$kind" in
@@ -1047,7 +1050,7 @@ case "$cmd" in
                | select(if $kind == "body-reply"
                         then ($body | split("\n") | map(bare)) as $l
                             | $l[0] == $f[0] and $l[1] == $f[1] and (($l[3] // "") | pass_title) == ($f[3] | pass_title)
-                        else ($body | unmarked([$kind]) | ends) == ($file | ends) end)]
+                        else ($body | unmarked([$kind]) | ends | split("\n") | map(bare)) == ($file | ends | split("\n") | map(bare)) end)]
             | {posted: (length > 0)}' <<<"$comments"
         ;;
 

@@ -115,11 +115,12 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  pass's title the file's fourth line opens with, whatever the
 #                                  text after it; a later pass's reply to the same finding has
 #                                  another title. A handoff, a cap-hit comment and a summary are
-#                                  one whose text is the file's, the marker taken off and the
-#                                  line ends at the end aside: an earlier run's handoff opens as
-#                                  this run's does. A comment with no marker, a teammate's
-#                                  included, is never one. Exit 2 on a gh error, or when the file
-#                                  opens as none of them
+#                                  one whose text is the file's, the marker taken off, each line
+#                                  read without the carriage return GitHub's line ends leave on
+#                                  it, and the line ends at the end aside: an earlier run's
+#                                  handoff opens as this run's does. A comment with no marker, a
+#                                  teammate's included, is never one. Exit 2 on a gh error, or
+#                                  when the file opens as none of them
 #   spec-status <folder>          what a round's spec folder holds, read from the working tree (no
 #                                  GitHub call; #57, #147): {folder, plan, shape, decisions,
 #                                  standards, references}. folder is the argument as given, so
