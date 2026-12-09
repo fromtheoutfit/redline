@@ -63,5 +63,96 @@
     "in_reply_to_id": null,
     "body": "**R2-1** · correctness · low · confirmed\n\n**Again**\n\nText.",
     "created_at": "2026-12-09T10:00:01Z"
+  },
+  {
+    "id": 3830,
+    "pull_request_review_id": 3860,
+    "user": {
+      "login": "author"
+    },
+    "path": "src/a.js",
+    "line": 3,
+    "side": "RIGHT",
+    "in_reply_to_id": 3810,
+    "body": "Redline round 1: fixed in 1234567 (redline: R1-1 guard the empty list). · decided by: redline\n<!-- redline:reply -->",
+    "created_at": "2026-12-09T12:00:01Z"
+  },
+  {
+    "id": 3831,
+    "pull_request_review_id": 3861,
+    "user": {
+      "login": "marcamos"
+    },
+    "path": "src/a.js",
+    "line": 9,
+    "side": "RIGHT",
+    "in_reply_to_id": 3812,
+    "body": "Redline round 1: this is not handled upstream, please fix it.",
+    "created_at": "2026-12-09T12:00:01Z"
+  },
+  {
+    "id": 3833,
+    "pull_request_review_id": 3863,
+    "user": {
+      "login": "author"
+    },
+    "path": "src/a.js",
+    "line": 3,
+    "side": "RIGHT",
+    "in_reply_to_id": 3821,
+    "body": "Redline round 2: declined: the caller checks it. · decided by: redline\n<!-- redline:reply -->\n\nRedline round 3: is how a later line of this reply opens.",
+    "created_at": "2026-12-09T12:00:01Z"
+  },
+  {
+    "id": 3834,
+    "pull_request_review_id": 3864,
+    "user": {
+      "login": "author"
+    },
+    "path": "src/a.js",
+    "line": 5,
+    "side": "RIGHT",
+    "in_reply_to_id": 3811,
+    "body": "Redline human review 1: fixed in 2345678 (redline: H1-1 test the empty case). · decided by: @marcamos",
+    "created_at": "2026-12-09T12:00:01Z"
+  },
+  {
+    "id": 3835,
+    "pull_request_review_id": 3865,
+    "user": {
+      "login": "author"
+    },
+    "path": "src/a.js",
+    "line": 3,
+    "side": "RIGHT",
+    "in_reply_to_id": 3810,
+    "body": "Redline round 1: fixed in 89abcde (redline: R1-1 guard it again). · decided by: redline\n<!-- redline:reply -->",
+    "created_at": "2026-12-09T12:00:01Z"
+  },
+  {
+    "id": 3836,
+    "pull_request_review_id": 3866,
+    "user": {
+      "login": "marcamos"
+    },
+    "path": "src/a.js",
+    "line": 9,
+    "side": "RIGHT",
+    "in_reply_to_id": 3812,
+    "body": "Redline round 1: quoting what Redline writes under its first line\n```\n<!-- redline:reply -->\n```",
+    "created_at": "2026-12-09T12:00:01Z"
+  },
+  {
+    "id": 3837,
+    "pull_request_review_id": 3867,
+    "user": {
+      "login": "author"
+    },
+    "path": "src/a.js",
+    "line": 9,
+    "side": "RIGHT",
+    "in_reply_to_id": 3812,
+    "body": "Redline round 11: fixed in 3456789 (redline: R11-1 x). · decided by: redline\n<!-- redline:reply -->",
+    "created_at": "2026-12-09T12:00:01Z"
   }
 ]

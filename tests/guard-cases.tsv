@@ -157,6 +157,12 @@ redline:redline-github	allow	Bash	PLUGIN/scripts/redline-gh.sh posted-review 42 
 redline:redline-reviewer	deny	Bash	PLUGIN/scripts/redline-gh.sh posted-review 42 1
 redline:redline-shaper	deny	Bash	PLUGIN/scripts/redline-gh.sh posted-review 42 1
 -	inert	Bash	PLUGIN/scripts/redline-gh.sh posted-review 42 1
+redline:redline-github	allow	Bash	PLUGIN/scripts/redline-gh.sh replied 42 901 REPO/agent-os/specs/x/redline/round-1-reply-R1-1.md
+redline:redline-reviewer	deny	Bash	PLUGIN/scripts/redline-gh.sh replied 42 901 REPO/agent-os/specs/x/redline/round-1-reply-R1-1.md
+-	inert	Bash	PLUGIN/scripts/redline-gh.sh replied 42 901 REPO/agent-os/specs/x/redline/round-1-reply-R1-1.md
+redline:redline-github	allow	Bash	PLUGIN/scripts/redline-gh.sh commented 42 REPO/agent-os/specs/x/redline/handoff.md
+redline:redline-reviewer	deny	Bash	PLUGIN/scripts/redline-gh.sh commented 42 REPO/agent-os/specs/x/redline/handoff.md
+-	inert	Bash	PLUGIN/scripts/redline-gh.sh commented 42 REPO/agent-os/specs/x/redline/handoff.md
 # prior-findings (#35): a read subcommand beside last-round, run by the skill at launch; the roles with gh-read may run it, the rest may not.
 redline:redline-reviewer	allow	Bash	PLUGIN/scripts/redline-gh.sh prior-findings 42
 redline:redline-github	allow	Bash	PLUGIN/scripts/redline-gh.sh prior-findings 42

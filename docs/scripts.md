@@ -6,7 +6,7 @@ Every script starts `set -euo pipefail`, writes progress to stderr and exits 2 o
 
 ## `redline-gh.sh`
 
-The only door to GitHub. The reviewer, the shaper and the plan approver run its read subcommands (the guard group `gh-read`); the GitHub agent runs every subcommand (`gh-all`), and a read that it alone runs (`posted-review`) is in no other group; `/redline:redline` runs `pr`, `files`, `login`, `last-round` and `prior-findings` in its precheck. `tests/gh-test.sh` pins the read subcommands, `post-review`, `reply`, `comment`, `resolve-threads` and `defer` against a fake `gh` that serves `tests/gh-fixtures/`; for `post-review` the fake takes PR 20's review or refuses it with the 422 bodies GitHub gave the #96 measurement, so the cases pin every review the script sends after a refusal. `defer` is the one subcommand that opens an issue (#95): it files a deferred finding's drafted issue from a file, keeps a record of what it filed beside the draft, and is safe to repeat. Every review, reply, comment and issue it posts carries one hidden line that only this script writes, `<!-- redline:<kind> -->`, directly under the workflow's opening line (#146): the header's second paragraph says which first line opens which kind, and a file that opens with none of them is posted as written, with one line on stderr.
+The only door to GitHub. The reviewer, the shaper and the plan approver run its read subcommands (the guard group `gh-read`); the GitHub agent runs every subcommand (`gh-all`), and a read that it alone runs (`posted-review`, `replied`, `commented`) is in no other group; `/redline:redline` runs `pr`, `files`, `login`, `last-round` and `prior-findings` in its precheck. `tests/gh-test.sh` pins the read subcommands, `post-review`, `reply`, `comment`, `resolve-threads` and `defer` against a fake `gh` that serves `tests/gh-fixtures/`; for `post-review` the fake takes PR 20's review or refuses it with the 422 bodies GitHub gave the #96 measurement, so the cases pin every review the script sends after a refusal. `defer` is the one subcommand that opens an issue (#95): it files a deferred finding's drafted issue from a file, keeps a record of what it filed beside the draft, and is safe to repeat. Every review, reply, comment and issue it posts carries one hidden line that only this script writes, `<!-- redline:<kind> -->`, directly under the workflow's opening line (#146): the header's second paragraph says which first line opens which kind, and a file that opens with none of them is posted as written, with one line on stderr.
 
 ```text
 #
@@ -94,6 +94,32 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  quoted there for an id the body does not list is free text.
 #                                  Exit 1, with one line on stderr, when the pull request holds
 #                                  no such review; 2 on a gh error
+#   replied <n> <comment-id> <file>
+#                                  whether the pass already replied in the thread of an inline
+#                                  comment (#147): {comment, id}, id being the newest reply under
+#                                  the comment that is Redline's, as prior-findings tells one,
+#                                  and whose first line opens with the title <file>'s first line
+#                                  opens with ("Redline round <n>:" or "Redline human review
+#                                  <n>:", followed by a space or the line's end), 0 when none.
+#                                  The arguments are reply's, so the read and the post name the
+#                                  same thread and the same file. A later line that opens that
+#                                  way, a teammate's reply that opens that way and another pass's
+#                                  reply are not one. Exit 2 on a gh error, or when the file
+#                                  opens with no pass's title
+#   commented <n> <file>           whether <file> is already posted as a PR comment (#147):
+#                                  {posted: true|false}. The kind is read off the file's opening,
+#                                  as comment reads it, and only a comment that carries that
+#                                  kind's marker at its position counts (#146). A reply posted as
+#                                  a PR comment is one with the file's first line (the finding's
+#                                  marker), its second (the header) and, opening its fourth, the
+#                                  pass's title the file's fourth line opens with, whatever the
+#                                  text after it; a later pass's reply to the same finding has
+#                                  another title. A handoff, a cap-hit comment and a summary are
+#                                  one whose text is the file's, the marker taken off and the
+#                                  line ends at the end aside: an earlier run's handoff opens as
+#                                  this run's does. A comment with no marker, a teammate's
+#                                  included, is never one. Exit 2 on a gh error, or when the file
+#                                  opens as none of them
 #   prior-findings <n>             every finding Redline's posted rounds list, with its disposition,
 #                                  for the next run's known-finding check (#35): [{id, round,
 #                                  review_id, category, severity, confidence, file, line, title,

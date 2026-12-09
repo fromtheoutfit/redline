@@ -1,0 +1,66 @@
+[
+  {
+    "id": 6001,
+    "user": {
+      "login": "author"
+    },
+    "body": "<!-- redline:R1-3 -->\n**R1-3** · `src/b.js:1` · from the Redline round 1 review body\n<!-- redline:reply -->\nRedline round 1: fixed in 1234567 (redline: R1-3 x). · decided by: redline",
+    "created_at": "2026-12-09T13:00:00Z"
+  },
+  {
+    "id": 6002,
+    "user": {
+      "login": "author"
+    },
+    "body": "Redline handoff\n<!-- redline:handoff -->\n\nRound 1 is done, from an earlier run.\n\nA reply it quotes:\n<!-- redline:R1-5 -->\n**R1-5** · `src/c.js:2` · from the Redline round 1 review body\n\nRedline round 1: fixed in 0000000. · decided by: redline\n\nAnd a comment it quotes:\nRedline stopped at the round cap\n\nRound 4 left two items open.",
+    "created_at": "2026-12-09T13:00:00Z"
+  },
+  {
+    "id": 6003,
+    "user": {
+      "login": "author"
+    },
+    "body": "Redline handoff\n<!-- redline:handoff -->\n\nRounds 1 and 2 are done.\n\n### Fixed (2)\n\n- **R1-1** First\n- **R1-2** Second",
+    "created_at": "2026-12-09T13:00:00Z"
+  },
+  {
+    "id": 6004,
+    "user": {
+      "login": "marcamos"
+    },
+    "body": "Redline stopped at the round cap\n\nRound 4 left two items open.",
+    "created_at": "2026-12-09T13:00:00Z"
+  },
+  {
+    "id": 6005,
+    "user": {
+      "login": "marcamos"
+    },
+    "body": "<!-- redline:R1-6 -->\n**R1-6** · `src/c.js:5` · from the Redline round 1 review body\n\nRedline round 1: fixed in 1111111. · decided by: redline",
+    "created_at": "2026-12-09T13:00:00Z"
+  },
+  {
+    "id": 6008,
+    "user": {
+      "login": "author"
+    },
+    "body": "Redline human review 1 · review by @marcamos: fixed H1-1 in 1 commit (pushed).\n<!-- redline:summary -->",
+    "created_at": "2026-12-09T13:00:00Z"
+  },
+  {
+    "id": 6010,
+    "user": {
+      "login": "author"
+    },
+    "body": "Redline handoff\n\nAn older run's, posted before the marker existed.",
+    "created_at": "2026-12-09T13:00:00Z"
+  },
+  {
+    "id": 6011,
+    "user": {
+      "login": "author"
+    },
+    "body": "<!-- redline:H1-3 -->\n**H1-3** · from review 50 by @marcamos\n<!-- redline:reply -->\nRedline human review 1: no change requested. A remark. · decided by: redline",
+    "created_at": "2026-12-09T13:00:00Z"
+  }
+]

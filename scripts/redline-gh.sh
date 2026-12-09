@@ -84,6 +84,32 @@
 #                                  quoted there for an id the body does not list is free text.
 #                                  Exit 1, with one line on stderr, when the pull request holds
 #                                  no such review; 2 on a gh error
+#   replied <n> <comment-id> <file>
+#                                  whether the pass already replied in the thread of an inline
+#                                  comment (#147): {comment, id}, id being the newest reply under
+#                                  the comment that is Redline's, as prior-findings tells one,
+#                                  and whose first line opens with the title <file>'s first line
+#                                  opens with ("Redline round <n>:" or "Redline human review
+#                                  <n>:", followed by a space or the line's end), 0 when none.
+#                                  The arguments are reply's, so the read and the post name the
+#                                  same thread and the same file. A later line that opens that
+#                                  way, a teammate's reply that opens that way and another pass's
+#                                  reply are not one. Exit 2 on a gh error, or when the file
+#                                  opens with no pass's title
+#   commented <n> <file>           whether <file> is already posted as a PR comment (#147):
+#                                  {posted: true|false}. The kind is read off the file's opening,
+#                                  as comment reads it, and only a comment that carries that
+#                                  kind's marker at its position counts (#146). A reply posted as
+#                                  a PR comment is one with the file's first line (the finding's
+#                                  marker), its second (the header) and, opening its fourth, the
+#                                  pass's title the file's fourth line opens with, whatever the
+#                                  text after it; a later pass's reply to the same finding has
+#                                  another title. A handoff, a cap-hit comment and a summary are
+#                                  one whose text is the file's, the marker taken off and the
+#                                  line ends at the end aside: an earlier run's handoff opens as
+#                                  this run's does. A comment with no marker, a teammate's
+#                                  included, is never one. Exit 2 on a gh error, or when the file
+#                                  opens as none of them
 #   prior-findings <n>             every finding Redline's posted rounds list, with its disposition,
 #                                  for the next run's known-finding check (#35): [{id, round,
 #                                  review_id, category, severity, confidence, file, line, title,
@@ -407,6 +433,10 @@ def redline_issue: ((.body // "") | marked) == "issue" or whole_issue;
 # it (commentBody), or "". It is the capture place reads a moved comment's id by. A line that
 # opens the same way later in a body names nothing.
 def finding_id: ((. // "") | capture("^\\*\\*(?<id>R[0-9]+-[0-9]+)\\*\\*") | .id) // "";
+# The pass a reply's line opens with, colon included (#147): "Redline round <n>:" or "Redline
+# human review <n>:", followed by a space or the line's end, as opening("reply") reads a reply's
+# first line; null for any other line. The line is given bare.
+def pass_title: [capture("^(?<t>Redline (round|human review) [0-9]+:)( |$)") | .t] | first;
 JQ
 
 # The lines of a review body (#88), shared by the two subcommands that read a round's findings
@@ -939,6 +969,65 @@ case "$cmd" in
             exit 1
         fi
         printf '%s\n' "$posted"
+        ;;
+
+    replied)
+        [[ $# -eq 3 ]] || usage
+        need_int "$1" "pr number"
+        need_int "$2" "comment id"
+        need_file "$3" "reply file"
+        # Whether the pass already replied in the thread (#147): a reply under the comment that is
+        # Redline's, as prior-findings tells one (#146), and whose first line opens with the title
+        # the file's first line opens with. The title is read from the file, as reply reads the
+        # kind from it, so nothing is named twice. A line that opens that way later in a reply, a
+        # teammate's reply that opens that way and another pass's reply are not one.
+        title="$(jq -Rrs "$MARKS"'(split("\n")[0] // "" | bare | pass_title) // ""' "$3")"
+        if [[ -z "$title" ]]; then
+            echo "redline-gh.sh: $3 opens with no pass's title (Redline round <n>: or Redline human review <n>:); nothing to look for" >&2
+            exit 2
+        fi
+        comments="$(gh api --paginate --slurp "repos/{owner}/{repo}/pulls/$1/comments")" || exit 2
+        jq -c --argjson comment "$2" --arg title "$title" "$MARKS"'
+            [.[][] | select(.in_reply_to_id == $comment and redline_reply)
+             | select(((.body // "") | split("\n")[0] // "" | bare | pass_title) == $title)
+             | .id] | {comment: $comment, id: (max // 0)}' <<<"$comments"
+        ;;
+
+    commented)
+        [[ $# -eq 2 ]] || usage
+        need_int "$1" "pr number"
+        need_file "$2" "comment file"
+        # Whether the file is already posted as a PR comment (#147). The kind is read off the
+        # file's opening, as comment reads it, and only a comment that carries that kind's marker
+        # at its position counts (#146): a run reads back only what it posted, and a run never
+        # crosses a version. A reply posted as a PR comment is told by its own lines at their
+        # positions, the finding's marker, its header and the pass's title opening the fourth,
+        # whatever the text after it; the title is needed because a later pass answers the same
+        # finding behind the same two lines. A handoff, a cap-hit comment and a summary are told
+        # by their whole text, the marker taken off and the line ends at the end aside: an
+        # earlier run's handoff opens as this run's does.
+        kind="$(jq -Rrs "$MARKS"'(split("\n")) as $l | ($l | opening("comment")) as $kind
+            | if $kind == "body-reply" and ((($l[3] // "") | bare | pass_title) == null) then "untitled" else ($kind // "") end' "$2")"
+        case "$kind" in
+            "")
+                echo "redline-gh.sh: $2 opens as none of the comments Redline posts; nothing to look for" >&2
+                exit 2
+                ;;
+            untitled)
+                echo "redline-gh.sh: $2 is a reply posted as a PR comment whose fourth line opens with no pass's title; nothing to look for" >&2
+                exit 2
+                ;;
+        esac
+        comments="$(gh api --paginate --slurp "repos/{owner}/{repo}/issues/$1/comments")" || exit 2
+        jq -c --rawfile file "$2" --arg kind "$kind" "$MARKS"'
+            def ends: if endswith("\n") or endswith("\r") then .[:-1] | ends else . end;
+            ($file | split("\n") | map(bare)) as $f
+            | [.[][] | (.body // "") as $body | select(($body | marked) == $kind)
+               | select(if $kind == "body-reply"
+                        then ($body | split("\n") | map(bare)) as $l
+                            | $l[0] == $f[0] and $l[1] == $f[1] and (($l[3] // "") | pass_title) == ($f[3] | pass_title)
+                        else ($body | unmarked([$kind]) | ends) == ($file | ends) end)]
+            | {posted: (length > 0)}' <<<"$comments"
         ;;
 
     prior-findings)

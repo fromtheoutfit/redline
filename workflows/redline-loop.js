@@ -562,7 +562,6 @@ function passOf(record) {
       human: true, round: n, tag: `h${n}`, planKey: `h${n}`, name: `human review ${n}`, title: `Redline human review ${n}`, idPrefix: `H${n}`, reviewer,
       replyFile: (id) => `${record.specFolder}/redline/human-review-${n}-reply-${id}.md`,
       bodyHeader: (f) => `**${f.id}** · from review ${f.reviewId} by ${reviewer}`,
-      bodyHeaderHint: `\`**<id>** · from review <review id> by ${reviewer}\``,
       issueFile: (id) => `${record.specFolder}/redline/issue-${id}.md`,
       deferredFile: `${record.specFolder}/redline/human-review-${n}-deferred.json`,
     }
@@ -571,7 +570,6 @@ function passOf(record) {
     human: false, round: n, tag: `r${n}`, planKey: n, name: `round ${n}`, title: `Redline round ${n}`, idPrefix: `R${n}`, reviewer: '',
     replyFile: (id) => `${record.specFolder}/redline/round-${n}-reply-${id}.md`,
     bodyHeader: (f) => `**${f.id}** · ${inCode(`${f.file}:${f.line}`)} · from the Redline round ${n} review body`,
-    bodyHeaderHint: `\`**<id>** · ... · from the Redline round ${n} review body\``,
     // A deferred finding's drafted issue as filed, and the round's record of what was filed (#95).
     issueFile: (id) => `${record.specFolder}/redline/issue-${id}.md`,
     deferredFile: `${record.specFolder}/redline/round-${n}-deferred.json`,
@@ -829,7 +827,7 @@ function resumeLine(opts) {
     ? ' When that error is the check the workflow runs on what the earlier attempt returned, nothing was fixed by hand for it: read shape.md and plan.md as that attempt left them, the entries it already decided and the tasks it already wrote included, correct what the error names, and return the whole result again.'
     : ''
   const finishComment = FINISH_COMMENT_LABELS.includes(opts.label) && postToGitHub
-    ? ` Before Step 2, run \`${GH} pr-comments ${pr}\`: when a comment there has exactly the body of the file Step 1 wrote, an earlier attempt posted it, so post nothing, set posted true and comment_url to "" (the script prints no comment URL), and go on to Step 3.`
+    ? ` Before Step 2, run \`${GH} commented ${pr} <file>\` with the file Step 1 wrote, which prints {posted}: when posted is true, an earlier attempt posted it, so post nothing, set posted true and comment_url to "" (the read prints no comment URL), and go on to Step 3.`
     : ''
   const recordCommit = opts.label === 'record commit'
     ? ` Before Step 1, run \`git -C ${repoRoot} status --porcelain --untracked-files=all -- <the paths Step 1 names>\`: when it prints nothing, an earlier attempt committed them, so skip Steps 1 and 2, set committed true and sha to the full SHA \`git -C ${repoRoot} rev-parse HEAD\` prints, and do Step 3.`
@@ -3110,11 +3108,15 @@ function pushReplyPrompt(pass, specFolder, replies, doPush, noPush) {
   const where = pass.human
     ? `the finding is the body of ${pass.reviewer}'s review, which has no thread, and its file already starts with a <!-- redline:<id> --> marker`
     : 'the finding sits in the review body behind a <!-- redline:<id> --> marker, and its file already starts with that marker'
+  // Whether a reply is already posted is the script's to say (#147): `replied` for a thread,
+  // `commented` for a reply posted as a PR comment, each with the arguments of the write it
+  // stands before. Until #147 the agent read for a reply opening with the pass's title, and for
+  // a body reply's header line in pr-comments, wherever a line of that shape sat.
   const twice = pass.human
-    ? ` A thread of ${pass.reviewer}'s may already hold a Redline round's reply; that is not a duplicate. The duplicate check is a reply in that thread opening \`${pass.title}:\`. One entry may answer several findings of one thread (its findings list names them); it is still one reply.`
-    : ` The duplicate check is a reply in that thread opening \`${pass.title}:\`: an earlier round's reply in the thread of a finding carried forward from it is not one.`
+    ? ` A thread of ${pass.reviewer}'s may already hold a Redline round's reply; that is not this pass's, and replied does not count it. One entry may answer several findings of one thread (its findings list names them); it is still one reply.`
+    : ' An earlier round\'s reply in the thread of a finding carried forward from it is not this pass\'s, and replied does not count it.'
   const step2 = postToGitHub
-    ? `then act on its route. Route "thread": run \`${GH} reply ${pr} <comment_id> <file>\`. Route "issue-comment": ${where}, so run \`${GH} comment ${pr} <file>\` once for it instead of reply and report reply_id 0. To check whether it is already posted, look in \`${GH} pr-comments ${pr}\` for its second line (${pass.bodyHeaderHint}), never for the marker, which ${pass.human ? 'only the reply carries here but a Redline round\'s review body also carries' : 'the review body also carries'}. Route "file-only": no review is on GitHub for it (a dry run, or a review that was never posted), so write the file, post nothing and report reply_id 0. Never reply twice in one thread, and never post a body finding's comment twice.${twice}`
+    ? `then act on its route. Route "thread": first run \`${GH} replied ${pr} <comment_id> <file>\`, which prints {comment, id}. When id is 0, run \`${GH} reply ${pr} <comment_id> <file>\` and report the id it prints as reply_id. When id is not 0, this pass's reply is already in that thread: post nothing and report that id as reply_id. Route "issue-comment": ${where}, so it goes as a PR comment and never as a reply. First run \`${GH} commented ${pr} <file>\`, which prints {posted}. When posted is false, run \`${GH} comment ${pr} <file>\` once. Either way report reply_id 0. Route "file-only": no review is on GitHub for it (a dry run, or a review that was never posted), so write the file, post nothing and report reply_id 0. The two reads are the whole duplicate check: never look for a reply or a comment yourself, in another command's output or by how a text opens.${twice}`
     : 'and run nothing else (dry run).'
   return `${RUN_LINE}
 

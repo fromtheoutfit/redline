@@ -99,6 +99,16 @@
 # (`**R1-9** · correctness · high · confirmed`), their reply inside a Redline thread that opens
 # `**R1-2** · `, a round 2 with no marker, as a release before 0.5.3 posted it, and a teammate's
 # review whose first line is `Redline round 3`, with the review's marker quoted in a fence.
+# Its threads hold the replies `replied` reads: two of round 1 that the script posted in the first
+# finding's thread; in the second finding's, a teammate's reply that opens `Redline round 1: `,
+# one of theirs that quotes the reply's marker in a fence, and a round 11 reply of Redline's; in
+# round 2's, a reply whose later line opens `Redline round 3: `; and in the teammate's own thread
+# a human review pass's reply with no marker, which holds its owner. Its issue comments are what
+# `commented` reads: a reply posted as a PR comment for the moved finding and one for a human
+# pass's review body; two handoffs, an earlier run's, which quotes another finding's marker and
+# header and a cap-hit comment's text on later lines, and this run's; a summary; a handoff with no
+# marker; and a teammate's two comments, one that is the cap-hit comment's text and one that opens
+# as a reply posted as a PR comment does, neither with a marker.
 # Runs in a throwaway repository under the system temp directory.
 #
 #   tests/gh-test.sh
@@ -1627,7 +1637,7 @@ is "summary in a quote: pr-comments prints the two reviews, each body between it
 rm -f "$PAGES/reviews-35.json" "$PAGES/comments-35.json" "$PAGES/issue-comments-35.json" "$PAGES/pr-view-35.json"
 
 echo "# posted-review: a round's review as post-review printed it (#147)"
-cp "$FIX/reviews-38.json" "$FIX/comments-38.json" "$PAGES/"
+cp "$FIX/reviews-38.json" "$FIX/comments-38.json" "$FIX/issue-comments-38.json" "$PAGES/"
 out="$(gh posted-review 38 1 2>"$WORK/err")"; code=$?
 is "posted-review: exits 0 with nothing on stderr" "$code $(cat "$WORK/err")" "0 "
 is "posted-review: the round's own review, by its id and its URL" "$(jq -c '[.review_id, .html_url]' <<<"$out")" '[3800,"https://github.com/o/r/pull/38#pullrequestreview-3800"]'
@@ -1644,8 +1654,70 @@ has "posted-review: and one line on stderr names the round and the pull request"
 gh posted-review 38 9 >/dev/null 2>&1; is "posted-review: a round never posted exits 1" "$?" "1"
 gh posted-review 99 1 >/dev/null 2>&1; is "posted-review: a failed read exits 2" "$?" "2"
 
+echo "# replied: a pass's reply already in a thread (#147)"
+RP="$WORK/replied"; mkdir -p "$RP"
+printf '%s' 'Redline round 1: fixed in 1234567 (redline: R1-1 guard the empty list). · decided by: redline' > "$RP/r1.md"
+printf '%s' 'Redline round 2: declined: the caller checks it. · decided by: redline' > "$RP/r2.md"
+printf '%s' 'Redline round 3: carried forward as R3-1; fixed in 7654321 (redline: R3-1 x). · decided by: redline' > "$RP/r3.md"
+printf '%s' 'Redline round 11: fixed in 3456789 (redline: R11-1 x). · decided by: redline' > "$RP/r11.md"
+printf '%s' $'Redline human review 1:\n\n**H1-1**: fixed in 2345678 (redline: H1-1 test the empty case). · decided by: @marcamos\n\n**H1-2**: no change requested. · decided by: redline' > "$RP/h1.md"
+printf '%s' 'Fixed in 1234567, thanks.' > "$RP/plain.md"
+out="$(gh replied 38 3810 "$RP/r1.md" 2>"$WORK/err")"; code=$?
+is "replied: a reply of the pass that the script posted in the thread is found, the newest by its id; exit 0, nothing on stderr" "$code $(jq -c . <<<"$out") $(cat "$WORK/err")" '0 {"comment":3810,"id":3835} '
+is "replied: a teammate's reply that opens with the pass's title and its colon is not one, nor is theirs that quotes the reply's marker in a fence, nor a round 11 reply for round 1; the same title in another thread is not this thread's" "$(gh replied 38 3812 "$RP/r1.md" | jq -c .)" '{"comment":3812,"id":0}'
+is "replied: round 11's reply in that thread is found for round 11" "$(gh replied 38 3812 "$RP/r11.md" | jq -c .)" '{"comment":3812,"id":3837}'
+is "replied: the title on a later line of another pass's reply is no reply of the pass, and an earlier pass's reply is no duplicate" "$(gh replied 38 3821 "$RP/r3.md" | jq -c .) $(gh replied 38 3821 "$RP/r2.md" | jq -c .)" '{"comment":3821,"id":0} {"comment":3821,"id":3833}'
+is "replied: a reply with no marker that holds its owner is found, as prior-findings reads one, under a title that ends its line at the colon; a round's title finds nothing there" "$(gh replied 38 3811 "$RP/h1.md" | jq -c .) $(gh replied 38 3811 "$RP/r1.md" | jq -c .)" '{"comment":3811,"id":3834} {"comment":3811,"id":0}'
+is "replied: a comment no thread holds has no reply" "$(gh replied 38 9999 "$RP/r1.md" | jq -c .)" '{"comment":9999,"id":0}'
+out="$(gh replied 38 3810 "$RP/plain.md" 2>"$WORK/err")"; code=$?
+is "replied: a file that opens with no pass's title is refused: exit 2, nothing printed" "$code [$out]" "2 []"
+has "replied: and one line names the file and the titles" "$(cat "$WORK/err")" "redline-gh.sh: $RP/plain.md opens with no pass's title (Redline round <n>: or Redline human review <n>:); nothing to look for"
+gh replied 99 3810 "$RP/r1.md" >/dev/null 2>&1; is "replied: a failed read exits 2" "$?" "2"
+
+echo "# commented: a PR comment already posted (#147)"
+CM="$WORK/commented"; mkdir -p "$CM"
+HDR3='**R1-3** · `src/b.js:1` · from the Redline round 1 review body'
+printf '%s' $'<!-- redline:R1-3 -->\n'"$HDR3"$'\n\nRedline round 1: fixed in 1234567 (redline: R1-3 x). · decided by: redline' > "$CM/body-r1.md"
+printf '%s' $'<!-- redline:R1-3 -->\n'"$HDR3"$'\n\nRedline round 2: carried forward as R2-2; not changed in this round. · decided by: redline' > "$CM/body-r2.md"
+printf '%s' $'<!-- redline:R1-3 -->\n'"$HDR3"$'\n\nRedline round 1: reworded since, but the same reply. · decided by: redline' > "$CM/body-r1-reworded.md"
+printf '%s' $'<!-- redline:R1-5 -->\n**R1-5** · `src/c.js:2` · from the Redline round 1 review body\n\nRedline round 1: fixed in 0000000. · decided by: redline' > "$CM/body-quoted.md"
+printf '%s' $'<!-- redline:R1-6 -->\n**R1-6** · `src/c.js:5` · from the Redline round 1 review body\n\nRedline round 1: fixed in 1111111. · decided by: redline' > "$CM/body-teammate.md"
+printf '%s' $'<!-- redline:H1-3 -->\n**H1-3** · from review 50 by @marcamos\n\nRedline human review 1: no change requested. A remark. · decided by: redline' > "$CM/body-h1.md"
+printf '%s' $'<!-- redline:R1-3 -->\n'"$HDR3"$'\n\nFixed, thanks.' > "$CM/body-untitled.md"
+printf '%s\n' $'Redline handoff\n\nRounds 1 and 2 are done.\n\n### Fixed (2)\n\n- **R1-1** First\n- **R1-2** Second' > "$CM/handoff.md"
+printf '%s' $'Redline handoff\n\nRounds 1 and 2 are done.\n\n### Fixed (2)\n\n- **R1-1** First\n- **R1-2** Second, reworded' > "$CM/handoff-other.md"
+printf '%s' $'Redline handoff\n\nAn older run\'s, posted before the marker existed.' > "$CM/handoff-unmarked.md"
+printf '%s' $'Redline stopped at the round cap\n\nRound 4 left two items open.' > "$CM/cap.md"
+printf '%s' 'Redline human review 1 · review by @marcamos: fixed H1-1 in 1 commit (pushed).' > "$CM/summary.md"
+printf '%s' 'Redline human review 1 · review by @marcamos: fixed H1-1 and H1-2 in 2 commits (pushed).' > "$CM/summary-other.md"
+printf '%s' 'Looks good to me.' > "$CM/plain.md"
+posted() { gh commented 38 "$CM/$1" | jq -c .posted; }
+out="$(gh commented 38 "$CM/body-r1.md" 2>"$WORK/err")"; code=$?
+is "commented: a reply posted as a PR comment is found by its finding's marker, its header and its pass's title on the fourth line; exit 0, nothing on stderr" "$code $(jq -c . <<<"$out") $(cat "$WORK/err")" '0 {"posted":true} '
+is "commented: the same reply is found whatever its text after the title, so a file copied otherwise is not posted again" "$(posted body-r1-reworded.md)" "true"
+is "commented: another pass's reply to the same finding, with the same marker and header, is not this pass's" "$(posted body-r2.md)" "false"
+is "commented: a marker and a header on later lines of a handoff are no reply" "$(posted body-quoted.md)" "false"
+is "commented: a teammate's comment that opens as a reply posted as a PR comment does, with no marker, is not one" "$(posted body-teammate.md)" "false"
+is "commented: a human pass's reply to a review body is found the same way" "$(posted body-h1.md)" "true"
+is "commented: a handoff is found by its whole text, the marker taken off and the line ends at the end aside" "$(posted handoff.md)" "true"
+is "commented: an earlier run's handoff, and one that differs in a word, are not this one" "$(posted handoff-other.md)" "false"
+is "commented: a handoff with no marker is not counted: a run never meets one of its own" "$(posted handoff-unmarked.md)" "false"
+is "commented: a teammate's comment that is the cap-hit comment's text, and that text quoted on later lines of a handoff, are no cap-hit comment" "$(posted cap.md)" "false"
+is "commented: a summary is found by its whole text, and one that differs is not" "$(posted summary.md) $(posted summary-other.md)" "true false"
+out="$(gh commented 38 "$CM/plain.md" 2>"$WORK/err")"; code=$?
+is "commented: a file that opens as none of the comments Redline posts is refused: exit 2, nothing printed" "$code [$out]" "2 []"
+has "commented: and one line names the file" "$(cat "$WORK/err")" "redline-gh.sh: $CM/plain.md opens as none of the comments Redline posts; nothing to look for"
+out="$(gh commented 38 "$CM/body-untitled.md" 2>"$WORK/err")"; code=$?
+is "commented: a reply posted as a PR comment whose fourth line opens with no pass's title is refused too" "$code [$out]" "2 []"
+gh commented 99 "$CM/handoff.md" >/dev/null 2>&1; is "commented: a failed read exits 2" "$?" "2"
+
 echo "# usage"
 gh posted-review 38 2>/dev/null; is "usage: posted-review without a round exits 2" "$?" "2"
+gh replied 38 3810 2>/dev/null; is "usage: replied without a file exits 2" "$?" "2"
+gh replied 38 x "$RP/r1.md" 2>/dev/null; is "usage: replied with a non-number comment exits 2" "$?" "2"
+gh replied 38 3810 "$WORK/missing.md" 2>/dev/null; is "usage: replied with a missing file exits 2" "$?" "2"
+gh commented 38 2>/dev/null; is "usage: commented without a file exits 2" "$?" "2"
+gh commented 38 "$WORK/missing.md" 2>/dev/null; is "usage: commented with a missing file exits 2" "$?" "2"
 gh posted-review 38 x 2>/dev/null; is "usage: posted-review with a non-number round exits 2" "$?" "2"
 gh threads 2>/dev/null; is "usage: threads without a number exits 2" "$?" "2"
 gh resolve-threads 13 2>/dev/null; is "usage: resolve-threads without an id exits 2" "$?" "2"
