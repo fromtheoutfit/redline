@@ -826,13 +826,20 @@ function resumeLine(opts) {
   const resolveFix = opts.agentType === 'redline:redline-resolve' && entry.ownCheck
     ? ' When that error is the check the workflow runs on what the earlier attempt returned, nothing was fixed by hand for it: read shape.md and plan.md as that attempt left them, the entries it already decided and the tasks it already wrote included, correct what the error names, and return the whole result again.'
     : ''
+  // A read the workflow checked and found unanswered (#147: the spec status read, the record
+  // status read): the rerun runs the one command again. Only an entry with ownCheck carries the
+  // clause, and no entry of the GitHub agent's held one before #147, so every earlier entry
+  // builds the line it always built.
+  const readFix = opts.agentType === 'redline:redline-github' && entry.ownCheck
+    ? ' When that error is the check the workflow runs on what the earlier attempt returned, nothing was fixed by hand for it: run the command again and return what it prints.'
+    : ''
   const finishComment = FINISH_COMMENT_LABELS.includes(opts.label) && postToGitHub
     ? ` Before Step 2, run \`${GH} commented ${pr} <file>\` with the file Step 1 wrote, which prints {posted}: when posted is true, an earlier attempt posted it, so post nothing, set posted true and comment_url to "" (the read prints no comment URL), and go on to Step 3.`
     : ''
   const recordCommit = opts.label === 'record commit'
     ? ` Before Step 1, run \`git -C ${repoRoot} status --porcelain --untracked-files=all -- <the paths Step 1 names>\`: when it prints nothing, an earlier attempt committed them, so skip Steps 1 and 2, set committed true and sha to the full SHA \`git -C ${repoRoot} rev-parse HEAD\` prints, and do Step 3.`
     : ''
-  return `\n\nResume attempt ${entry.attempt} of this step. The run stopped at this step with an error (${entry.error}); the person has since fixed the cause by hand. Do the step again from the current state of the repository and the PR. What an earlier attempt already made stands (a commit, a posted review or reply, a written file), and the duplicate checks in your instructions apply.${shaper}${resolveFix}${finishComment}${recordCommit}`
+  return `\n\nResume attempt ${entry.attempt} of this step. The run stopped at this step with an error (${entry.error}); the person has since fixed the cause by hand. Do the step again from the current state of the repository and the PR. What an earlier attempt already made stands (a commit, a posted review or reply, a written file), and the duplicate checks in your instructions apply.${shaper}${resolveFix}${readFix}${finishComment}${recordCommit}`
 }
 
 // The strings "" and '' and null, which a model writes for "nothing", count as empty (#34 round 2
@@ -1019,12 +1026,15 @@ const DEFER_SCHEMA = {
   },
 }
 
-// The spec check (#57): the spec folder's files and the Decisions heading, as the GitHub agent's
-// two git grep commands print them.
+// The spec check (#57): what the spec folder holds, as redline-gh.sh spec-status prints it (#147).
+// Each fact is a true or false of its own, with the folder the script read, so an answer leaves
+// no list to hand back empty: until #147 the answer was two lists of paths, and an agent that
+// printed four files and the heading returned both empty (#167's self-review).
+const SPEC_FACTS = ['plan', 'shape', 'decisions', 'standards', 'references']
 const SPEC_STATUS_SCHEMA = {
   type: 'object',
-  required: ['operation', 'files', 'headings', 'error'],
-  properties: { operation: str, files: strings, headings: strings, error: str },
+  required: ['operation', 'folder', ...SPEC_FACTS, 'error'],
+  properties: { operation: str, folder: str, ...Object.fromEntries(SPEC_FACTS.map((fact) => [fact, bool])), error: str },
 }
 
 // The pass's fixed reasons, plus one per repository ask rule (#49). A Redline round's enum is
@@ -3234,19 +3244,17 @@ Set files to the path on each line it prints (the text after the two status lett
 Return only the JSON your instructions specify, with operation "record-status".`
 }
 
-// The spec check (#57). Read-only, two fixed commands: the GitHub role has git-read, not grep or
-// ls, and git grep --no-index lists untracked files. The prompt never mentions a decision, so it
-// replays from cache on every relaunch.
+// The spec check (#57). Read-only, one script call (#147): the script reads the folder and the
+// agent returns the object it prints. The prompt never mentions a decision of the person's, so
+// it replays from cache on every relaunch.
 function specStatusPrompt(pass, specFolder) {
   return `${RUN_LINE}
 
-Operation: spec-status (${pass.name}). Read only. Run these two commands once each, exactly as given, and nothing else:
+Operation: spec-status (${pass.name}). Read only. Run this once, exactly as given, and nothing else:
 
-git -C ${repoRoot} grep --no-index -l -e '' -- ${specFolder}/plan.md ${specFolder}/shape.md ${specFolder}/standards.md ${specFolder}/references.md
+${GH} spec-status ${specFolder}
 
-git -C ${repoRoot} grep --no-index -l -e '^## Decisions' -- ${specFolder}/shape.md
-
-Set files to the paths the first printed and headings to the paths the second printed, each exactly as printed and [] when nothing was printed. A non-zero exit, or a warning that a directory could not be opened, means a file is missing and is not an error: leave error empty. Set error only when a command was refused or could not run.
+It prints one object: the folder it read and, each as true or false, whether that folder holds plan.md, shape.md, a line of shape.md that starts "## Decisions", standards.md and references.md. Return that object as printed: folder, plan, shape, decisions, standards and references, each exactly as it gives them. A false is an answer and not an error: leave error empty. Set error only when the command was refused or could not run, and then leave folder empty.
 
 Return only the JSON your instructions specify, with operation "spec-status".`
 }
@@ -4443,22 +4451,29 @@ async function checkSpec(pass, specFolder, shaperLabel, suffix) {
   if (status.error) {
     throw stageError('shape', `checking the ${pass.name} spec folder failed: ${status.error}`)
   }
-  const listed = (list) => (Array.isArray(list) ? list : []).map((path) => String(path).trim())
-  const has = (name) => listed(status.files).includes(`${specFolder}/${name}`)
+  // An answer names the folder it is about (#147). One that names none, or another, or leaves a
+  // fact neither true nor false, was not filled in from what the script printed, so it says
+  // nothing about the folder: the stop is the workflow's own check of what the read returned,
+  // under the read's own label, and a resume reads again. The shaper is not named: nothing
+  // shows it wrote less than it should have.
+  const named = typeof status.folder === 'string' ? status.folder.trim() : ''
+  if (named !== specFolder || SPEC_FACTS.some((fact) => typeof status[fact] !== 'boolean')) {
+    throw checkError('shape', `spec status ${pass.tag}${suffix} returned no answer for ${specFolder}: ${named !== specFolder ? `it names the folder ${JSON.stringify(named)}, not the one asked about` : 'a fact it returned is neither true nor false'}`)
+  }
   const missing = []
-  if (!has('plan.md')) {
+  if (!status.plan) {
     missing.push('no plan.md')
   }
-  if (!has('shape.md')) {
+  if (!status.shape) {
     missing.push('no shape.md')
-  } else if (!listed(status.headings).includes(`${specFolder}/shape.md`)) {
+  } else if (!status.decisions) {
     missing.push('no "## Decisions" section in shape.md')
   }
   if (missing.length) {
     throw stageError('shape', `the shaper wrote no usable spec in ${specFolder}: ${missing.join(', ')}`, { specFolder, missing }, shaperLabel)
   }
   for (const name of ['standards.md', 'references.md']) {
-    if (!has(name)) {
+    if (!status[name.slice(0, -3)]) {
       warnings.push(`${pass.name}: the shaper wrote no ${name} in ${specFolder}`)
     }
   }

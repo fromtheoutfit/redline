@@ -105,16 +105,22 @@ function mock(scenario) {
         scenario.roundSha = JSON.parse(prompt.slice(prompt.indexOf('{'), prompt.lastIndexOf('}') + 1)).round_sha || ''
         return { operation: 'snapshot', files: [], error: '' }
       }
-      // The spec check (#57): the folder's four files and the Decisions heading, as the two git grep
-      // commands print them. scenario.specMissing leaves one out (a kind for every status call, or
-      // an object keyed by label); scenario.specError is the agent's error.
+      // The spec check (#57): the folder's four files and the Decisions heading, as redline-gh.sh
+      // spec-status prints them (#147): the folder it read and a true or false for each.
+      // scenario.specMissing leaves one out (a kind for every status call, or an object keyed by
+      // label); scenario.specError is the agent's error. scenario.specUnfilled lists the labels
+      // whose answer comes back not filled in, as #167's did, and scenario.specFolder is the
+      // folder an answer names in place of the one asked about.
       if (opts.label.startsWith('spec status')) {
         const folder = prompt.match(/agent-os\/specs\/[^/\s]+/)[0]
         const kind = typeof scenario.specMissing === 'object' && scenario.specMissing !== null ? scenario.specMissing[opts.label] || '' : scenario.specMissing || ''
         const all = ['plan.md', 'shape.md', 'standards.md', 'references.md']
         const names = kind === 'folder' ? [] : kind === 'plan' ? all.slice(1) : kind === 'shape' ? ['plan.md', 'standards.md', 'references.md'] : kind === 'partial' ? ['plan.md', 'shape.md'] : all
         const headings = names.includes('shape.md') && kind !== 'decisions' ? [`${folder}/shape.md`] : []
-        return { operation: 'spec-status', files: names.map((n) => `${folder}/${n}`), headings, error: scenario.specError || '' }
+        if ((scenario.specUnfilled || []).includes(opts.label)) {
+          return { operation: 'spec-status', folder: '', plan: false, shape: false, decisions: false, standards: false, references: false, error: '' }
+        }
+        return { operation: 'spec-status', folder: scenario.specFolder || folder, plan: names.includes('plan.md'), shape: names.includes('shape.md'), decisions: headings.length > 0, standards: names.includes('standards.md'), references: names.includes('references.md'), error: scenario.specError || '' }
       }
       // scenario.pushError is the agent's error on a push and replies that went through. The
       // replies answer as the real agent does: one entry per entry in the prompt, reply_id 200+i
@@ -449,6 +455,7 @@ const OWN_CHECKS = [
   ['resolve', /^the resolve agent stated accept beside a task with files for /],
   ['resolve', /^the resolve agent planned no task with files for /],
   ['resolve', /^the resolve agent planned a task with files for /],
+  ['shape', /^spec status .* returned no answer for /],
   ['shape', /^the reshape left /],
   ['shape', /^the shaper declined .*; in a human review pass/],
   ['shape', /^the shaper deferred .*; in a human review pass/],
@@ -1764,9 +1771,11 @@ function samePrefix(name, first, second, n) {
   // result (the four of a call's options among them, #105, #126, and the five of a fix's
   // cause, #75, each set raised as one error naming every fault, #127, R1-5), and neither the spec check (a
   // missing file can be a refused Write, which a person fixes) nor the spec check's own failure.
+  // A spec status answer that was not filled in is one (#147): it says nothing about the folder,
+  // so there is nothing for a person to fix.
   const sites = (text) => src.split(text).length - 1
   check('resume: every resolve stage error but the autopilot stop is raised as the workflow\'s own check', sites("throw checkError('resolve', `the resolve agent ") === 9 && sites("checkError('resolve', ") === 9 && sites("stageError('resolve', ") === 1 && sites("stageError('resolve', `autopilot could not apply ") === 1, [sites("checkError('resolve', "), sites("stageError('resolve', ")])
-  check('resume: the hold and the checks of the shaper\'s result are raised as the workflow\'s own check, the spec check and its own failure are not, and no other stage has one', sites("throw checkError('shape', ") === 11 && sites("throw checkError('shape', faults.join('; also, ')") === 2 && sites("throw checkError('shape', `the reshape left ") === 1 && sites("stageError('shape', ") === 2 && sites("stageError('shape', `the shaper wrote no usable spec in ") === 1 && sites('throw checkError(') === 20, [sites("throw checkError('shape', "), sites("stageError('shape', "), sites('throw checkError(')])
+  check('resume: the hold, the checks of the shaper\'s result and a spec status answer that was not filled in are raised as the workflow\'s own check, the spec check of a missing file and its own failure are not, and no other stage has one', sites("throw checkError('shape', ") === 12 && sites("throw checkError('shape', `spec status ") === 1 && sites("throw checkError('shape', faults.join('; also, ')") === 2 && sites("throw checkError('shape', `the reshape left ") === 1 && sites("stageError('shape', ") === 2 && sites("stageError('shape', `the shaper wrote no usable spec in ") === 1 && sites('throw checkError(') === 21, [sites("throw checkError('shape', "), sites("stageError('shape', "), sites('throw checkError(')])
 
   // A hand-off after the resume: the next relaunch adds decisions and keeps resume, so every prompt
   // up to the stop, the resumed one included, replays.
@@ -1913,7 +1922,18 @@ function samePrefix(name, first, second, n) {
   const ok = await go('spec: a usable spec', baseArgs, two)
   const status = pick(ok.calls, 'spec status r1')
   check('spec: the status call follows the shaper, on the GitHub agent, in the Shape phase', status && labels(ok.calls).indexOf('spec status r1') === labels(ok.calls).indexOf('shape r1') + 1 && status.agentType === 'redline:redline-github' && status.opts.phase === 'Shape', labels(ok.calls))
-  check('spec: the prompt holds the two commands and no finding', status && status.prompt.includes(`git -C /r grep --no-index -l -e '' -- ${folder}/plan.md ${folder}/shape.md ${folder}/standards.md ${folder}/references.md`) && status.prompt.includes(`git -C /r grep --no-index -l -e '^## Decisions' -- ${folder}/shape.md`) && status.prompt.includes('Operation: spec-status (round 1). Read only.') && !status.prompt.includes('"R1-'), status && status.prompt)
+  check('spec: the prompt holds the one read of the folder and no finding (#147)', status && status.prompt.includes(`\n\n/p/scripts/redline-gh.sh spec-status ${folder}\n\n`) && !status.prompt.includes('git -C') && !status.prompt.includes('grep') && status.prompt.includes('Operation: spec-status (round 1). Read only.') && !status.prompt.includes('"R1-'), status && status.prompt)
+  check('spec: the answer is the folder and a true or false for each fact, every one required, with no list to leave empty (#147)', status && ['folder', 'plan', 'shape', 'decisions', 'standards', 'references', 'error'].every((key) => status.opts.schema.required.includes(key)) && ['plan', 'shape', 'decisions', 'standards', 'references'].every((key) => status.opts.schema.properties[key].type === 'boolean') && !('files' in status.opts.schema.properties) && !('headings' in status.opts.schema.properties), status && status.opts.schema)
+  // An answer that was not filled in (#147; the return that stopped #167's self-review): it
+  // names no folder, so it is no answer. The stop is the read's own, the workflow's check of
+  // what the agent returned, and a resume reruns the read alone: the shaper is never named.
+  const unfilled = await go('spec: the answer comes back not filled in', baseArgs, { ...two, specUnfilled: ['spec status r1'] })
+  check('spec: an answer that names no folder stops at shape under the read\'s own label, as the workflow\'s own check, and never names the shaper', unfilled.res.status === 'error' && unfilled.res.stage === 'shape' && unfilled.res.error === `spec status r1 returned no answer for ${folder}: it names the folder "", not the one asked about` && JSON.stringify(unfilled.res.resumeFrom) === JSON.stringify({ label: 'spec status r1', attempt: 2 }) && unfilled.res.ownCheck === true && !/shaper/.test(unfilled.res.error), [unfilled.res.status, unfilled.res.stage, unfilled.res.error, unfilled.res.resumeFrom, unfilled.res.ownCheck])
+  const other = await go('spec: the answer names another folder', baseArgs, { ...two, specFolder: 'agent-os/specs/2026-10-20-1600-114-review-round-9' })
+  check('spec: an answer that names another folder is no answer either', other.res.status === 'error' && other.res.stage === 'shape' && other.res.error === `spec status r1 returned no answer for ${folder}: it names the folder "agent-os/specs/2026-10-20-1600-114-review-round-9", not the one asked about` && other.res.ownCheck === true, [other.res.status, other.res.error, other.res.ownCheck])
+  const reread = await go('spec: the read again, on a resume', { ...baseArgs, resume: { 'spec status r1': { attempt: 2, error: unfilled.res.error, hand: { commits: [], paths: [] }, ownCheck: true } } }, two)
+  samePrefix('spec: a resume of the read', unfilled.calls, reread.calls, 4)
+  check('spec: the resumed read is told nothing was fixed by hand and to run the command again, and the run finishes', reread.res.status === 'done' && pick(reread.calls, 'spec status r1').prompt.endsWith(' When that error is the check the workflow runs on what the earlier attempt returned, nothing was fixed by hand for it: run the command again and return what it prints.') && pick(reread.calls, 'shape r1').prompt === pick(unfilled.calls, 'shape r1').prompt, [reread.res.status, pick(reread.calls, 'spec status r1').prompt.slice(-300)])
   check('spec: a usable spec finishes', ok.res.status === 'done', [ok.res.status, ok.res.error])
 
   const missing = { folder: ['no plan.md', 'no shape.md'], plan: ['no plan.md'], shape: ['no shape.md'], decisions: ['no "## Decisions" section in shape.md'] }
@@ -6621,6 +6641,9 @@ function samePrefix(name, first, second, n) {
   check('own reads: the push-and-reply prompt has the agent read nothing for itself', push.includes('The two reads are the whole duplicate check: never look for a reply or a comment yourself, in another command\'s output or by how a text opens.') && !push.includes('pr-comments') && !push.includes('review-comments') && !/opening `Redline/.test(push), push.slice(push.indexOf('Step 2.'), push.indexOf('Replies, as JSON')))
   check('own reads: a dry run\'s push-and-reply prompt names neither read', !pick(dry.calls, 'push and reply r1').prompt.includes('replied') && !pick(dry.calls, 'push and reply r1').prompt.includes('commented'), pick(dry.calls, 'push and reply r1').prompt.slice(0, 900))
   check('own reads: the agent file\'s reply and comment operations name the two reads and no reading of its own', githubAgent.includes('before each reply run `redline-gh.sh replied <pr> <comment-id> <file>`') && githubAgent.includes('first run `redline-gh.sh commented <pr> <file>`, which prints `{posted}`, and post only when it is false') && githubAgent.includes('On a resume the prompt has you run `redline-gh.sh commented <pr> <file>` first') && !githubAgent.includes('when unsure') && !githubAgent.includes('the duplicate check is a reply in that thread opening'), 'agents/redline-github.md, reply and comment')
+  // The spec folder (A7): the script reads it, and the agent file names no command of its own.
+  check('own reads: the agent file\'s spec-status runs the script\'s one read, returns its object and lists nothing itself', githubAgent.includes('run the one `redline-gh.sh spec-status <folder>` line the prompt gives') && githubAgent.includes('you read no file and list nothing yourself') && githubAgent.includes('an answer that does not name the folder asked about is taken as no answer and the read is run again (#147)') && !githubAgent.includes('git -C <repoRoot> grep'), 'agents/redline-github.md, spec-status')
+  check('own reads: docs/running.md says what an answer that names no folder does', read('docs', 'running.md').includes('An answer that does not name the folder asked about was not filled in from what the script printed, so it is no answer'), 'docs/running.md, Rounds, Shape')
   // The Known limits item on the agent's own check loses each half as its read is closed.
   check('own reads: the README no longer says the agent checks for a reply it has posted by its own reading, and docs/running.md says the script does', !read('README.md').includes('The GitHub agent\'s own check for a reply it has already posted') && !read('docs', 'running.md').includes('is a model\'s reading of that output') && read('docs', 'running.md').includes('`replied` and `commented`'), 'README.md, Known limits; docs/running.md')
   check('own reads: the README no longer says the agent maps the comments after a post it skipped', !read('README.md').includes('its mapping after a post it skipped as already posted'), 'README.md, Known limits')

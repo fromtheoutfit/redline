@@ -1711,8 +1711,31 @@ out="$(gh commented 38 "$CM/body-untitled.md" 2>"$WORK/err")"; code=$?
 is "commented: a reply posted as a PR comment whose fourth line opens with no pass's title is refused too" "$code [$out]" "2 []"
 gh commented 99 "$CM/handoff.md" >/dev/null 2>&1; is "commented: a failed read exits 2" "$?" "2"
 
+echo "# spec-status: a round's spec folder, read from the working tree (#147)"
+SF="agent-os/specs/2026-12-09-0708-38-review-round-1"
+mkdir -p "$SF/redline" "$SF/sub"
+printf '%s\n' '# Plan' > "$SF/plan.md"; printf '%s\n' '# Shape' '' '## Decisions' '' '1. One.' > "$SF/shape.md"
+printf '%s\n' '# Standards' > "$SF/standards.md"; printf '%s\n' '# References' > "$SF/references.md"
+status() { gh spec-status "$1" | jq -c '[.folder, .plan, .shape, .decisions, .standards, .references]'; }
+out="$(gh spec-status "$SF" 2>"$WORK/err")"; code=$?
+is "spec-status: a whole folder: exit 0, nothing on stderr, the folder as given and every fact true" "$code $(jq -c . <<<"$out") $(cat "$WORK/err")" "0 {\"folder\":\"$SF\",\"plan\":true,\"shape\":true,\"decisions\":true,\"standards\":true,\"references\":true} "
+is "spec-status: the same from an absolute path, echoed as given" "$(status "$WORK/repo/$SF")" "[\"$WORK/repo/$SF\",true,true,true,true,true]"
+rm "$SF/standards.md"; : > "$SF/references.md"
+is "spec-status: a missing file is false, and so is an empty one, as the commands it replaces listed neither; exit 0" "$(status "$SF") $(gh spec-status "$SF" >/dev/null; echo $?)" "[\"$SF\",true,true,true,false,false] 0"
+printf '%s\n' '# Shape' '' ' ## Decisions' 'See ## Decisions below.' '### Decisions' > "$SF/shape.md"
+is "spec-status: a Decisions heading counts only at the start of a line, at its own level" "$(status "$SF")" "[\"$SF\",true,true,false,false,false]"
+printf '%s\n' '# Shape' '' '## Decisions and what follows' > "$SF/shape.md"
+is "spec-status: a line that starts with the heading counts, as the grep it replaces read it" "$(status "$SF" | jq -c '.[3]')" "true"
+rm "$SF/plan.md" "$SF/shape.md"; printf '%s\n' '# Plan' > "$SF/sub/plan.md"; printf '%s\n' '## Decisions' > "$SF/sub/shape.md"
+is "spec-status: a plan.md and a shape.md in a folder under it are not the folder's" "$(status "$SF")" "[\"$SF\",false,false,false,false,false]"
+is "spec-status: a folder that is not there is every fact false, exit 0: that is the answer" "$(status agent-os/specs/none) $(gh spec-status agent-os/specs/none >/dev/null; echo $?)" '["agent-os/specs/none",false,false,false,false,false] 0'
+is "spec-status: it calls nothing on GitHub" "$(: > "$PAGES/api.log"; gh spec-status "$SF" >/dev/null; wc -l < "$PAGES/api.log" | tr -d ' ')" "0"
+rm -rf agent-os
+
 echo "# usage"
 gh posted-review 38 2>/dev/null; is "usage: posted-review without a round exits 2" "$?" "2"
+gh spec-status 2>/dev/null; is "usage: spec-status without a folder exits 2" "$?" "2"
+gh spec-status a b 2>/dev/null; is "usage: spec-status with two folders exits 2" "$?" "2"
 gh replied 38 3810 2>/dev/null; is "usage: replied without a file exits 2" "$?" "2"
 gh replied 38 x "$RP/r1.md" 2>/dev/null; is "usage: replied with a non-number comment exits 2" "$?" "2"
 gh replied 38 3810 "$WORK/missing.md" 2>/dev/null; is "usage: replied with a missing file exits 2" "$?" "2"

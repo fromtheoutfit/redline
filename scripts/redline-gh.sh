@@ -110,6 +110,17 @@
 #                                  this run's does. A comment with no marker, a teammate's
 #                                  included, is never one. Exit 2 on a gh error, or when the file
 #                                  opens as none of them
+#   spec-status <folder>          what a round's spec folder holds, read from the working tree (no
+#                                  GitHub call; #57, #147): {folder, plan, shape, decisions,
+#                                  standards, references}. folder is the argument as given, so
+#                                  the workflow can tell an answer to its question from one that
+#                                  was never filled in; plan, shape, standards and references
+#                                  are true when the folder holds a file of that name with the
+#                                  .md ending that is not empty, and decisions when a line of
+#                                  its shape.md starts "## Decisions". A file of the same name in
+#                                  a folder under it is not the folder's. A relative folder is
+#                                  read from the repository's root. Exit 0 whatever it finds: a
+#                                  false is the answer
 #   prior-findings <n>             every finding Redline's posted rounds list, with its disposition,
 #                                  for the next run's known-finding check (#35): [{id, round,
 #                                  review_id, category, severity, confidence, file, line, title,
@@ -1449,6 +1460,23 @@ case "$cmd" in
             resolved="$(jq --argjson cid "$cid" --arg tid "$tid" '. + [{id: $cid, thread: $tid}]' <<<"$resolved")"
         done <<<"$(jq -r '.resolve[] | "\(.id)\t\(.thread)"' <<<"$plan")"
         jq -n --argjson resolved "$resolved" --argjson skipped "$(jq '.skipped' <<<"$plan")" '{resolved: $resolved, skipped: $skipped}'
+        ;;
+
+    spec-status)
+        [[ $# -eq 1 ]] || usage
+        # The spec check's read (#57), made here since #147: until then the GitHub agent ran two
+        # git grep lines and built two lists from what they printed, and an agent that printed
+        # four files returned an empty list. Each fact is a true or false of its own, and the
+        # folder is echoed, so an answer that was not filled in is no answer. A file counts when
+        # it holds a line, as git grep -e '' listed it; the heading is a line that starts with
+        # it, as the second grep read it.
+        folder="$1"
+        present() { if [[ -f "$folder/$1" && -s "$folder/$1" ]]; then echo true; else echo false; fi; }
+        decisions=false
+        if [[ "$(present shape.md)" == true ]] && grep -q -e '^## Decisions' -- "$folder/shape.md"; then decisions=true; fi
+        jq -cn --arg folder "$folder" --argjson plan "$(present plan.md)" --argjson shape "$(present shape.md)" --argjson decisions "$decisions" \
+            --argjson standards "$(present standards.md)" --argjson references "$(present references.md)" \
+            '{folder: $folder, plan: $plan, shape: $shape, decisions: $decisions, standards: $standards, references: $references}'
         ;;
 
     -h|--help|help)
