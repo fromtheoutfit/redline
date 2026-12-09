@@ -1009,7 +1009,6 @@ const FILE_OP_SCHEMA = {
   properties: { operation: str, files: strings, error: str },
 }
 
-// Finish's read of the highest posted round (#81), as redline-gh.sh last-round prints it.
 // Finish's read of the run record (#147), as redline-gh.sh record-status prints it: the paths it
 // was asked about beside the files no commit holds, so an empty list of files is "nothing to
 // commit" only in an answer that names those paths.
@@ -1019,6 +1018,7 @@ const RECORD_STATUS_SCHEMA = {
   properties: { operation: str, paths: strings, files: strings, error: str },
 }
 
+// Finish's read of the highest posted round (#81), as redline-gh.sh last-round prints it.
 const LAST_ROUND_SCHEMA = {
   type: 'object',
   required: ['operation', 'round', 'error'],
