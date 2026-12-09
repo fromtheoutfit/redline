@@ -6470,7 +6470,7 @@ async function commitRecord() {
   // workflow's own check of what the read returned, under the read's label; a resume reads again.
   const named = Array.isArray(status.paths) ? status.paths.map((path) => String(path).trim()) : []
   if (JSON.stringify(named) !== JSON.stringify(asked) || !Array.isArray(status.files)) {
-    throw checkError('finish', `record files returned no answer for the run record: it names the paths ${JSON.stringify(named)}, not the ones asked about (${asked.join(' ')})`)
+    throw checkError('finish', `record files returned no answer for the run record: ${JSON.stringify(named) !== JSON.stringify(asked) ? `it names the paths ${JSON.stringify(named)}, not the ones asked about (${asked.join(' ')})` : 'its files are no list'}`)
   }
   const listed = unique(status.files.map((path) => path.trim()).filter((path) => path !== ''))
   const inRecord = (path) => path === start || folders.some((folder) => path.startsWith(folder))

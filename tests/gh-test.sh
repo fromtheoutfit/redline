@@ -99,6 +99,10 @@
 # (`**R1-9** · correctness · high · confirmed`), their reply inside a Redline thread that opens
 # `**R1-2** · `, a round 2 with no marker, as a release before 0.5.3 posted it, and a teammate's
 # review whose first line is `Redline round 3`, with the review's marker quoted in a fence.
+# Round 1's body also lists a finding that has neither a comment nor a marker and quotes, under
+# Not placed inline, the marker of a finding that has its comment; round 1's review has a comment
+# that opens with no finding and holds an id on a later line, one that opens with another round's
+# id, and a reply that carries the review's own id; and round 2 was posted a second time.
 # Its threads hold the replies `replied` reads: two of round 1 that the script posted in the first
 # finding's thread; in the second finding's, a teammate's reply that opens `Redline round 1: `,
 # one of theirs that quotes the reply's marker in a fence, and a round 11 reply of Redline's; in
@@ -108,7 +112,9 @@
 # pass's review body; two handoffs, an earlier run's, which quotes another finding's marker and
 # header and a cap-hit comment's text on later lines, and this run's; a summary; a handoff with no
 # marker; and a teammate's two comments, one that is the cap-hit comment's text and one that opens
-# as a reply posted as a PR comment does, neither with a marker.
+# as a reply posted as a PR comment does, neither with a marker. The summary is stored with
+# GitHub's line ends, and one more reply posted as a PR comment answers a finding under a header
+# that names another file.
 # Runs in a throwaway repository under the system temp directory.
 #
 #   tests/gh-test.sh
@@ -777,6 +783,9 @@ is "post-review: a review GitHub takes: exits 0, posted once, nothing on stderr"
 is "post-review: a review GitHub takes: the patch-less files' comments go inline" "$(post_paths 1)" "src/small.js,src/big.js,data/huge.json"
 is "post-review: a review GitHub takes: the output names the review, its comments and the moved one" "$(jq -c '[.review_id, [.comments[].id], [.moved[].id]]' <<<"$out")" '[900,[9001,9002,9003],["R1-4"]]'
 is "post-review: each comment it prints names its finding, read off the start of its body (#147)" "$(jq -c '[.comments[] | [.id, .finding]]' <<<"$out")" '[[9001,"R1-1"],[9002,"R1-2"],[9003,"R1-3"]]'
+fresh_posts
+jq -n '{body: "Redline round 1", comments: [{path: "src/small.js", line: 10, body: "A note that opens with no finding.\n**R1-7** · nit · low · confirmed, on a later line."}]}' > "$WORK/review-20-note.json"
+is "post-review: a comment whose body holds a finding's id on a later line only names none (#147)" "$(gh post-review 20 "$WORK/review-20-note.json" 2>/dev/null | jq -c '[.comments[] | .finding]')" '[""]'
 
 fresh_posts; echo "data/huge.json" > "$PAGES/too-large.txt"
 out="$(gh post-review 20 "$WORK/review-20-post.json" 2>"$WORK/err")"; code=$?
@@ -1643,11 +1652,12 @@ is "posted-review: exits 0 with nothing on stderr" "$code $(cat "$WORK/err")" "0
 is "posted-review: the round's own review, by its id and its URL" "$(jq -c '[.review_id, .html_url]' <<<"$out")" '[3800,"https://github.com/o/r/pull/38#pullrequestreview-3800"]'
 is "posted-review: its own inline comments, each with the finding its body opens with: a line that opens as another finding's does, later in a body, names nothing" "$(jq -c '[.comments[] | [.id, .finding, .path, .line, .side]]' <<<"$out")" '[[3810,"R1-1","src/a.js",3,"RIGHT"],[3812,"R1-2","src/a.js",9,"RIGHT"]]'
 is "posted-review: a teammate's inline comment that opens as a finding's does is not listed, nor is their reply in a Redline thread that opens as one" "$(jq -c '[.comments[].id | select(. == 3811 or . == 3813)]' <<<"$out")" '[]'
+is "posted-review: nor is a reply that carries the review's id, a comment of the review whose body opens with no finding, or one that opens with another round's id" "$(jq -c '[.comments[].id | select(. == 3814 or . == 3815 or . == 3816)]' <<<"$out")" '[]'
 is "posted-review: each comment keeps its body, as post-review prints it" "$(jq -c --slurpfile c "$FIX/comments-38.json" '[.comments[].body] == [$c[0][] | select(.id == 3810 or .id == 3812) | .body]' <<<"$out")" "true"
-is "posted-review: the finding moved under Not placed inline is listed by its id, and a marker its description quotes there is not" "$(jq -c '.moved' <<<"$out")" '[{"id":"R1-3"}]'
+is "posted-review: the finding moved under Not placed inline is listed by its id; a marker quoted there for an id the body does not list, the marker of a finding that has its own comment, and a listed line with neither a comment nor a marker are not" "$(jq -c '.moved' <<<"$out")" '[{"id":"R1-3"}]'
 is "posted-review: the keys are post-review's" "$(jq -c 'keys' <<<"$out")" '["comments","html_url","moved","review_id"]'
 out="$(gh posted-review 38 2 2>"$WORK/err")"; code=$?
-is "posted-review: a round with no marker, as a release before 0.5.3 posted it, is read by its whole lines, as has-review reads it" "$code $(jq -c '[.review_id, [.comments[] | [.id, .finding]], .moved]' <<<"$out") $(gh has-review 38 2; echo $?)" '0 [3802,[[3821,"R2-1"]],[]] 0'
+is "posted-review: a round with no marker, as a release before 0.5.3 posted it, is read by its whole lines, as has-review reads it; of two reviews of the round, the older" "$code $(jq -c '[.review_id, [.comments[] | [.id, .finding]], .moved]' <<<"$out") $(gh has-review 38 2; echo $?)" '0 [3802,[[3821,"R2-1"]],[]] 0'
 out="$(gh posted-review 38 3 2>"$WORK/err")"; code=$?
 is "posted-review: a teammate's review whose first line is the round, with the marker quoted in a fence, is no round: exit 1, nothing printed, as has-review says" "$code [$out] $(gh has-review 38 3; echo $?)" "1 [] 1"
 has "posted-review: and one line on stderr names the round and the pull request" "$(cat "$WORK/err")" "redline-gh.sh: no Redline round 3 review on pull request 38"
@@ -1662,6 +1672,8 @@ printf '%s' 'Redline round 3: carried forward as R3-1; fixed in 7654321 (redline
 printf '%s' 'Redline round 11: fixed in 3456789 (redline: R11-1 x). · decided by: redline' > "$RP/r11.md"
 printf '%s' $'Redline human review 1:\n\n**H1-1**: fixed in 2345678 (redline: H1-1 test the empty case). · decided by: @marcamos\n\n**H1-2**: no change requested. · decided by: redline' > "$RP/h1.md"
 printf '%s' 'Fixed in 1234567, thanks.' > "$RP/plain.md"
+printf '%s' 'Redline round 1:fixed in 1234567, with no space after the colon.' > "$RP/nospace.md"
+printf '%s' 'As Redline round 1: said, fixed in 1234567.' > "$RP/later.md"
 out="$(gh replied 38 3810 "$RP/r1.md" 2>"$WORK/err")"; code=$?
 is "replied: a reply of the pass that the script posted in the thread is found, the newest by its id; exit 0, nothing on stderr" "$code $(jq -c . <<<"$out") $(cat "$WORK/err")" '0 {"comment":3810,"id":3835} '
 is "replied: a teammate's reply that opens with the pass's title and its colon is not one, nor is theirs that quotes the reply's marker in a fence, nor a round 11 reply for round 1; the same title in another thread is not this thread's" "$(gh replied 38 3812 "$RP/r1.md" | jq -c .)" '{"comment":3812,"id":0}'
@@ -1672,6 +1684,7 @@ is "replied: a comment no thread holds has no reply" "$(gh replied 38 9999 "$RP/
 out="$(gh replied 38 3810 "$RP/plain.md" 2>"$WORK/err")"; code=$?
 is "replied: a file that opens with no pass's title is refused: exit 2, nothing printed" "$code [$out]" "2 []"
 has "replied: and one line names the file and the titles" "$(cat "$WORK/err")" "redline-gh.sh: $RP/plain.md opens with no pass's title (Redline round <n>: or Redline human review <n>:); nothing to look for"
+is "replied: so is one whose title is not followed by a space or the line's end, and one whose first line holds the title after other words" "$(gh replied 38 3810 "$RP/nospace.md" 2>/dev/null; echo $?) $(gh replied 38 3810 "$RP/later.md" 2>/dev/null; echo $?)" "2 2"
 gh replied 99 3810 "$RP/r1.md" >/dev/null 2>&1; is "replied: a failed read exits 2" "$?" "2"
 
 echo "# commented: a PR comment already posted (#147)"
@@ -1684,6 +1697,8 @@ printf '%s' $'<!-- redline:R1-5 -->\n**R1-5** · `src/c.js:2` · from the Redlin
 printf '%s' $'<!-- redline:R1-6 -->\n**R1-6** · `src/c.js:5` · from the Redline round 1 review body\n\nRedline round 1: fixed in 1111111. · decided by: redline' > "$CM/body-teammate.md"
 printf '%s' $'<!-- redline:H1-3 -->\n**H1-3** · from review 50 by @marcamos\n\nRedline human review 1: no change requested. A remark. · decided by: redline' > "$CM/body-h1.md"
 printf '%s' $'<!-- redline:R1-3 -->\n'"$HDR3"$'\n\nFixed, thanks.' > "$CM/body-untitled.md"
+printf '%s' $'<!-- redline:R1-7 -->\n**R1-7** · `src/y.js:2` · from the Redline round 1 review body\n\nRedline round 1: fixed in 2222222. · decided by: redline' > "$CM/body-other-header.md"
+printf '%s' $'<!-- redline:R1-7 -->\n**R1-7** · `src/x.js:1` · from the Redline round 1 review body\n\nRedline round 1: fixed in 2222222. · decided by: redline' > "$CM/body-same-header.md"
 printf '%s\n' $'Redline handoff\n\nRounds 1 and 2 are done.\n\n### Fixed (2)\n\n- **R1-1** First\n- **R1-2** Second' > "$CM/handoff.md"
 printf '%s' $'Redline handoff\n\nRounds 1 and 2 are done.\n\n### Fixed (2)\n\n- **R1-1** First\n- **R1-2** Second, reworded' > "$CM/handoff-other.md"
 printf '%s' $'Redline handoff\n\nAn older run\'s, posted before the marker existed.' > "$CM/handoff-unmarked.md"
@@ -1699,11 +1714,12 @@ is "commented: another pass's reply to the same finding, with the same marker an
 is "commented: a marker and a header on later lines of a handoff are no reply" "$(posted body-quoted.md)" "false"
 is "commented: a teammate's comment that opens as a reply posted as a PR comment does, with no marker, is not one" "$(posted body-teammate.md)" "false"
 is "commented: a human pass's reply to a review body is found the same way" "$(posted body-h1.md)" "true"
+is "commented: a reply to the same finding under another header is not the file's, and under the file's header it is" "$(posted body-other-header.md) $(posted body-same-header.md)" "false true"
 is "commented: a handoff is found by its whole text, the marker taken off and the line ends at the end aside" "$(posted handoff.md)" "true"
 is "commented: an earlier run's handoff, and one that differs in a word, are not this one" "$(posted handoff-other.md)" "false"
 is "commented: a handoff with no marker is not counted: a run never meets one of its own" "$(posted handoff-unmarked.md)" "false"
 is "commented: a teammate's comment that is the cap-hit comment's text, and that text quoted on later lines of a handoff, are no cap-hit comment" "$(posted cap.md)" "false"
-is "commented: a summary is found by its whole text, and one that differs is not" "$(posted summary.md) $(posted summary-other.md)" "true false"
+is "commented: a summary is found by its whole text, here posted with GitHub's line ends and one after its marker, and one that differs is not" "$(posted summary.md) $(posted summary-other.md)" "true false"
 out="$(gh commented 38 "$CM/plain.md" 2>"$WORK/err")"; code=$?
 is "commented: a file that opens as none of the comments Redline posts is refused: exit 2, nothing printed" "$code [$out]" "2 []"
 has "commented: and one line names the file" "$(cat "$WORK/err")" "redline-gh.sh: $CM/plain.md opens as none of the comments Redline posts; nothing to look for"
@@ -1723,10 +1739,15 @@ is "spec-status: the same from an absolute path, echoed as given" "$(status "$WO
 rm "$SF/standards.md"; : > "$SF/references.md"
 is "spec-status: a missing file is false, and so is an empty one, as the commands it replaces listed neither; exit 0" "$(status "$SF") $(gh spec-status "$SF" >/dev/null; echo $?)" "[\"$SF\",true,true,true,false,false] 0"
 printf '%s\n' '# Shape' '' ' ## Decisions' 'See ## Decisions below.' '### Decisions' > "$SF/shape.md"
+mkdir "$SF/standards.md"; echo inside > "$SF/standards.md/note"
+is "spec-status: a folder of a file's name is no file" "$(status "$SF" | jq -c '.[4]')" "false"
+rm -rf "$SF/standards.md"
 is "spec-status: a Decisions heading counts only at the start of a line, at its own level" "$(status "$SF")" "[\"$SF\",true,true,false,false,false]"
 printf '%s\n' '# Shape' '' '## Decisions and what follows' > "$SF/shape.md"
 is "spec-status: a line that starts with the heading counts, as the grep it replaces read it" "$(status "$SF" | jq -c '.[3]')" "true"
-rm "$SF/plan.md" "$SF/shape.md"; printf '%s\n' '# Plan' > "$SF/sub/plan.md"; printf '%s\n' '## Decisions' > "$SF/sub/shape.md"
+rm "$SF/shape.md"
+is "spec-status: with plan.md there and shape.md gone, each answers for itself, and the heading is not looked for: nothing on stderr" "$(status "$SF") [$(gh spec-status "$SF" 2>&1 >/dev/null)]" "[\"$SF\",true,false,false,false,false] []"
+rm "$SF/plan.md"; printf '%s\n' '# Plan' > "$SF/sub/plan.md"; printf '%s\n' '## Decisions' > "$SF/sub/shape.md"
 is "spec-status: a plan.md and a shape.md in a folder under it are not the folder's" "$(status "$SF")" "[\"$SF\",false,false,false,false,false]"
 is "spec-status: a folder that is not there is every fact false, exit 0: that is the answer" "$(status agent-os/specs/none) $(gh spec-status agent-os/specs/none >/dev/null; echo $?)" '["agent-os/specs/none",false,false,false,false,false] 0'
 is "spec-status: it calls nothing on GitHub" "$(: > "$PAGES/api.log"; gh spec-status "$SF" >/dev/null; wc -l < "$PAGES/api.log" | tr -d ' ')" "0"
@@ -1746,6 +1767,9 @@ is "record-status: a name git would print in quotes is listed as it is, whole" "
 is "record-status: every file is a path from the repository's root, with no status letters before it" "$(jq -c --arg rd "$RD/" '[.files[] | startswith($rd)] | all' <<<"$out")" "true"
 is "record-status: a path that holds nothing uncommitted, or that is not there, gives no file: exit 0" "$(gh record-status "$RD2/" agent-os/none/ | jq -c .) $(gh record-status "$RD2/" >/dev/null; echo $?)" "{\"paths\":[\"$RD2/\",\"agent-os/none/\"],\"files\":[]} 0"
 is "record-status: one path that is a file is listed when no commit holds it" "$(gh record-status "$RD/handoff.md" | jq -c .files)" "[\"$RD/handoff.md\"]"
+hgit mv "$RD/round-1-review.json" "$RD/round-1-review-moved.json"; echo late > "$RD2/handoff.md"
+is "record-status: a file moved and staged is listed under its old name and its new one, each a whole path" "$(gh record-status "$RD/" | jq -c '[.files[] | select(test("/round-1-review[^/]*$"))] | sort')" "[\"$RD/round-1-review-moved.json\",\"$RD/round-1-review.json\"]"
+is "record-status: a file in a folder no commit holds is listed itself, not its folder" "$(gh record-status "$RD2/" | jq -c .files)" "[\"$RD2/handoff.md\"]"
 is "record-status: it calls nothing on GitHub" "$(: > "$PAGES/api.log"; gh record-status "$RD/" >/dev/null; wc -l < "$PAGES/api.log" | tr -d ' ')" "0"
 rm -rf agent-os other
 

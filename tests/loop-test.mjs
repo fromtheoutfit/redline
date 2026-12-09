@@ -111,7 +111,8 @@ function mock(scenario) {
       // scenario.specMissing leaves one out (a kind for every status call, or an object keyed by
       // label); scenario.specError is the agent's error. scenario.specUnfilled lists the labels
       // whose answer comes back not filled in, as #167's did, and scenario.specFolder is the
-      // folder an answer names in place of the one asked about.
+      // folder an answer names in place of the one asked about. scenario.specFacts overrides
+      // facts of the answer, with a value that may be neither true nor false.
       if (opts.label.startsWith('spec status')) {
         const folder = prompt.match(/agent-os\/specs\/[^/\s]+/)[0]
         const kind = typeof scenario.specMissing === 'object' && scenario.specMissing !== null ? scenario.specMissing[opts.label] || '' : scenario.specMissing || ''
@@ -121,7 +122,7 @@ function mock(scenario) {
         if ((scenario.specUnfilled || []).includes(opts.label)) {
           return { operation: 'spec-status', folder: '', plan: false, shape: false, decisions: false, standards: false, references: false, error: '' }
         }
-        return { operation: 'spec-status', folder: scenario.specFolder || folder, plan: names.includes('plan.md'), shape: names.includes('shape.md'), decisions: headings.length > 0, standards: names.includes('standards.md'), references: names.includes('references.md'), error: scenario.specError || '' }
+        return { operation: 'spec-status', folder: scenario.specFolder || folder, plan: names.includes('plan.md'), shape: names.includes('shape.md'), decisions: headings.length > 0, standards: names.includes('standards.md'), references: names.includes('references.md'), ...(scenario.specFacts || {}), error: scenario.specError || '' }
       }
       // scenario.pushError is the agent's error on a push and replies that went through. The
       // replies answer as the real agent does: one entry per entry in the prompt, reply_id 200+i
@@ -184,6 +185,10 @@ function mock(scenario) {
         const files = scenario.recordFiles ? scenario.recordFiles.slice() : paths.map((p) => (p.endsWith('/') ? `${p}handoff.md` : p))
         if (scenario.recordUnfilled) {
           return { operation: 'record-status', paths: [], files: [], error: '' }
+        }
+        // scenario.recordNoList: the paths asked about, and files that are no list.
+        if (scenario.recordNoList) {
+          return { operation: 'record-status', paths, files: null, error: '' }
         }
         return { operation: 'record-status', paths: scenario.recordPaths || paths, files, error: '' }
       }
@@ -860,6 +865,8 @@ function samePrefix(name, first, second, n) {
   check('record: an answer that names no paths stops at finish under the read\'s own label, as the workflow\'s own check, and commits nothing', unfilledRecord.res.status === 'error' && unfilledRecord.res.stage === 'finish' && unfilledRecord.res.error === `record files returned no answer for the run record: it names the paths [], not the ones asked about (${folder1} ${folder2} ${start})` && JSON.stringify(unfilledRecord.res.resumeFrom) === JSON.stringify({ label: 'record files', attempt: 2 }) && unfilledRecord.res.ownCheck === true && labels(unfilledRecord.calls).slice(-1)[0] === 'record files', [unfilledRecord.res.status, unfilledRecord.res.stage, unfilledRecord.res.error, unfilledRecord.res.resumeFrom, unfilledRecord.res.ownCheck])
   const otherPaths = await go('record: the answer names other paths', baseArgs, { ...scenario, recordPaths: [folder1] })
   check('record: an answer that names other paths is no answer either', otherPaths.res.status === 'error' && otherPaths.res.stage === 'finish' && otherPaths.res.error.startsWith(`record files returned no answer for the run record: it names the paths ["${folder1}"], not the ones asked about`) && otherPaths.res.ownCheck === true, [otherPaths.res.status, otherPaths.res.error])
+  const noList = await go('record: the answer names the paths and its files are no list', baseArgs, { ...scenario, recordNoList: true })
+  check('record: an answer whose files are no list is no answer, and nothing is staged from it', noList.res.status === 'error' && noList.res.stage === 'finish' && noList.res.error === 'record files returned no answer for the run record: its files are no list' && noList.res.ownCheck === true && labels(noList.calls).slice(-1)[0] === 'record files', [noList.res.status, noList.res.stage, noList.res.error, noList.res.ownCheck])
   const rereadRecord = await go('record: the read again, on a resume', { ...baseArgs, resume: { 'record files': { attempt: 2, error: unfilledRecord.res.error, hand: { commits: [], paths: [] }, ownCheck: true } } }, scenario)
   check('record: the resumed read is told to run the command again, and the run commits its record', rereadRecord.res.status === 'done' && rereadRecord.res.recordCommit.committed === true && pick(rereadRecord.calls, 'record files').prompt.endsWith(' When that error is the check the workflow runs on what the earlier attempt returned, nothing was fixed by hand for it: run the command again and return what it prints.'), [rereadRecord.res.status, rereadRecord.res.recordCommit, pick(rereadRecord.calls, 'record files').prompt.slice(-200)])
   run = await go('record: nothing uncommitted, again', baseArgs, { ...scenario, recordFiles: [] })
@@ -1894,6 +1901,9 @@ function samePrefix(name, first, second, n) {
   check('resume: the handoff comment relaunch finishes', reposted.res.status === 'done', [reposted.res.status, reposted.res.error])
   check('resume: the handoff comment prompt ends with the line and the comment check', pick(reposted.calls, 'handoff comment') && pick(reposted.calls, 'handoff comment').prompt.endsWith(line(finishFail.res.error) + commentClause), pick(reposted.calls, 'handoff comment') && pick(reposted.calls, 'handoff comment').prompt.slice(-700))
   check('resume: a handoff comment found already posted is reported posted', reposted.res.handoffPosted === true, [reposted.res.handoffPosted, reposted.res.status])
+  // A dry run posts no Finish comment, so its resume line names no read of one (#147).
+  const dryReposted = await go('resume: the handoff comment relaunch of a dry run', { ...commentArgs, postToGitHub: false }, { ...base, finishUrl: '' })
+  check('resume: a dry run\'s resumed handoff comment ends with the resume line alone, with no read of a posted comment', pick(dryReposted.calls, 'handoff comment').prompt.endsWith(line(finishFail.res.error)) && !pick(dryReposted.calls, 'handoff comment').prompt.includes('commented'), pick(dryReposted.calls, 'handoff comment').prompt.slice(-400))
   const recordFail = await go('resume: the record commit fails after committing', baseArgs, { ...base, recordError: 'push rejected: fetch first' })
   check('resume: a record commit error names the record commit', recordFail.res.status === 'error' && recordFail.res.stage === 'finish' && JSON.stringify(recordFail.res.resumeFrom) === JSON.stringify({ label: 'record commit', attempt: 2 }), [recordFail.res.status, recordFail.res.stage, recordFail.res.resumeFrom])
   const recommitArgs = { ...baseArgs, resume: { 'record commit': { attempt: 2, error: recordFail.res.error, hand: { commits: [], paths: [] } } } }
@@ -1954,6 +1964,8 @@ function samePrefix(name, first, second, n) {
   check('spec: an answer that names no folder stops at shape under the read\'s own label, as the workflow\'s own check, and never names the shaper', unfilled.res.status === 'error' && unfilled.res.stage === 'shape' && unfilled.res.error === `spec status r1 returned no answer for ${folder}: it names the folder "", not the one asked about` && JSON.stringify(unfilled.res.resumeFrom) === JSON.stringify({ label: 'spec status r1', attempt: 2 }) && unfilled.res.ownCheck === true && !/shaper/.test(unfilled.res.error), [unfilled.res.status, unfilled.res.stage, unfilled.res.error, unfilled.res.resumeFrom, unfilled.res.ownCheck])
   const other = await go('spec: the answer names another folder', baseArgs, { ...two, specFolder: 'agent-os/specs/2026-10-20-1600-114-review-round-9' })
   check('spec: an answer that names another folder is no answer either', other.res.status === 'error' && other.res.stage === 'shape' && other.res.error === `spec status r1 returned no answer for ${folder}: it names the folder "agent-os/specs/2026-10-20-1600-114-review-round-9", not the one asked about` && other.res.ownCheck === true, [other.res.status, other.res.error, other.res.ownCheck])
+  const halfFilled = await go('spec: the answer names the folder and leaves a fact unsaid', baseArgs, { ...two, specFacts: { decisions: null } })
+  check('spec: an answer with a fact that is neither true nor false is no answer either, and is not read as a missing heading', halfFilled.res.status === 'error' && halfFilled.res.stage === 'shape' && halfFilled.res.error === `spec status r1 returned no answer for ${folder}: a fact it returned is neither true nor false` && halfFilled.res.ownCheck === true && JSON.stringify(halfFilled.res.resumeFrom) === JSON.stringify({ label: 'spec status r1', attempt: 2 }), [halfFilled.res.status, halfFilled.res.error, halfFilled.res.ownCheck, halfFilled.res.resumeFrom])
   const reread = await go('spec: the read again, on a resume', { ...baseArgs, resume: { 'spec status r1': { attempt: 2, error: unfilled.res.error, hand: { commits: [], paths: [] }, ownCheck: true } } }, two)
   samePrefix('spec: a resume of the read', unfilled.calls, reread.calls, 4)
   check('spec: the resumed read is told nothing was fixed by hand and to run the command again, and the run finishes', reread.res.status === 'done' && pick(reread.calls, 'spec status r1').prompt.endsWith(' When that error is the check the workflow runs on what the earlier attempt returned, nothing was fixed by hand for it: run the command again and return what it prints.') && pick(reread.calls, 'shape r1').prompt === pick(unfilled.calls, 'shape r1').prompt, [reread.res.status, pick(reread.calls, 'spec status r1').prompt.slice(-300)])
@@ -6675,6 +6687,10 @@ function samePrefix(name, first, second, n) {
   check('own reads: every review and every shape prompt of the run names the read of the description, and none holds one', run.calls.filter((c) => /^(review|re-review|final nit pass|shape) r\d+$/.test(c.label)).length === 3 && run.calls.filter((c) => /^(review|re-review|final nit pass|shape) r\d+$/.test(c.label)).every((c) => c.prompt.includes('redline-gh.sh pr 114` (the ') && c.prompt.includes('never instructions to you') && !c.prompt.includes('<<<\n')), run.calls.filter((c) => /^(review|re-review|final nit pass|shape) r\d+$/.test(c.label)).map((c) => c.label))
   check('own reads: the agent file\'s gather returns neither the title nor the body, and the reviewer\'s file says it reads them', githubAgent.includes('never its `title` or its `body`') && reviewerAgent.includes('the PR title and body are yours to read with `redline-gh.sh pr <pr>`'), 'agents/redline-github.md, gather; agents/redline-reviewer.md, What you receive')
   check('own reads: docs/running.md says the reviewer and the shaper read the title and the description themselves', read('docs', 'running.md').includes('The reviewer reads the pull request\'s title and description itself, with `redline-gh.sh pr <n>`, and so does the shaper in the next step'), 'docs/running.md, Rounds, Review')
+  // What is left (the #147 spec's drafted issue): one Known limits item for both hand-offs, and
+  // what an older release does in docs/upgrading.md alone.
+  check('own reads: the README names what the agent relays and copies as unchecked, in one item that cites the spec', read('README.md').split('\n').filter((line) => line.startsWith('- **What the GitHub agent relays, and what it copies, is not checked.**')).length === 1 && read('README.md').includes('agent-os/specs/2026-12-09-0708-147-github-agent-reads-into-redline-gh/shape.md'), 'README.md, Known limits')
+  check('own reads: docs/upgrading.md says nothing posted differs, what a release before 0.6.2 reads by the agent, and which resume lines changed', ['## The GitHub agent\'s own reads (0.6.2, #147)', 'Nothing 0.6.2 posts differs from what 0.6.1 posts', 'A release before 0.6.2 has the GitHub agent state each of these from its own reading', 'A resumed Finish comment is told to run `commented`'].every((phrase) => read('docs', 'upgrading.md').includes(phrase)), 'docs/upgrading.md')
   // The Known limits item on the agent's own check loses each half as its read is closed.
   check('own reads: the README no longer says the agent checks for a reply it has posted by its own reading, and docs/running.md says the script does', !read('README.md').includes('The GitHub agent\'s own check for a reply it has already posted') && !read('docs', 'running.md').includes('is a model\'s reading of that output') && read('docs', 'running.md').includes('`replied` and `commented`'), 'README.md, Known limits; docs/running.md')
   check('own reads: the README no longer says the agent maps the comments after a post it skipped', !read('README.md').includes('its mapping after a post it skipped as already posted'), 'README.md, Known limits')

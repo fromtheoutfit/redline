@@ -135,4 +135,72 @@ One entry a touched plugin file; each task's commit carries its own edits.
 
 ## As built
 
-(filled in by Task 7)
+Commits: Task 1 `8acca70`; Task 2 `77f0e99`; Task 3 `820a345`; Task 4 `51f4701`; Task 5 `0a4372c`; Task 6 `93221f0`; Task 7, this record with the cases the mutations asked for, the upgrading section and the Known limits item.
+
+Where the build differs from the plan above is listed under Decisions in `shape.md`, "Build defaults". The subcommands, the prompts and the stops are as planned.
+
+### Table A
+
+Run again on the built code; the rows are in `shape.md`, "As built (Task 7)".
+
+### The sweep
+
+The standard's way: a copy of the loop harness as built, whose mock answers in the shape each script reads (the answer shapes of gather, spec status and record status changed), ran every scenario once under `workflows/redline-loop.js` as it read on `main` at `8d55402` and once as built. Each call's label, prompt and options were kept, and the two records compared.
+
+- 937 runs. 46 are identical: each is refused before any agent runs. 891 differ.
+- Every call that differs is one the plan lists, and differs in the planned place alone: each side was reduced by that one difference and the two then compared equal.
+
+| Call | Differ | What differs |
+|---|---|---|
+| gather | 1,385 | the sentence that names the fields; the schema without `title` and `body` |
+| review, re-review, final nit pass | 832, 469, 75 | the `PR #<n>` line and the description, now a read |
+| shape | 884 | the description, now a read with its clause. The 45 human-pass shape calls are identical |
+| post | 1,357 | Step 2. The 19 identical are dry runs |
+| push and reply, deferred replies | 678, 10 | the routes. The 10 identical are dry runs |
+| spec status | 1,062 | the read and its schema. One of them, this spec's resumed read, also quotes another stop's error in its resume line |
+| record files | 611 | the read and its schema |
+| handoff comment | 2 | both are resumes: the Finish clause of the resume line |
+
+- Identical in every run: coverage, reshape, the human pass's shape, resolve, both approvers, snapshot, baseline, implement, check, repair, recheck, the verdict calls, file deferred, last round, PR description, resolve threads, the Finish comments of a first run, record commit.
+- Four runs take another path, each a scenario of this spec: an answer that names another folder, or leaves a fact unsaid, now stops at the read; a record answer that names other paths now stops at Finish; and the resumed record read's args are refused by the workflow before the change, whose stop gave no error for them to carry.
+- No difference outside the plan's list was found, so none was put to the person.
+
+The file a prompt gives the agent to write (a review, a reply, a Finish comment) sits outside the reduced places, so the sweep also shows that no text the workflow composes for GitHub changed.
+
+### Two versions (answer 18)
+
+The whole gh harness as built, run once with `scripts/redline-gh.sh` as it read at `8d55402` (0.6.1) and once as built, every write the fake `gh` received kept:
+
+| What was sent | Entries | 0.6.1 against built |
+|---|---|---|
+| reviews (`post-review`) | 31 | byte for byte the same |
+| replies in threads | 16 | the same |
+| PR comments | 18 | the same |
+| issue lookups and creates (`defer`) | 56 | the same |
+| thread mutations | 2 | the same |
+
+Under 0.6.1's script the harness fails 44 cases, each one of this spec's (the five subcommands and `finding`).
+
+Each release's readers over the same fixtures: `has-review` (six rounds), `last-round`, `prior-findings`, `last-human-review`, `human-review` (two selectors), `review-comments` and `pr-comments` on each of 25 fixture pull requests, and `threads` on PR 13. 326 reads, 4,851 lines, identical between the two scripts.
+
+Nothing differed, so the build did not stop, and `docs/upgrading.md` has its section.
+
+### Mutations
+
+- **The script:** 42 mutations of the new clauses, each run against the whole gh harness on a copy of the script. 24 went red at once. 18 stayed green; 17 were clauses no case reached, and each has a case now: an id on a later line of a comment `post-review` printed; a title with no space after its colon, and one after other words; the newer of two reviews of a round; a reply that carries the review's id; a comment that opens with no finding; one that opens with another round's id; a marker quoted for a finding that has its comment; a listed line with neither; a reply under another header; a posted text that ends in a line end, and in GitHub's; a folder of a file's name; `plan.md` without `shape.md`, and no line on stderr for it; a staged move; a file in a folder no commit holds. 41 are red.
+- **One equivalent:** dropping the test of a body reply's first line in `commented`. `marked` already holds a body reply's first line to the id its second line opens with, so two comments with the same second line have the same first, and no input tells the two apart. The neighbouring clause, the second line, is pinned red (the reply under another header).
+- **The workflow:** 22 mutations of the two checks, the resume line's clauses, the schemas and the prompts, each against the whole loop harness. 19 went red at once; the three that stayed green each have a case now (a fact that is neither true nor false; files that are no list; a dry run's resumed Finish comment). All 22 are red.
+
+### The harnesses
+
+`tests/gh-test.sh` 527 passed; `node tests/loop-test.mjs` 2,426 passed; `tests/guard-test.sh` 631 passed. CI's shellcheck line is clean. The gate is Task 8.
+
+### Docs (gate step 10)
+
+- `scripts/redline-gh.sh`: its header and `docs/scripts.md`, "redline-gh.sh", with each subcommand's commit (`77f0e99`, `820a345`, `51f4701`, `0a4372c`).
+- `workflows/redline-loop.js`: `docs/running.md`, "Rounds" (the review and the shape read the description, `93221f0`; the spec check, `51f4701`), "When the run finishes" (the record read, `0a4372c`), the rules the GitHub agent follows and "What each reader takes" (`77f0e99`, `820a345`).
+- `agents/redline-github.md`, `agents/redline-reviewer.md`: `docs/running.md`, the same sections and commits.
+- `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`: no reader-facing change; the version is the release's.
+- `README.md`, "Known limits": the item on the agent's own check came out in `77f0e99` and `820a345`; the item for the drafted issue goes in with Task 7's commit.
+- `docs/upgrading.md`, "The GitHub agent's own reads (0.6.2, #147)": Task 7's commit.
+- `docs/guard.md`: unchanged; no group changed.

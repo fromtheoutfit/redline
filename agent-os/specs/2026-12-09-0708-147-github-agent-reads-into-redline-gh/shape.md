@@ -61,6 +61,23 @@ Shaping defaults (not asked; each follows from an answer above and was approved 
 - **The two "no answer" stops are `checkError`s** (#116), so the skill reports that nothing needs fixing by hand.
 - **Steps 2 to 5 of shape-spec were answered from the brief:** no visuals; the references are the ones the brief names; the product notes ask nothing of this change beyond "Honest about its reach"; the standards are under Standards Applied.
 
+Build defaults (not asked; each follows from an answer above and was reported at its task's boundary):
+
+- **`prior-findings` shares two definitions with `posted-review`** (Task 2). `body_lines` and `finding_lines` moved, unchanged, into a jq library beside the marker library, so a moved finding is read one way in both.
+- **A moved finding is one the body lists, with no inline comment of its own and its marker below `### Not placed inline`** (Task 2), as `prior-findings` reads one. A marker quoted there for an id the body does not list is free text.
+- **Of two reviews of one round, `posted-review` prints the older** (Task 2).
+- **Each of `replied` and `commented` refuses a file it cannot key on,** exit 2 with one line (Task 3): a reply file that opens with no pass's title; a file that opens as none of Redline's comments; a reply posted as a PR comment whose fourth line holds no title.
+- **The resume line names the Finish comment's file as "the file Step 1 wrote"** (Task 3): `resumeLine` is not given the path.
+- **`bodyHeaderHint` is gone from the pass objects** (Task 3); the push-and-reply prompt was its one reader.
+- **The resume line has a clause for a read that stopped as the workflow's own check** (Task 4): nothing was fixed by hand, run the command again. Only a GitHub-agent entry that carries `ownCheck` gets it, and none did before this spec.
+- **An empty file is a missing one to `spec-status`,** as the two `git grep` lines listed only a file that holds a line (Task 4). **A fact that is neither true nor false is no answer either.**
+- **`record-status` reads with `--no-renames`,** as the gate's own read does, and lists a deleted file (Task 5).
+- **The reviewer's agent file says it reads the title and the description itself** (Task 6); it had said the prompt gives them.
+- **The human pass's shape prompt keeps its sentence without the data clause** (Task 6): the plan listed that prompt as unchanged.
+- **The round record no longer keeps the description** (Task 6), and `reviewPrompt`, `review` and `shapePrompt` lost the parameter that carried it.
+- **Two numbers given in the questions were corrected in this file at Task 1:** of the 32 descriptions that came back changed, 11 were changed inside and 7 differed in white space at the end (not 10 and 6); 12 written files were the same JSON in another layout (not 11).
+- **A record stop for files that are no list has its own words** (Task 7), found by a mutation.
+
 ## The subcommands
 
 All in `scripts/redline-gh.sh`, read-only, JSON on stdout, usage and `gh` errors exit 2. The three that read a pull request put the marker library before their jq and decide whose a post is by `redline_review`, `redline_reply` and `marked`; none tests a shape of its own.
@@ -112,6 +129,23 @@ Found from every prompt builder the workflow calls for that agent (`gatherPrompt
 | A20 | every write: the review, the findings, the snapshot, each reply, each draft, the Finish comment | the file's bytes | copied from the prompt with Write | no (#167, R1-2) | posted, or read by the gate, as copied | below | draft, part 2 |
 
 No row needs a template change.
+
+### As built (Task 7)
+
+Each built row run again, on the built workflow under the mock and the built script under the gh harness's fake `gh` (its PR 38 is this spec's fixture):
+
+| # | As built |
+|---|---|
+| A2 | A gather that returns a body and a title anyway: no prompt of the run holds either. The review prompt reads `- PR #114.` and names the read of the title and the description; the shape prompt names the read of the description. |
+| A4 | `post-review` prints `finding` on each comment (`R1-1`, `R1-2`, `R1-3` on the harness's PR 20; `""` for a comment that holds an id on a later line only). The prompt asks for no mapping. A swap of the ids in the agent's answer is still taken as given: that is a relay now (part 1 of the draft). |
+| A5 | `posted-review 38 1` prints review 3800 with comments 3810 (`R1-1`) and 3812 (`R1-2`) and `moved` `R1-3`. Not listed: the teammate's `**R1-9**` comment (3811), their reply that opens `**R1-2** · ` (3813), a reply that carries the review's id, a comment of the review that opens with no finding, one that opens with another round's id. A teammate's review whose first line is the round: exit 1, as `has-review` says. |
+| A7 | The #167 return, and the answer in its old shape: stage `shape`, "spec status r1 returned no answer for …: it names the folder \"\", not the one asked about", `ownCheck` true, resumed from `spec status r1`. A real false (no `shape.md`): "the shaper wrote no usable spec … no shape.md", resumed from `shape r1`, as before. |
+| A9 | `replied 38 3810 <round 1 file>` prints `{"comment":3810,"id":3835}`, the newer of two. `{"id":0}` for the thread that holds a teammate's `Redline round 1: …`, their fenced marker and a round 11 reply; for the title on a later line of another pass's reply; for another thread. In the workflow, a thread reported with the id `replied` printed is resolved (`resolve-threads 114 100 250 101 201`); reported as 0 it is left open, as before. |
+| A10 | `commented 38 <file>` is true for the reply that carries the finding's marker, its header and the pass's title, whatever the text after; false for another pass's reply behind the same two lines, for the two lines quoted in a handoff, for a teammate's comment that opens the same way with no marker, and for the same finding under another header. |
+| A16 | True for the handoff whose text is the file's; false for an earlier run's handoff, for one that differs in a word, for one with no marker, and for a teammate's comment that is the cap-hit comment's text. |
+| A18 | No paths and no files: stage `finish`, "record files returned no answer for the run record: it names the paths [], not the ones asked about (…)", `ownCheck` true, no commit. The paths asked about and no files: done, nothing to commit. `record-status` lists a name git would quote as it is, a deleted file, both names of a staged move, and a file in a folder no commit holds. |
+
+The rows left to the draft are as measured before: A1 stops at gather, A13 read lower ends done, A17 emptied makes the handoff say "Resolved 0 threads; 2 left open".
 
 Out-of-scope issues that share a reader this spec changes: none. The three reads of a pull request call #146's reader and change nothing in it; #158 would narrow that reader's test for a post with no marker, and gets a comment (For you to add). The two "no answer" stops sit beside what #136 would retry, and it gets a comment too.
 
