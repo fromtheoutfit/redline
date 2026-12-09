@@ -166,6 +166,9 @@ redline:redline-reviewer	deny	Bash	PLUGIN/scripts/redline-gh.sh commented 42 REP
 redline:redline-github	allow	Bash	PLUGIN/scripts/redline-gh.sh spec-status agent-os/specs/2026-10-19-1329-42-review-round-1
 redline:redline-shaper	deny	Bash	PLUGIN/scripts/redline-gh.sh spec-status agent-os/specs/2026-10-19-1329-42-review-round-1
 -	inert	Bash	PLUGIN/scripts/redline-gh.sh spec-status agent-os/specs/2026-10-19-1329-42-review-round-1
+redline:redline-github	allow	Bash	PLUGIN/scripts/redline-gh.sh record-status agent-os/specs/2026-10-19-1329-42-review-round-1/redline/ agent-os/specs/x/redline/snapshot-start.json
+redline:redline-implementer	deny	Bash	PLUGIN/scripts/redline-gh.sh record-status agent-os/specs/2026-10-19-1329-42-review-round-1/redline/ agent-os/specs/x/redline/snapshot-start.json
+-	inert	Bash	PLUGIN/scripts/redline-gh.sh record-status agent-os/specs/2026-10-19-1329-42-review-round-1/redline/ agent-os/specs/x/redline/snapshot-start.json
 # prior-findings (#35): a read subcommand beside last-round, run by the skill at launch; the roles with gh-read may run it, the rest may not.
 redline:redline-reviewer	allow	Bash	PLUGIN/scripts/redline-gh.sh prior-findings 42
 redline:redline-github	allow	Bash	PLUGIN/scripts/redline-gh.sh prior-findings 42

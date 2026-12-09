@@ -173,12 +173,18 @@ function mock(scenario) {
         // scenario.prBody (#88) is a redraft the update replaced the description with.
         return { operation: 'update', prBody: scenario.prBody || { file: '', updated: false, backup: '', copy: '' }, error: scenario.updateError || '' }
       }
-      // git status over the record's paths: by default one uncommitted file per round folder, and
-      // the start snapshot as untracked; scenario.recordFiles scripts the list instead.
+      // The record's files that no commit holds, as redline-gh.sh record-status prints them (#147):
+      // the paths it was asked about and the files. By default one uncommitted file per round
+      // folder, and the start snapshot as untracked; scenario.recordFiles scripts the list
+      // instead. scenario.recordUnfilled is an answer not filled in (no paths, no files), and
+      // scenario.recordPaths the paths an answer names in place of the ones asked about.
       if (opts.label === 'record files') {
-        const paths = prompt.slice(prompt.indexOf('--untracked-files=all -- ') + 25).split('\n')[0].split(' ')
+        const paths = /redline-gh\.sh record-status (.*)/.exec(prompt)[1].split(' ')
         const files = scenario.recordFiles ? scenario.recordFiles.slice() : paths.map((p) => (p.endsWith('/') ? `${p}handoff.md` : p))
-        return { operation: 'record-status', files, error: '' }
+        if (scenario.recordUnfilled) {
+          return { operation: 'record-status', paths: [], files: [], error: '' }
+        }
+        return { operation: 'record-status', paths: scenario.recordPaths || paths, files, error: '' }
       }
       if (opts.label === 'record commit') {
         const files = prompt.slice(prompt.indexOf(' add -- ') + 8).split('\n')[0].split(' ')
@@ -456,6 +462,7 @@ const OWN_CHECKS = [
   ['resolve', /^the resolve agent planned no task with files for /],
   ['resolve', /^the resolve agent planned a task with files for /],
   ['shape', /^spec status .* returned no answer for /],
+  ['finish', /^record files returned no answer for /],
   ['shape', /^the reshape left /],
   ['shape', /^the shaper declined .*; in a human review pass/],
   ['shape', /^the shaper deferred .*; in a human review pass/],
@@ -824,7 +831,9 @@ function samePrefix(name, first, second, n) {
   let run = await go('record: two rounds, pushed', baseArgs, scenario)
   check('record: after the description, the sweep and the handoff comment', labels(run.calls).slice(-5).join('|') === 'PR description|resolve threads|handoff comment|record files|record commit', labels(run.calls).slice(-5))
   const status = pick(run.calls, 'record files').prompt
-  check('record: status covers every round folder and the start snapshot', status.includes(`git -C /r status --porcelain --untracked-files=all -- ${folder1} ${folder2} ${start}\n`), status)
+  check('record: the read covers every round folder and the start snapshot, in one script call, and the agent cuts nothing out of git\'s lines (#147)', status.includes(`\n\n/p/scripts/redline-gh.sh record-status ${folder1} ${folder2} ${start}\n\n`) && !status.includes('git -C') && !status.includes('status letters'), status)
+  const recordSchema = pick(run.calls, 'record files').opts.schema
+  check('record: the answer carries the paths asked about beside the files, both required (#147)', ['paths', 'files', 'error'].every((key) => recordSchema.required.includes(key)) && recordSchema.properties.paths.type === 'array', recordSchema)
   const commit = pick(run.calls, 'record commit').prompt
   check('record: stages the listed files by name', commit.includes(`git -C /r add -- ${folder1}handoff.md ${folder2}handoff.md ${start}\n`), commit)
   check('record: the commit message', commit.includes('git -C /r commit -m "redline: record the run\'s replies, reviews and handoff for PR #114 (#114)"'), commit)
@@ -841,6 +850,19 @@ function samePrefix(name, first, second, n) {
 
   run = await go('record: nothing uncommitted', baseArgs, { ...scenario, recordFiles: [] })
   check('record: no commit when git status lists nothing', run.res.status === 'done' && labels(run.calls).slice(-2).join('|') === 'handoff comment|record files' && run.res.recordCommit.committed === false, labels(run.calls).slice(-3))
+
+  // An answer that was not filled in (#147): no paths and no files reads as "nothing to commit"
+  // only when the answer names the paths asked about. One that names none is no answer: the
+  // stop is the read's own, and a resume reads again. Until #147 it ended the run done, with
+  // the record left uncommitted.
+  const unfilledRecord = await go('record: the answer comes back not filled in', baseArgs, { ...scenario, recordUnfilled: true })
+  check('record: an answer that names no paths stops at finish under the read\'s own label, as the workflow\'s own check, and commits nothing', unfilledRecord.res.status === 'error' && unfilledRecord.res.stage === 'finish' && unfilledRecord.res.error === `record files returned no answer for the run record: it names the paths [], not the ones asked about (${folder1} ${folder2} ${start})` && JSON.stringify(unfilledRecord.res.resumeFrom) === JSON.stringify({ label: 'record files', attempt: 2 }) && unfilledRecord.res.ownCheck === true && labels(unfilledRecord.calls).slice(-1)[0] === 'record files', [unfilledRecord.res.status, unfilledRecord.res.stage, unfilledRecord.res.error, unfilledRecord.res.resumeFrom, unfilledRecord.res.ownCheck])
+  const otherPaths = await go('record: the answer names other paths', baseArgs, { ...scenario, recordPaths: [folder1] })
+  check('record: an answer that names other paths is no answer either', otherPaths.res.status === 'error' && otherPaths.res.stage === 'finish' && otherPaths.res.error.startsWith(`record files returned no answer for the run record: it names the paths ["${folder1}"], not the ones asked about`) && otherPaths.res.ownCheck === true, [otherPaths.res.status, otherPaths.res.error])
+  const rereadRecord = await go('record: the read again, on a resume', { ...baseArgs, resume: { 'record files': { attempt: 2, error: unfilledRecord.res.error, hand: { commits: [], paths: [] }, ownCheck: true } } }, scenario)
+  check('record: the resumed read is told to run the command again, and the run commits its record', rereadRecord.res.status === 'done' && rereadRecord.res.recordCommit.committed === true && pick(rereadRecord.calls, 'record files').prompt.endsWith(' When that error is the check the workflow runs on what the earlier attempt returned, nothing was fixed by hand for it: run the command again and return what it prints.'), [rereadRecord.res.status, rereadRecord.res.recordCommit, pick(rereadRecord.calls, 'record files').prompt.slice(-200)])
+  run = await go('record: nothing uncommitted, again', baseArgs, { ...scenario, recordFiles: [] })
+  check('record: an answer that names the paths asked about and no file is still "nothing to commit"', run.res.status === 'done' && run.res.recordCommit.committed === false, [run.res.status, run.res.recordCommit])
 
   run = await go('record: a stray file in the status', baseArgs, { ...scenario, recordFiles: [`${folder1}round-1-reply-R1-1.md`, 'app/x.php'] })
   const stray = pick(run.calls, 'record commit').prompt
@@ -867,7 +889,7 @@ function samePrefix(name, first, second, n) {
   // precheck passes (#10).
   run = await go('record: review only commits its record', { ...baseArgs, interrupt: 'review only' }, { reviews: [[f('R1-1', 'nit')]] })
   check('record: review only ends with the record commit after post', run.res.status === 'review-only' && labels(run.calls).join('|') === 'gather r1|review r1|post r1|record files|record commit' && run.res.recordCommit.committed === true, [run.res.status, labels(run.calls)])
-  check('record: review only stages the round folder and the start snapshot', pick(run.calls, 'record files') && pick(run.calls, 'record files').prompt.includes(`--untracked-files=all -- ${folder1} ${start}\n`), pick(run.calls, 'record files') && pick(run.calls, 'record files').prompt)
+  check('record: review only stages the round folder and the start snapshot', pick(run.calls, 'record files') && pick(run.calls, 'record files').prompt.includes(`redline-gh.sh record-status ${folder1} ${start}\n`), pick(run.calls, 'record files') && pick(run.calls, 'record files').prompt)
 
   run = await go('record: the commit fails', baseArgs, { ...scenario, recordError: 'nothing added to commit' })
   check('record: a failed commit is an error at finish', run.res.status === 'error' && run.res.stage === 'finish' && run.res.error.includes('committing the run record failed'), run.res)
@@ -1395,7 +1417,7 @@ function samePrefix(name, first, second, n) {
   check('human: the nit pass posts as Redline round 3 over the human fixes, in a round-3 folder', postNit.includes('Redline round 3\\n\\nFinal nit pass: reviewed only the fixes from Redline human review 1 (aaaaaaa..3bbbbbb) for correctness bugs they introduced.') && postNit.includes('agent-os/specs/2026-10-20-1600-114-review-round-3/redline/round-3-review.json') && postNit.includes('has-review 114 3`'), postNit.slice(0, 1200))
   check('human: the summary is one line', comment(second.calls, 'summary comment') === 'Redline human review 1 · review by @marcamos: fixed H1-1 and H1-4 in 3 commits (pushed); H1-2 was a question for @author, answered in its thread; H1-3 asked for nothing. Final nit pass (Redline round 3): no correctness bugs.', comment(second.calls, 'summary comment'))
   check('human: the summary file sits in the human folder', pick(second.calls, 'summary comment').prompt.includes(`/r/${folder}/redline/human-review-1-summary.md`) && second.res.humanReview.summaryFile === `${folder}/redline/human-review-1-summary.md`)
-  check('human: the record commit covers both folders', pick(second.calls, 'record files').prompt.includes(`-- ${folder}/redline/ agent-os/specs/2026-10-20-1600-114-review-round-3/redline/ agent-os/specs/x/redline/snapshot-start.json`), pick(second.calls, 'record files').prompt)
+  check('human: the record commit covers both folders', pick(second.calls, 'record files').prompt.includes(`redline-gh.sh record-status ${folder}/redline/ agent-os/specs/2026-10-20-1600-114-review-round-3/redline/ agent-os/specs/x/redline/snapshot-start.json\n`), pick(second.calls, 'record files').prompt)
   check('human: the result records the pass and the owners', second.res.rounds[0].reviewed === 'human-review' && second.res.rounds[0].human.reviewIds[0] === 7 && second.res.rounds[1].reviewed === 'final-nit-pass' && second.res.decided.map((d) => `${d.id}=${d.decidedBy}`).join(',') === 'H1-1=@marcamos,H1-2=@author,H1-3=redline,H1-4=@marcamos', [second.res.rounds.map((r) => r.reviewed), second.res.decided])
   // The human pass's final nit pass declines a nit its reviewer reports the same way (#94, R7-10).
   const humanNit = await go('human: the final nit pass reports a nit anyway', decided, { ...scenario, reviews: [[f('R3-1', 'nit')]] })
@@ -1775,7 +1797,7 @@ function samePrefix(name, first, second, n) {
   // so there is nothing for a person to fix.
   const sites = (text) => src.split(text).length - 1
   check('resume: every resolve stage error but the autopilot stop is raised as the workflow\'s own check', sites("throw checkError('resolve', `the resolve agent ") === 9 && sites("checkError('resolve', ") === 9 && sites("stageError('resolve', ") === 1 && sites("stageError('resolve', `autopilot could not apply ") === 1, [sites("checkError('resolve', "), sites("stageError('resolve', ")])
-  check('resume: the hold, the checks of the shaper\'s result and a spec status answer that was not filled in are raised as the workflow\'s own check, the spec check of a missing file and its own failure are not, and no other stage has one', sites("throw checkError('shape', ") === 12 && sites("throw checkError('shape', `spec status ") === 1 && sites("throw checkError('shape', faults.join('; also, ')") === 2 && sites("throw checkError('shape', `the reshape left ") === 1 && sites("stageError('shape', ") === 2 && sites("stageError('shape', `the shaper wrote no usable spec in ") === 1 && sites('throw checkError(') === 21, [sites("throw checkError('shape', "), sites("stageError('shape', "), sites('throw checkError(')])
+  check('resume: the hold, the checks of the shaper\'s result and a spec status answer that was not filled in are raised as the workflow\'s own check, the spec check of a missing file and its own failure are not, and the one other is Finish\'s record read that was not filled in (#147)', sites("throw checkError('shape', ") === 12 && sites("throw checkError('shape', `spec status ") === 1 && sites("throw checkError('shape', faults.join('; also, ')") === 2 && sites("throw checkError('shape', `the reshape left ") === 1 && sites("stageError('shape', ") === 2 && sites("stageError('shape', `the shaper wrote no usable spec in ") === 1 && sites("throw checkError('finish', `record files returned no answer ") === 1 && sites("throw checkError('finish', ") === 1 && sites('throw checkError(') === 22, [sites("throw checkError('shape', "), sites("stageError('shape', "), sites('throw checkError(')])
 
   // A hand-off after the resume: the next relaunch adds decisions and keeps resume, so every prompt
   // up to the stop, the resumed one included, replays.
@@ -6644,6 +6666,9 @@ function samePrefix(name, first, second, n) {
   // The spec folder (A7): the script reads it, and the agent file names no command of its own.
   check('own reads: the agent file\'s spec-status runs the script\'s one read, returns its object and lists nothing itself', githubAgent.includes('run the one `redline-gh.sh spec-status <folder>` line the prompt gives') && githubAgent.includes('you read no file and list nothing yourself') && githubAgent.includes('an answer that does not name the folder asked about is taken as no answer and the read is run again (#147)') && !githubAgent.includes('git -C <repoRoot> grep'), 'agents/redline-github.md, spec-status')
   check('own reads: docs/running.md says what an answer that names no folder does', read('docs', 'running.md').includes('An answer that does not name the folder asked about was not filled in from what the script printed, so it is no answer'), 'docs/running.md, Rounds, Shape')
+  // The run record (A18): the script reads git's list, and the agent cuts nothing out of a line.
+  check('own reads: the agent file\'s record-status runs the script\'s one read and returns its object', githubAgent.includes('run the one `redline-gh.sh record-status <paths>` line the prompt gives') && githubAgent.includes('you run no `git status` and cut nothing out of a line') && !githubAgent.includes('the text after the two status letters'), 'agents/redline-github.md, record-status')
+  check('own reads: docs/running.md says what a record answer that names no paths does', read('docs', 'running.md').includes('`redline-gh.sh record-status`') && read('docs', 'running.md').includes('An answer that does not name the paths asked about is no answer'), 'docs/running.md, When the run finishes')
   // The Known limits item on the agent's own check loses each half as its read is closed.
   check('own reads: the README no longer says the agent checks for a reply it has posted by its own reading, and docs/running.md says the script does', !read('README.md').includes('The GitHub agent\'s own check for a reply it has already posted') && !read('docs', 'running.md').includes('is a model\'s reading of that output') && read('docs', 'running.md').includes('`replied` and `commented`'), 'README.md, Known limits; docs/running.md')
   check('own reads: the README no longer says the agent maps the comments after a post it skipped', !read('README.md').includes('its mapping after a post it skipped as already posted'), 'README.md, Known limits')

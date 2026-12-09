@@ -6,7 +6,7 @@ Every script starts `set -euo pipefail`, writes progress to stderr and exits 2 o
 
 ## `redline-gh.sh`
 
-The only door to GitHub. The reviewer, the shaper and the plan approver run its read subcommands (the guard group `gh-read`); the GitHub agent runs every subcommand (`gh-all`), and a read that it alone runs (`posted-review`, `replied`, `commented`, `spec-status`) is in no other group; `/redline:redline` runs `pr`, `files`, `login`, `last-round` and `prior-findings` in its precheck. `tests/gh-test.sh` pins the read subcommands, `post-review`, `reply`, `comment`, `resolve-threads` and `defer` against a fake `gh` that serves `tests/gh-fixtures/`; for `post-review` the fake takes PR 20's review or refuses it with the 422 bodies GitHub gave the #96 measurement, so the cases pin every review the script sends after a refusal. `defer` is the one subcommand that opens an issue (#95): it files a deferred finding's drafted issue from a file, keeps a record of what it filed beside the draft, and is safe to repeat. Every review, reply, comment and issue it posts carries one hidden line that only this script writes, `<!-- redline:<kind> -->`, directly under the workflow's opening line (#146): the header's second paragraph says which first line opens which kind, and a file that opens with none of them is posted as written, with one line on stderr.
+The only door to GitHub. The reviewer, the shaper and the plan approver run its read subcommands (the guard group `gh-read`); the GitHub agent runs every subcommand (`gh-all`), and a read that it alone runs (`posted-review`, `replied`, `commented`, `spec-status`, `record-status`) is in no other group; `/redline:redline` runs `pr`, `files`, `login`, `last-round` and `prior-findings` in its precheck. `tests/gh-test.sh` pins the read subcommands, `post-review`, `reply`, `comment`, `resolve-threads` and `defer` against a fake `gh` that serves `tests/gh-fixtures/`; for `post-review` the fake takes PR 20's review or refuses it with the 422 bodies GitHub gave the #96 measurement, so the cases pin every review the script sends after a refusal. `defer` is the one subcommand that opens an issue (#95): it files a deferred finding's drafted issue from a file, keeps a record of what it filed beside the draft, and is safe to repeat. Every review, reply, comment and issue it posts carries one hidden line that only this script writes, `<!-- redline:<kind> -->`, directly under the workflow's opening line (#146): the header's second paragraph says which first line opens which kind, and a file that opens with none of them is posted as written, with one line on stderr.
 
 ```text
 #
@@ -131,6 +131,16 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  a folder under it is not the folder's. A relative folder is
 #                                  read from the repository's root. Exit 0 whatever it finds: a
 #                                  false is the answer
+#   record-status <path>...       the files under the given paths that no commit holds, read from
+#                                  the working tree (no GitHub call; #147): {paths, files}. paths
+#                                  are the arguments as given, so the workflow can tell an answer
+#                                  to its question from one that was never filled in; files are
+#                                  the untracked, changed and deleted files git status lists
+#                                  under them, each a path from the repository's root. They are
+#                                  read with -z, so a name git would print in quotes is listed as
+#                                  it is, and nothing is cut out of a line by its shape. A path
+#                                  that holds nothing uncommitted, or is not there, gives no
+#                                  file. Exit 2 when git fails
 #   prior-findings <n>             every finding Redline's posted rounds list, with its disposition,
 #                                  for the next run's known-finding check (#35): [{id, round,
 #                                  review_id, category, severity, confidence, file, line, title,

@@ -1732,8 +1732,26 @@ is "spec-status: a folder that is not there is every fact false, exit 0: that is
 is "spec-status: it calls nothing on GitHub" "$(: > "$PAGES/api.log"; gh spec-status "$SF" >/dev/null; wc -l < "$PAGES/api.log" | tr -d ' ')" "0"
 rm -rf agent-os
 
+echo "# record-status: the run record's files that no commit holds (#147)"
+RD="agent-os/specs/2026-12-09-0708-38-review-round-1/redline"; RD2="agent-os/specs/2026-12-09-0708-38-review-round-2/redline"
+mkdir -p "$RD" "$RD2" other
+echo one > "$RD/round-1-review.json"; echo two > "$RD/round-1-findings.json"; echo gone > "$RD/old.md"; echo keep > other/kept.txt
+hgit add -- "$RD" other; hgit -c user.name=t -c user.email=t@example.com commit -q -m "record fixture"
+echo changed >> "$RD/round-1-findings.json"; rm "$RD/old.md"; echo new > "$RD/handoff.md"; echo stray > other/stray.txt
+QUOTED="$RD"$'/round-1-reply "R1-1" \303\251.md'; echo quoted > "$QUOTED"
+out="$(gh record-status "$RD/" "$RD2/" 2>"$WORK/err")"; code=$?
+is "record-status: exit 0, nothing on stderr, and the paths asked about, as given" "$code $(jq -c .paths <<<"$out") $(cat "$WORK/err")" "0 [\"$RD/\",\"$RD2/\"] "
+is "record-status: an untracked file, a changed one and a deleted one under the paths are listed; a committed file that did not change, and a file outside the paths, are not" "$(jq -c '[.files[] | split("/") | last] | sort' <<<"$out")" '["handoff.md","old.md","round-1-findings.json","round-1-reply \"R1-1\" é.md"]'
+is "record-status: a name git would print in quotes is listed as it is, whole" "$(jq -r --arg want "$QUOTED" '.files | index($want) != null' <<<"$out")" "true"
+is "record-status: every file is a path from the repository's root, with no status letters before it" "$(jq -c --arg rd "$RD/" '[.files[] | startswith($rd)] | all' <<<"$out")" "true"
+is "record-status: a path that holds nothing uncommitted, or that is not there, gives no file: exit 0" "$(gh record-status "$RD2/" agent-os/none/ | jq -c .) $(gh record-status "$RD2/" >/dev/null; echo $?)" "{\"paths\":[\"$RD2/\",\"agent-os/none/\"],\"files\":[]} 0"
+is "record-status: one path that is a file is listed when no commit holds it" "$(gh record-status "$RD/handoff.md" | jq -c .files)" "[\"$RD/handoff.md\"]"
+is "record-status: it calls nothing on GitHub" "$(: > "$PAGES/api.log"; gh record-status "$RD/" >/dev/null; wc -l < "$PAGES/api.log" | tr -d ' ')" "0"
+rm -rf agent-os other
+
 echo "# usage"
 gh posted-review 38 2>/dev/null; is "usage: posted-review without a round exits 2" "$?" "2"
+gh record-status 2>/dev/null; is "usage: record-status without a path exits 2" "$?" "2"
 gh spec-status 2>/dev/null; is "usage: spec-status without a folder exits 2" "$?" "2"
 gh spec-status a b 2>/dev/null; is "usage: spec-status with two folders exits 2" "$?" "2"
 gh replied 38 3810 2>/dev/null; is "usage: replied without a file exits 2" "$?" "2"

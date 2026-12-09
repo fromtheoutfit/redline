@@ -121,6 +121,16 @@
 #                                  a folder under it is not the folder's. A relative folder is
 #                                  read from the repository's root. Exit 0 whatever it finds: a
 #                                  false is the answer
+#   record-status <path>...       the files under the given paths that no commit holds, read from
+#                                  the working tree (no GitHub call; #147): {paths, files}. paths
+#                                  are the arguments as given, so the workflow can tell an answer
+#                                  to its question from one that was never filled in; files are
+#                                  the untracked, changed and deleted files git status lists
+#                                  under them, each a path from the repository's root. They are
+#                                  read with -z, so a name git would print in quotes is listed as
+#                                  it is, and nothing is cut out of a line by its shape. A path
+#                                  that holds nothing uncommitted, or is not there, gives no
+#                                  file. Exit 2 when git fails
 #   prior-findings <n>             every finding Redline's posted rounds list, with its disposition,
 #                                  for the next run's known-finding check (#35): [{id, round,
 #                                  review_id, category, severity, confidence, file, line, title,
@@ -1477,6 +1487,20 @@ case "$cmd" in
         jq -cn --arg folder "$folder" --argjson plan "$(present plan.md)" --argjson shape "$(present shape.md)" --argjson decisions "$decisions" \
             --argjson standards "$(present standards.md)" --argjson references "$(present references.md)" \
             '{folder: $folder, plan: $plan, shape: $shape, decisions: $decisions, standards: $standards, references: $references}'
+        ;;
+
+    record-status)
+        [[ $# -ge 1 ]] || usage
+        # Finish's read of the run record (#147): until then the GitHub agent ran git status and
+        # cut the path out of each line it printed. An entry of git status -z is two status
+        # letters, a space and the path, with no quoting; --no-renames keeps a moved file as a
+        # deletion and an addition, so no entry is followed by a source field. The paths are
+        # echoed, so an answer that was not filled in is no answer.
+        # The temp file is made in one folder the EXIT trap removes.
+        scratch="$(mktemp -d "${TMPDIR:-/tmp}/redline-gh.XXXXXX")"
+        trap 'rm -rf "$scratch"' EXIT
+        git status --porcelain=v1 -z --untracked-files=all --no-renames -- "$@" > "$scratch/status" || exit 2
+        jq -Rs -c '([0] | implode) as $nul | {paths: $ARGS.positional, files: (split($nul) | map(select(length > 3) | .[3:]))}' "$scratch/status" --args "$@"
         ;;
 
     -h|--help|help)

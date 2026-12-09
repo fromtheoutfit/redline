@@ -1006,6 +1006,15 @@ const FILE_OP_SCHEMA = {
 }
 
 // Finish's read of the highest posted round (#81), as redline-gh.sh last-round prints it.
+// Finish's read of the run record (#147), as redline-gh.sh record-status prints it: the paths it
+// was asked about beside the files no commit holds, so an empty list of files is "nothing to
+// commit" only in an answer that names those paths.
+const RECORD_STATUS_SCHEMA = {
+  type: 'object',
+  required: ['operation', 'paths', 'files', 'error'],
+  properties: { operation: str, paths: strings, files: strings, error: str },
+}
+
 const LAST_ROUND_SCHEMA = {
   type: 'object',
   required: ['operation', 'round', 'error'],
@@ -3237,9 +3246,9 @@ function recordStatusPrompt(paths) {
 
 Operation: record-status. PR #${pr}. Read only. Run this once, exactly as given, and nothing else:
 
-git -C ${repoRoot} status --porcelain --untracked-files=all -- ${paths.join(' ')}
+${GH} record-status ${paths.join(' ')}
 
-Set files to the path on each line it prints (the text after the two status letters and the space, repository-relative, exactly as printed), in the order printed, or [] when it prints nothing. If git fails, set error to its message.
+It prints one object: the paths it was asked about, and the files under them that no commit holds. Return that object as printed: paths and files, each exactly as it gives them, files [] when it lists none. If the command fails, set error to its message and leave paths empty.
 
 Return only the JSON your instructions specify, with operation "record-status".`
 }
@@ -6444,11 +6453,20 @@ function threadsLine(threads) {
 async function commitRecord() {
   const folders = unique(rounds.map((r) => `${r.specFolder}/redline/`))
   const start = snapshotStart.startsWith(`${repoRoot}/`) ? snapshotStart.slice(repoRoot.length + 1) : ''
-  const status = await run('finish', recordStatusPrompt(unique(folders.concat(start ? [start] : []))), {
-    agentType: 'redline:redline-github', ...modelOpts('github'), label: 'record files', phase: 'Finish', schema: FILE_OP_SCHEMA,
+  const asked = unique(folders.concat(start ? [start] : []))
+  const status = await run('finish', recordStatusPrompt(asked), {
+    agentType: 'redline:redline-github', ...modelOpts('github'), label: 'record files', phase: 'Finish', schema: RECORD_STATUS_SCHEMA,
   })
   if (status.error) {
     throw stageError('finish', `listing the run record failed: ${status.error}`)
+  }
+  // An answer names the paths it is about (#147). One that names none, or others, was not filled
+  // in from what the script printed, and its empty list of files would read as a record already
+  // committed: until #147 such a run ended done with the record left in the tree. It is the
+  // workflow's own check of what the read returned, under the read's label; a resume reads again.
+  const named = Array.isArray(status.paths) ? status.paths.map((path) => String(path).trim()) : []
+  if (JSON.stringify(named) !== JSON.stringify(asked) || !Array.isArray(status.files)) {
+    throw checkError('finish', `record files returned no answer for the run record: it names the paths ${JSON.stringify(named)}, not the ones asked about (${asked.join(' ')})`)
   }
   const listed = unique(status.files.map((path) => path.trim()).filter((path) => path !== ''))
   const inRecord = (path) => path === start || folders.some((folder) => path.startsWith(folder))
