@@ -123,6 +123,10 @@ redline:redline-checker	deny	Bash	git status
 redline:redline-checker	deny	Bash	cat /tmp/s.json
 redline:redline-checker	deny	Bash	/somewhere/else/checks.sh /tmp/s.json
 redline:redline-checker	deny	Bash	PLUGIN/scripts/redline-gh.sh pr 42
+# pr (#147): the reviewer and the shaper read the pull request's title and description themselves, since no prompt carries
+# them; pr is a gh-read subcommand, so both may. The checker's row above must not change.
+redline:redline-reviewer	allow	Bash	PLUGIN/scripts/redline-gh.sh pr 42
+redline:redline-shaper	allow	Bash	PLUGIN/scripts/redline-gh.sh pr 42
 redline:redline-github	allow	Bash	PLUGIN/scripts/redline-gh.sh post-review 42 agent-os/specs/x/redline/round-1.json
 redline:redline-github	allow	Bash	PLUGIN/scripts/redline-gh.sh has-review 42 1
 redline:redline-github	allow	Bash	git push
