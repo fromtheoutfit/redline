@@ -21,7 +21,7 @@ export const meta = {
 // marketplace entry (tests/setup-test.sh fails when the three differ). A run records the version it
 // launched under in args.launch, and a relaunch under any other version is refused at startup,
 // before any agent (#135). It is read only there, never in a prompt.
-const REDLINE_VERSION = '0.6.1'
+const REDLINE_VERSION = '0.6.2'
 
 // ---------------------------------------------------------------------------
 // Arguments. The /redline:redline skill builds these once and passes them verbatim on every
