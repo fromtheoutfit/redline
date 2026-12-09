@@ -656,6 +656,13 @@ function planEntry(raw) {
 // folded a doubled slash, a ./ segment and a trailing slash; R4-2 made it the guard's reading,
 // .. segments and a trailing /. included.
 const cleanPaths = (list) => unique(list.map((path) => repoPath(path).path).filter((path) => path !== ''))
+// Whether a read's answer names what it was asked (#147): each path the answer names, read
+// through repoPath as a path an agent wrote is, against the path asked about, in order. The
+// script echoes its argument as given, and RUN_LINE tells the agent to use absolute paths for
+// every script call, so a folder written from the repository root or as an absolute path, with
+// or without its trailing slash, is the one asked about (#168, R1-6). A blank names nothing, and
+// a path outside the repository names no path of it.
+const namesAsked = (named, asked) => named.length === asked.length && named.every((path, i) => repoPath(path).path !== '' && repoPath(path).path === repoPath(asked[i]).path)
 // The files of the tasks a list holds for one finding (#108, R1-7), read through cleanPaths: the
 // resolve-time checks read one resolve's tasks this way, and so does the list the round keeps for
 // each decided finding (decidedFiles, #106).
@@ -4469,9 +4476,12 @@ async function checkSpec(pass, specFolder, shaperLabel, suffix) {
   // nothing about the folder: the stop is the workflow's own check of what the read returned,
   // under the read's own label, and a resume reads again. The shaper is not named: nothing
   // shows it wrote less than it should have.
+  // A folder written from the repository root or as an absolute path is the one asked about
+  // (namesAsked, #168, R1-6).
   const named = typeof status.folder === 'string' ? status.folder.trim() : ''
-  if (named !== specFolder || SPEC_FACTS.some((fact) => typeof status[fact] !== 'boolean')) {
-    throw checkError('shape', `spec status ${pass.tag}${suffix} returned no answer for ${specFolder}: ${named !== specFolder ? `it names the folder ${JSON.stringify(named)}, not the one asked about` : 'a fact it returned is neither true nor false'}`)
+  const same = namesAsked([named], [specFolder])
+  if (!same || SPEC_FACTS.some((fact) => typeof status[fact] !== 'boolean')) {
+    throw checkError('shape', `spec status ${pass.tag}${suffix} returned no answer for ${specFolder}: ${!same ? `it names the folder ${JSON.stringify(named)}, not the one asked about` : 'a fact it returned is neither true nor false'}`)
   }
   const missing = []
   if (!status.plan) {
@@ -6468,9 +6478,11 @@ async function commitRecord() {
   // in from what the script printed, and its empty list of files would read as a record already
   // committed: until #147 such a run ended done with the record left in the tree. It is the
   // workflow's own check of what the read returned, under the read's label; a resume reads again.
+  // A path written from the repository root or as an absolute path, with or without its
+  // trailing slash, is the one asked about (namesAsked, #168, R1-6).
   const named = Array.isArray(status.paths) ? status.paths.map((path) => String(path).trim()) : []
-  if (JSON.stringify(named) !== JSON.stringify(asked) || !Array.isArray(status.files)) {
-    throw checkError('finish', `record files returned no answer for the run record: ${JSON.stringify(named) !== JSON.stringify(asked) ? `it names the paths ${JSON.stringify(named)}, not the ones asked about (${asked.join(' ')})` : 'its files are no list'}`)
+  if (!namesAsked(named, asked) || !Array.isArray(status.files)) {
+    throw checkError('finish', `record files returned no answer for the run record: ${!namesAsked(named, asked) ? `it names the paths ${JSON.stringify(named)}, not the ones asked about (${asked.join(' ')})` : 'its files are no list'}`)
   }
   const listed = unique(status.files.map((path) => path.trim()).filter((path) => path !== ''))
   const inRecord = (path) => path === start || folders.some((folder) => path.startsWith(folder))

@@ -6686,6 +6686,19 @@ function samePrefix(name, first, second, n) {
   // The run record (A18): the script reads git's list, and the agent cuts nothing out of a line.
   check('own reads: the agent file\'s record-status runs the script\'s one read and returns its object', githubAgent.includes('run the one `redline-gh.sh record-status <paths>` line the prompt gives') && githubAgent.includes('you run no `git status` and cut nothing out of a line') && !githubAgent.includes('the text after the two status letters'), 'agents/redline-github.md, record-status')
   check('own reads: docs/running.md says what a record answer that names no paths does', read('docs', 'running.md').includes('`redline-gh.sh record-status`') && read('docs', 'running.md').includes('An answer that does not name the paths asked about is no answer'), 'docs/running.md, When the run finishes')
+  // What was asked, named another way (#168, R1-6): the script echoes its argument as given, and
+  // RUN_LINE asks for absolute paths in every script call, so a folder or a path written absolute,
+  // with or without its trailing slash, is the one asked about; one outside the repository is not.
+  const roundFolder = 'agent-os/specs/2026-10-20-1600-114-review-round-1'
+  const absFolder = await go('own reads: the spec status answer names the folder as an absolute path', { ...baseArgs, interrupt: 'autopilot' }, { ...scenario, specFolder: `/r/${roundFolder}` })
+  check('own reads: a spec status answer that names the folder asked about as an absolute path is taken (#168, R1-6)', absFolder.res.status === 'done', [absFolder.res.status, absFolder.res.error])
+  const slashFolder = await go('own reads: the spec status answer names the folder as an absolute path with a trailing slash', { ...baseArgs, interrupt: 'autopilot' }, { ...scenario, specFolder: `/r/${roundFolder}/` })
+  check('own reads: a spec status answer that names the folder asked about as an absolute path with a trailing slash is taken (#168, R1-6)', slashFolder.res.status === 'done', [slashFolder.res.status, slashFolder.res.error])
+  const elsewhere = await go('own reads: the spec status answer names a folder outside the repository', { ...baseArgs, interrupt: 'autopilot' }, { ...scenario, specFolder: `/elsewhere/${roundFolder}` })
+  check('own reads: a spec status answer that names a folder outside the repository is still no answer, as the workflow\'s own check (#168, R1-6)', elsewhere.res.status === 'error' && elsewhere.res.stage === 'shape' && elsewhere.res.ownCheck === true && elsewhere.res.error === `spec status r1 returned no answer for ${roundFolder}: it names the folder "/elsewhere/${roundFolder}", not the one asked about`, [elsewhere.res.status, elsewhere.res.stage, elsewhere.res.error, elsewhere.res.ownCheck])
+  const recordAsked = /redline-gh\.sh record-status (.*)/.exec(pick(run.calls, 'record files').prompt)[1].split(' ')
+  const absRecord = await go('own reads: the record status answer names the paths as absolute paths with no trailing slash', { ...baseArgs, interrupt: 'autopilot' }, { ...scenario, recordPaths: recordAsked.map((p) => `/r/${p.replace(/\/$/, '')}`) })
+  check('own reads: a record status answer that names the paths asked about as absolute paths, trailing slashes dropped, is taken and the record is committed (#168, R1-6)', recordAsked.length === 3 && absRecord.res.status === 'done' && labels(absRecord.calls).slice(-2).join('|') === 'record files|record commit', [recordAsked, absRecord.res.status, absRecord.res.error, labels(absRecord.calls).slice(-2)])
   // The pull request's description and title (A2): gather relays neither, and no prompt of any
   // call of this run holds a relayed description.
   const gatherCall = pick(run.calls, 'gather r1')
