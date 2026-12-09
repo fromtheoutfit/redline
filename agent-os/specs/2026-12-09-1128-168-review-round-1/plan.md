@@ -513,3 +513,53 @@ Steps 10, 11, 12 and 13 stay as written:
   Any deviation is recorded under Decisions in `shape.md`. Its files:
   - `agent-os/specs/2026-12-09-1128-168-review-round-1/plan.md`
   - `agent-os/specs/2026-12-09-1128-168-review-round-1/shape.md`
+
+---
+
+## As built
+
+Built on `c16ab2d`, every task as planned, one commit each, the standards retrospective last.
+
+### Commits
+
+| Task | Finding | Commit | Message |
+|---|---|---|---|
+| 1 | spec | `7c284de` | `redline: save review round 1 spec for PR #168 (#147)` |
+| 2 | R1-1 | `95fbd0a` | `redline: R1-1 compare a Finish comment with its file line by line, each line without its carriage return (#147)` |
+| 3 | R1-2 (deferred, mitigation) | `4c5404a` | `redline: R1-2 name the revise skill's mapping of a round's comments under Known limits (#147)` |
+| 4 | R1-3 | `781faed` | `redline: R1-3 put LAST_ROUND_SCHEMA's comment back above it (#147)` |
+| 5 | R1-4 | `db7aa7c` | `redline: R1-4 say that a posted-review that exits non-zero is the post's error (#147)` |
+| 6 | R1-5 | `58c6bd6` | `redline: R1-5 let the shaper's agent file read the title and the description its prompt names (#147)` |
+| 7 | R1-6 | `f4343be` | `redline: R1-6 take a read's answer that names what was asked from the root or as an absolute path (#147)` |
+| 8 | R1-7 | `6167503` | `redline: R1-7 name the two read checks wherever the sites of checkError are listed (#147)` |
+| 9 (step 12) | standards | `c61aaaf` | `redline: record the round 1 review lessons in the standards (#147)` |
+
+No standards edit carries part of a finding's fix (`shape.md` plans every fix in its own task), so the standards commit names no finding. Every approved edit was applied as approved, and each edited line was read back in whole: `testing/tests.md` line 55, `workflow/agents.md` lines 10, 28 and 59, `process/standards-retrospective.md` line 14.
+
+### Proof greps, as they printed
+
+- **Task 2:** `ends | split("\n") | map(bare)) == (` in the script: `1`. `the marker taken off, each line`: `scripts/redline-gh.sh:2`, `docs/scripts.md:1`. `the marker taken off and the`: `0` in both. `Round 3 left one item open` in the fixture: `1`. `line ends on every line (#168, R1-1)` in `tests/gh-test.sh`: `1`.
+- **Task 3:** `The revise skill maps a round`: `1`. `its mapping after a post it skipped`: `0`.
+- **Task 4:** the comment at line 1021 and `const LAST_ROUND_SCHEMA` at 1022 (before Task 7 moved them); `grep -n -B1` of `Finish's read of the run record (#147)` printed `1011-` (a blank line) before `1012:`.
+- **Task 5:** `or when posted-review did. When posted-review exits non-zero`: `1`. `set error only when the post itself failed.`: `0`. `exits non-zero (1: no such review after all; 2:` in the agent file: `1`. `stops at the post, as a failed post does (#168, R1-4)`: `1`.
+- **Task 6:** `title and description, which the invoking prompt tells you to read`: `1`.
+- **Task 7:** `named !== specFolder`: `0`. `JSON.stringify(named) !== JSON.stringify(asked)`: `0`. `const namesAsked = (named, asked)`: `1`. `is the folder asked about (#168, R1-6)`: `1`. `is the path asked about (#168, R1-6)`: `1`.
+- **Task 8:** `Three groups of sites`: `0`. `the spec status answer in checkSpec and the record`: `1`. `spec status and record files answers that name nothing asked`: `1`. `So are the two reads whose answer must name what it was asked`: `1`. `git grep` in `docs/running.md`: `0`. `stops at the same label, as the workflow`: `1`.
+
+### Red and green
+
+Each red count is read off the failing harness's summary line in the gate's JSON. The gate keeps a check's output only when it fails, and the implementer's guard runs a harness only through the gate, so each green count is the red total with the named checks turned green, plus the run-record checks `go()` adds for each scenario that now ends done (see `shape.md`, "As built: counts on a green run").
+
+- **Task 2 (gh):** red 527 passed, 1 failed: the new case (`got: false false`). Neighbours, passing on both runs: every other `commented` case (the handoff, the earlier run's handoff, the handoff with no marker, the teammate's cap-hit text, the one-line summary with GitHub's line ends). Green: 528 passed, 0 failed.
+- **Task 5 (loop):** red 2427 passed, 2 failed: the post prompt's check and the agent file's check. Neighbour, passing on both runs: the scenario of a `posted-review` reported failed with review id 0, which stops at `post` with `posting the round 1 review failed: redline-gh.sh: no Redline round 1 review on pull request 114`. Green: 2429 passed, 0 failed (the red run of Task 6 shows the 2429).
+- **Task 6 (loop):** red 2429 passed, 1 failed: the rule 2 check. Green: 2430 passed, 0 failed.
+- **Task 7 (loop):** red 2431 passed, 3 failed: the absolute folder, the absolute folder with a trailing slash, and the absolute record paths with the slashes dropped, each stopped as no answer. Neighbour, passing on both runs: the folder outside the repository, which stops at `shape` with `ownCheck` true and the error as planned. Green: 2437 passed, 0 failed (the three, and the run-record check `go()` makes of each of the three scenarios that now end done).
+
+### Final gate
+
+`checks.sh` exit 0, `ok` true: syntax, hooks, shellcheck, validate, guard, loop, prefs, gate, setup, gh and background all exit 0; `git.unexpected_files` and `git.uncommitted` empty, nine commits on top of `c16ab2d` before this one. Loop: 2437 passed, 0 failed. gh: 528 passed, 0 failed. Both counts are derived as above, since a passing check's summary line is not kept.
+
+### Deviations
+
+- The fixture comment (id `6013`) is written pretty-printed, in the form of the file's other entries, rather than on the one line the plan quoted; its body is the plan's, byte for byte.
+- The final counts are derived, not read off the summary lines (`shape.md`, "As built: counts on a green run").

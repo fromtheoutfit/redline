@@ -136,6 +136,14 @@ Decided by: redline
 | The resume report | `skills/redline/SKILL.md` 52, 277 | holds: reads `ownCheck`, keeps no list |
 | The field's table rule | `agent-os/standards/testing/tests.md` 16 | holds: "the table is the list of sites, and no count of them is kept here" |
 
+### As built: counts on a green run
+
+- **What the plan asked.** Gate step 13 asks for each moved harness's red and green counts and the final gate run's loop and gh counts, "read off their summary lines".
+- **What could be read.** `checks.sh` keeps a check's output in its JSON only when the check fails, and the implementer's guard refuses a harness run outside the gate (`tests/gh-test.sh` is not on its allowlist, and `bash` only as `bash -c`). So every red count is read off its summary line, and no green count can be.
+- **What was done.** Each green count is derived: the red run's total, with the checks it named as red now passing, plus the run-record check `go()` makes of each scenario that ends done once the fix is in (three in Task 7). Each derived count agrees with the next task's red run where one exists (Task 5's green 2429 is Task 6's red 2429 passed; Task 6's green 2430 plus Task 7's four new checks is Task 7's red total of 2434). The final gate exited 0 with every check at exit 0.
+
+Decided by: redline
+
 ## Declined
 
 None.
