@@ -454,8 +454,9 @@ const FILES_DECIDED = 'for an ask not named above as decided, the paths its reco
 const doubleFilesAsk = []
 // Whether a stop was the workflow's own check of what an agent returned (#116): every error result
 // of every scenario says so in ownCheck, true for the stops of the sites below (the resolve's,
-// the hold and the checks of the shaper's result, one of which words its stop two ways) and
-// false for every other. The skill and the resume line read the field, so a site that drops it,
+// the hold, the checks of the shaper's result, one of which words its stop two ways, and the
+// spec status and record files answers that name nothing asked, #147) and false for every
+// other. The skill and the resume line read the field, so a site that drops it,
 // and one that gains it, are both red here. Every run is read, and two checks at the end name
 // the offenders and any site no scenario reached.
 const OWN_CHECKS = [

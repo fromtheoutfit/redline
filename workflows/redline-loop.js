@@ -764,10 +764,13 @@ function stageError(stage, message, extra, label) {
 // corrects what it returned, and nothing needs fixing by hand first. The error result says so in
 // ownCheck, which the skill reads for its report and carries, through the run marker, into the
 // resume entry, where resumeLine reads it. So the fact is stated once, where the stop is raised,
-// and no reader goes by how an error is worded. Three groups of sites raise one: the resolve's
-// checks of the result it returned, the hold of a decided finding to its task after a reshape,
-// and the checks of the shaper's result (vetShape's, after the spec check). The spec check is
-// not one: a missing file can be a Write that was refused, which a person does fix.
+// and no reader goes by how an error is worded. The sites that raise one: the resolve's checks
+// of the result it returned, the hold of a decided finding to its task after a reshape, the
+// checks of the shaper's result (vetShape's, after the spec check), and the two reads whose
+// answer must name what it was asked (#147): the spec status answer in checkSpec and the record
+// files answer in commitRecord. A missing file or Decisions heading the spec check finds is not
+// one: a missing file can be a Write that was refused, which a person does fix. The loop test's
+// OWN_CHECKS table lists every site.
 function checkError(stage, message, extra, label) {
   return Object.assign(stageError(stage, message, extra, label), { ownCheck: true })
 }
