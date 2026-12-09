@@ -1,0 +1,147 @@
+{
+  "round": 1,
+  "reviewed": "pr",
+  "range": {
+    "from": "99b99affa579d8d9c9172cd02fef4846d901fd8e",
+    "to": "99b99affa579d8d9c9172cd02fef4846d901fd8e"
+  },
+  "summary": "The change settles each display fault by its class from measured tables. The one-line rule, the `<!-- -->` line under a draft's found and the quoted summary do what the description says, and the Docs and Version steps hold. The findings sit at the edges of the new layout: the workflow's words after a one-line text that starts a paragraph, the space the layout now leaves at the end of the workflow's line, which the round readers depend on, and two comments the new rules left stale or ambiguous. No scheduled or queued work touches what this pull request changes.",
+  "findings": [
+    {
+      "id": "R1-1",
+      "file": "workflows/redline-loop.js",
+      "line": 1805,
+      "side": "RIGHT",
+      "category": "nit",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "postedBlock's doc comment says a one-line text is both never quoted and quoted",
+      "description": "The doc comment above `postedBlock` uses \"quoted\" for two different quotes and, read as written, contradicts itself. Lines 1805-1806 (added here) end the decision-22 paragraph with \"A text of one line is never quoted: it never reaches the scan.\" That sentence is about the quote that `quoted()` builds for a text escaped whole. Line 1825 (added here) ends the new `quote` paragraph with \"A text of one line is quoted like any other.\" That one is about the summary's `quote` option.\n\nThe code bears out both meanings:\n- At lines 1833-1835 a one-line text returns before the scan, so `quoted()` is never reached for it.\n- With `quote: true` it returns `inQuote(unfenced(postedText(...)))`, which is a `> ` line.\n\nNeither sentence says which quote it means. A reader of the comment cannot tell from it whether `postedBlock(oneLine, { quote: true })` returns a quoted line.",
+      "proposedFix": "Name the quote in each sentence. For example: \"A text of one line is never escaped whole into a quote: it never reaches the scan\", and \"Under `quote` a text of one line is put behind `> ` too.\"",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R1-2",
+      "file": "workflows/redline-loop.js",
+      "line": 1836,
+      "side": "RIGHT",
+      "category": "correctness",
+      "severity": "medium",
+      "confidence": "unconfirmed",
+      "title": "The workflow's line now ends in the space the round readers need, which an agent's copy can drop",
+      "description": "**What changed.** With `own = after` (line 1836), every text of several lines that follows the workflow's words starts a paragraph of its own. The workflow's line therefore now ends in the space that used to sit between its words and the text's first line. Three places show it:\n- A decline of several lines posts `Redline round 1: declined: ` as line 1 (`replyBody`, line 2292; `postedSentence`, line 2060).\n- A decided restatement of several lines posts `Redline round 1: ` alone on line 1.\n- A draft's Why item line is `- **Why it is not fixed in #N:** `.\n\nOn `main` this happened only when the text's first line opened a fence. That was the removed line `const own = after && Boolean(fenceOpening(lines[0]))`.\n\n**What the readers need.** The round readers depend on that space:\n- `opening(\"reply\")` (scripts/redline-gh.sh line 321) matches `^Redline (round [0-9]+: |human review [0-9]+:( |$))`. A round reply whose line 1 is `Redline round 1:` matches no opening. `reply` posts it unmarked with only a stderr warning (lines 1113-1114), and `whole_reply` (line 364) does not take it either.\n- `prior-findings` picks a finding's reply with `^Redline round [0-9]+: ` (line 914). Such a finding reads as disposition `none`, and a later run treats it as having no disposition.\n- If only the space after `declined:` is lost, `classify` (line 895) reads the reply as `decided`, not `declined`.\n\nThe human pass's pattern already accepts a colon at the end of the line; a round's does not. `whole_issue` (line 382) needs the space after the Why item's `:**` too, but only for an issue with no marker, and `defer` writes one.\n\n**What the failure needs.** The GitHub agent must drop a space at the end of a line. The agent copies each reply out of the prompt's JSON into a file with the Write tool (`pushReplyPrompt`, line 3092, \"byte for byte\"), and nothing compares that file with the composed text (the comment at line 1590 says so).\n\n**What I tried.**\n- Traced the composition and each reader.\n- Searched every reply and issue file under `agent-os/specs/*/redline/` for a line ending in a space and found none, so the record holds no earlier case either way.\n- The loop harness's mock writes the bodies itself, so it cannot show what an agent writes. The reviewer's guard runs no interpreter.",
+      "proposedFix": "Choose one:\n- Make the round readers accept the colon at the end of a line, as the human pass's pattern already does. That means `round [0-9]+:( |$)` in `opening` and `whole_reply`, the same in `prior-findings`' reply pick and its `sub`, and `declined:( |$)` in `classify`. A gh-harness case over a reply whose line 1 is `Redline round 1: declined:`, with no trailing space, pins it.\n- Keep the space from ever ending a line. For example, drop it from the workflow's words when the text starts a paragraph of its own, and make the readers take `:$`.",
+      "wouldConfirm": "Run one push-and-reply step with a decline reason of two lines and compare line 1 of the reply file the GitHub agent writes (and of the posted reply) with the composed body; a missing trailing space confirms it.",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R1-3",
+      "file": "workflows/redline-loop.js",
+      "line": 1969,
+      "side": "RIGHT",
+      "category": "nit",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "issueDraft's comment still says only the later lines of Why and Proposed fix are indented",
+      "description": "The comment above `issueDraft` (lines 1969-1970) still says \"Why and Proposed fix sit inside their list items, so their later lines are indented two spaces\". That implies the first line of a Why or Proposed fix stays on the item's line.\n\nSince decision 15 that is not the layout. `postedBlock(item.why.trim(), { item: true })` sets `own = after = true` (line 1836), and `laid(out, true)` (line 1837) writes `\\n\\n` and then every line of the text, the first included, indented two spaces. So `- **Why it is not fixed in #N:** ` stands alone on its line, and the text starts a paragraph under it.\n\nThe paragraph this PR added just below (lines 1970-1976) describes the new line under the found, but not this. `postedBlock`'s own comment (lines 1812-1814) was updated to \"the text's lines are indented two spaces\". `docs/running.md` line 275 also has the new layout. Only this sentence is left on the old one.",
+      "proposedFix": "Reword it to say that a Why or Proposed fix of several lines starts a paragraph of its own inside its item, every line indented two spaces, and that one of one line stays on the item's line.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R1-4",
+      "file": "workflows/redline-loop.js",
+      "line": 2060,
+      "side": "RIGHT",
+      "category": "correctness",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "A one-line text that begins a paragraph and opens a heading, quote or list takes the workflow's next words",
+      "description": "**How it happens.** `postedSentence` (line 2060) posts a free text that begins a paragraph (one after a text of several lines) with `postedBlock(text)` and no options. For a text of one line that returns `unfenced(postedText(line))` (line 1834). `apart` then turns false (line 2063), so the workflow's next string part goes on the same line. `postedText` escapes `&`, `<`, the `@` and backticks. It leaves a leading `#`, `>`, a `-`/`*`/`+` bullet or `1.` as written. So a one-line text that opens a heading, a quote or a list takes the workflow's words into that block.\n\n**Traced case.** Take a finding left under a rule (`replyBody` line 2297; `outcomeParts` line 4008). Its decision's restatement runs over several lines, and its dropped draft's reason (`draftCloseParts`, line 3984) is `# not worth tracking`. The reply then posts `...\\n\\n# not worth tracking No issue was opened. · decided by: @alice`, and GitHub draws the closing sentence and the owner inside an h1.\n- A reason opening `> ` puts them in a quote.\n- In the handoff item the text is indented two, so a reason opening `- ` makes them a nested list item.\n- A human pass's decided outcome with a dropped draft reaches the same branch, since its `''` part is skipped.\n\nThe loop test pins this exact structure for the tilde form: `\\n\\n&#126;&#126;&#126; not now &amp; never No issue was opened. · decided by: @author` (tests/loop-test.mjs lines 5732-5735).\n\n**The claim this PR makes.** The spec states, as a shaping default approved with the plan: \"After a one-line text that begins a paragraph, the workflow's next words stay on its line ... nothing in a one-line text can take them\" (shape.md line 52; plan.md line 46). The comment this PR added at lines 2033-2035 and the test's comment at lines 5726-5728 say the same. Table G's row for this call was measured with the two fence-run forms only (shape.md lines 135 and 144).\n\n**Facts for the shaper.**\n- The output for these openers is the same on `main`. Lines 2060-2063 are unchanged, and on `main` a one-line text there also came out as `postedText(line)` through the scan. The cause is in code this PR did not change; what this PR adds is the claim.\n- The failure needs a restatement of several lines followed directly by a one-line drop reason that starts with `#`, `>`, a bullet and a space, or a number with `.` or `)`.\n- The words are still shown; only the block they are drawn in changes.",
+      "proposedFix": "Choose one:\n- Start the workflow's words after such a text on a paragraph of their own: in `postedSentence`, keep `apart` true after a `said` piece posted in the `apart` branch. This also changes the tilde pin at tests/loop-test.mjs line 5734.\n- Narrow the claim in shape.md, plan.md, the comment at lines 2033-2035 and the test comment to the fence-run forms.\n\nEither way, a loop case pins it: the `hostile` scenario with the drop's notes `# not worth tracking`, checking that the reply does not hold `# not worth tracking No issue was opened.` on one line.",
+      "wouldConfirm": "",
+      "outsideDiff": true,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    }
+  ],
+  "coverage": {
+    "head": "99b99affa579d8d9c9172cd02fef4846d901fd8e",
+    "candidates": 4,
+    "counts": {
+      "verified": 3,
+      "unconfirmed": 1,
+      "refuted": 0,
+      "duplicate": 0,
+      "settled": 0,
+      "known": 0
+    },
+    "accounting": [
+      {
+        "index": 1,
+        "outcome": "verified",
+        "ref": "R1-4"
+      },
+      {
+        "index": 2,
+        "outcome": "unconfirmed",
+        "ref": "R1-2"
+      },
+      {
+        "index": 3,
+        "outcome": "verified",
+        "ref": "R1-3"
+      },
+      {
+        "index": 4,
+        "outcome": "verified",
+        "ref": "R1-1"
+      }
+    ],
+    "list": [
+      {
+        "index": 1,
+        "file": "workflows/redline-loop.js",
+        "line": 2060,
+        "summary": "A one-line text that starts a paragraph after a text of several lines takes the workflow's following words into its own block when it opens with `#`, `>`, `- ` or `1. `. This happens in postedSentence's `apart` branch, which posts the text through postedBlock with no options and then puts the next string part (` No issue was opened.`, ` · decided by: @login`) on the same line. The spec's shaping default ('nothing in a one-line text can take them') and Table G's last row measured only fence-run openers, and the new agents.md standard asks for exactly this end to be measured. Fix: when a one-line text starts a paragraph and its first line opens a heading, quote or list (or always, by the writer's rule), set `apart` so the workflow's next words start a paragraph of their own. At minimum, correct the claim in the spec.",
+        "failure_scenario": "A 'left' finding whose notes run over two lines and whose drop reason is `# not worth tracking` posts `...\\n\\n# not worth tracking No issue was opened. · decided by: @alice`. GitHub draws the workflow's closing sentence and the owner as an h1 heading. With `> ...` they land inside a blockquote, and in a handoff item `- ...` makes them a nested list item."
+      },
+      {
+        "index": 2,
+        "file": "workflows/redline-loop.js",
+        "line": 1836,
+        "summary": "With `own = after`, every text of several lines now leaves the workflow's words alone on their line, ending in a space: `Redline round 1: declined: `, `Redline round 1: ` (a restatement of several lines), `- **Why it is not fixed in #N:** `. That space used to sit inside the line and is now at its end. redline-gh.sh still needs it: `opening(\"reply\")` matches `^Redline (round [0-9]+: |...)`, classify matches `startswith(\"declined: \")`, and whole_issue matches `:\\*\\* `. The GitHub agent writes each reply file from the JSON by model transcription, so a dropped trailing space changes how the reply is read. Fix: make the readers accept the colon at the end of a line (e.g. `round [0-9]+:( |$)` and `declined:( |$)`, as `human review [0-9]+:( |$)` already does), or keep a character after the colon on line 1.",
+        "failure_scenario": "A decline reason of two lines is posted as `Redline round 1: declined: \\n\\n...`. If the agent's copy trims the line to `Redline round 1: declined:`, prior-findings classifies it as `decided` instead of `declined`. A decided restatement whose first line is trimmed to `Redline round 1:` is not marked at all, so redline_reply is false, prior-findings sees no reply, and a later run treats the finding as having no disposition."
+      },
+      {
+        "index": 3,
+        "file": "workflows/redline-loop.js",
+        "line": 1969,
+        "summary": "The comment above issueDraft is out of date. It still says 'Why and Proposed fix sit inside their list items, so their later lines are indented two spaces', but since decision 15 a Why or Proposed fix of several lines starts a paragraph of its own under the item line, with every line indented two spaces, the first included. The paragraph this PR added right below it describes the new layout, so the two disagree. Fix: reword it to say a field of several lines starts a paragraph of its own inside its item, every line indented two spaces, and a field of one line stays on the item's line.",
+        "failure_scenario": "Someone maintaining issueDraft or redline-gh.sh's whole_issue reads that a Why field's first line always shares the `- **Why it is not fixed in #N:** ` line. They write a reader that takes the Why text from that line, and it gets an empty string for every Why of several lines."
+      },
+      {
+        "index": 4,
+        "file": "workflows/redline-loop.js",
+        "line": 1805,
+        "summary": "postedBlock's doc comment contradicts itself. The decision-22 paragraph ends 'A text of one line is never quoted: it never reaches the scan', and the new `quote` paragraph ends 'A text of one line is quoted like any other.' The first means the blockquote used for a text escaped whole, the second means the summary's quote, but neither says so. Fix: name the quote in each sentence, e.g. 'A text of one line is never escaped whole into a quote' and 'Under `quote` a text of one line is quoted too.'",
+        "failure_scenario": "A reader of the doc comment cannot tell whether `postedBlock(oneLine, { quote: true })` returns a quoted line. They may add a special case for one-line summaries in reviewBody, leaving a one-line summary like `### Not placed inline` unquoted at the start of a body line."
+      }
+    ]
+  }
+}

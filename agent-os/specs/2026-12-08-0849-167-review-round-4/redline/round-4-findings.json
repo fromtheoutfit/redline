@@ -1,0 +1,165 @@
+{
+  "round": 4,
+  "reviewed": "fix-diff",
+  "range": {
+    "from": "521e91c391bd6635f83aa62a1b2109a9af5de6cb",
+    "to": "2a5f79a06c9ef9414c0292f7abb6265feac3146f"
+  },
+  "summary": "Round 3's fixes land as planned. `laid`'s first-line branch is gone with no change in behaviour, since `item` implies `after`. The R3-1 and R3-3 comments and docs match the code, and the new loop case pins the fenced-tab form. What is left is mostly wording that does not match the code or the record: Known limits names a human review pass's line that nothing posts, the new standard calls R3-5 deferred, and upgrading.md says a decided finding is raised again. Two more findings: a test row that holds even when the selector returns nothing, and one low-severity rendering regression from decision 15, where a link reference definition on a text's first line is no longer shown.",
+  "findings": [
+    {
+      "id": "R4-1",
+      "file": "README.md",
+      "line": 140,
+      "side": "RIGHT",
+      "category": "nit",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "The R3-5 Known limits entry names a human review pass's line for a decided finding, which nothing posts",
+      "description": "The new Known limits item says the restatement-then-reason join is posted in three places: a reply for a finding left to the person, its handoff line, \"and a human review pass's line for a decided one\". No such line reaches GitHub. In a human review pass a decided finding's reply goes through `replyBody` (workflows/redline-loop.js 2290-2297), which puts ` Applied in ...` or ` No code change.` between `decisionParts` and `draftCloseParts` whether or not the pass is human, so the reason never follows the restatement directly. The form with nothing between them is `outcomeParts(outcome, true)` (line 4013, whose `''` part is skipped), and it is only stored in `outcomeShown` by `recordOutcome` (line 4035) and read by `outcomeLine`, `leftToYou` and the Deferred section (lines 6068-6096), which only `handoffComment` and `capComment` post. A human review pass ends with `finish('human-summary', ...)` (line 6574), and `humanSummary` (lines 6102-6166) lists ids only; its `fix.handoff` path returns `handoffResult` (line 6437), a stop result that posts nothing. Round 3's shape.md (R3-5, \"Three places reach it\") traced the same third place from line 4012 without following where those parts are posted. The cause is in round 3's mitigation commit 06f47bc.",
+      "proposedFix": "Drop the third place from the item: \"(a reply or a handoff line for a finding left to the person)\". Keep the loop-test statement check, which pins only the later sentence.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": true,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R4-2",
+      "file": "agent-os/standards/workflow/agents.md",
+      "line": 57,
+      "side": "RIGHT",
+      "category": "nit",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "The new standard and the loop-test comment call R3-5 deferred, but the author dropped its draft and no issue was opened",
+      "description": "The standards bullet ends \"(#167, R3-5, deferred; README Known limits names it)\", and the loop-test comment above the new statement check (tests/loop-test.mjs line 5312) says \"traced, not rendered, and deferred, so Known limits says so\". The round's record says otherwise. R3-5's outcome is decided by the author: \"The author does not want this tracked ... so the README Known limits line is the whole outcome. No issue was opened. Mitigated in 06f47bc.\" In this repository a deferral means a drafted issue (#95). So a reader of the standard looks for an issue that does not exist. The wording was copied from the shaper's proposed retrospective in round 3's shape.md, which was written before the author's answer.",
+      "proposedFix": "Write \"(#167, R3-5, not tracked; README Known limits names it)\" in the standard, and \"traced, not rendered, and not tracked, so Known limits says so\" in the loop-test comment.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": true,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R4-3",
+      "file": "docs/upgrading.md",
+      "line": 147,
+      "side": "RIGHT",
+      "category": "nit",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "Upgrading says an older release that reads a colon-ended decline as decided raises its finding again, but a decided finding stays settled",
+      "description": "In \"A round reply whose first line ends at the colon (0.6.1)\", the first bullet says that before 0.6.1 a decline whose first line is `Redline round 1: declined:` \"reads as decided where 0.6.1 reads declined, so a later run raises its finding again\". The consequence is wrong. Both releases keep a decided finding settled. `CARRY` is `['none', 'not-changed']` on main and at this head (workflows/redline-loop.js line 129), so a `decided` disposition goes to `trackedList` (line 151) and is never carried. Both reviewer prompts say \"a decided one stays settled whatever its commits\" (main line 2334; this head line 2384). The one difference between the two readings works the other way: a finding declined because it could not be confirmed can be reopened when a coverage candidate confirms it (docs/running.md line 49), and a decided one cannot. So under an older release this finding is never reopened, not raised again. The section came in with R1-2's fix (3123611), not in round 3's fixes.",
+      "proposedFix": "Replace the clause with the real effect: \"...and reads as decided where 0.6.1 reads declined, so it stays settled even when a later coverage pass confirms a finding that was declined for want of confirmation\". Or drop the consequence clause.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R4-4",
+      "file": "tests/gh-test.sh",
+      "line": 1605,
+      "side": "RIGHT",
+      "category": "nit",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "The summary-quote human-review check runs on a fixture with only Redline's review, so an @login selector that matches nothing passes it",
+      "description": "For each summary, the loop writes `reviews-35.json` with one review, Redline's own (line 1601), and expects `gh human-review 35 @author` to give `[0,null,0]`. When the login matches no review, `human-review` returns `{reviews: [], body: null, comments: []}` (scripts/redline-gh.sh lines 987-999, with `$picked` and `$with_body` empty). That is the same `[0,null,0]`, so `bad_human` stays empty for every summary. This row proves that Redline's review is not taken only if the selector is known to return a teammate's review under the same arguments. `agent-os/standards/testing/tests.md` line 59, added by this pull request, requires exactly that: \"A row that says a reader takes nothing it should not is run beside an input the reader does return, under the same arguments, or the row proves nothing\". It names this same `human-review` row of Table H. Other cases do exercise `@login` on other PRs (gh-test.sh lines 1006, 1011, 1468), so a broken selector would still fail the harness elsewhere. This check alone does not prove what its label says.",
+      "proposedFix": "Add a teammate's review by `author` that carries no marker (for example id 351, body `Looks fine.`, its own `submitted_at`) to `reviews-35.json`, and to `pr-view-35.json` if the pr-comments count should cover it. Then expect `gh human-review 35 @author | jq -c '[.reviews[].id]'` to be `[351]` for every summary, and adjust the `pr-comments` delimiter and author counts to match.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    },
+    {
+      "id": "R4-5",
+      "file": "workflows/redline-loop.js",
+      "line": 1841,
+      "side": "RIGHT",
+      "category": "correctness",
+      "severity": "low",
+      "confidence": "confirmed",
+      "title": "A text of several lines whose first line is a link reference definition now loses that line where it follows the workflow's words",
+      "description": "Decision 15 always starts a free text of several lines in a paragraph of its own after the workflow's words. `laid(rows, apart)` prepends `\\n\\n` with `apart` = `after` (lines 1836, 1841, 1886), and `postedSentence` takes that path for a said text with a line break (line 2069). This covers a reply's reason, a comment's `Proposed fix:` and a draft's Why and Proposed fix items. Nothing in the block rule touches `[`. `escaped` and `inert` (lines 1622-1641) rewrite only `&`, `<`, `@` and backticks, and `LIST_OR_NOTE` (line 1833) recognises only a footnote label `[^x]:`. So a first line such as `[1]: https://example.com/doc` is posted as written at the start of a paragraph. Trace: a decline with reason `[1]: https://example.com/doc\\nsee [1] above` is posted as `Redline round 1: declined: `, then (after the marker) an empty line, then `[1]: https://example.com/doc`, then `see [1] above`. Under CommonMark (link reference definitions, spec section 4.7), a definition cannot interrupt a paragraph but is taken at the start of one. So the first line shows nothing, and `[1]` in the next line becomes a live link. In a list item (a draft's Why or Proposed fix, a handoff line) the two-space indent keeps it at the start of the item's paragraph, with the same result. On main the same text sat on the workflow's line (`declined: [1]: https://...`) as paragraph continuation and showed as text, so this is a change this pull request makes. What it needs: an agent's free text of several lines whose first line has the form `[label]: destination`. Where a text already began a paragraph before this pull request, the same was possible: a description, a found, any line after an empty line inside a text, and a one-line reason after a restatement of several lines (R1-4's layout, decided). Those parts predate decision 15. Traced from the code and the CommonMark rule; not rendered, since no role can call GitHub's markdown endpoint, and `node` is refused to the reviewer, so no scratch run.",
+      "proposedFix": "In the block rule, write the leading `[` of a prose line that has the shape of a link reference definition (`^ {0,3}\\[[^\\]]+\\]:`), at the start of a paragraph, as `&#91;`. GitHub shows the same character, and it opens no definition. Add the opening to Table F's row set and a loop case: a decline whose reason is `[1]: https://example.com/doc\\nsee [1] above`, with the reply holding `&#91;1]: https://example.com/doc`.",
+      "wouldConfirm": "",
+      "outsideDiff": false,
+      "inFixDiff": false,
+      "knownAs": "",
+      "carriedFrom": "",
+      "askRule": ""
+    }
+  ],
+  "coverage": {
+    "head": "2a5f79a06c9ef9414c0292f7abb6265feac3146f",
+    "candidates": 4,
+    "counts": {
+      "verified": 4,
+      "unconfirmed": 0,
+      "refuted": 0,
+      "duplicate": 0,
+      "settled": 0,
+      "known": 0
+    },
+    "accounting": [
+      {
+        "index": 1,
+        "outcome": "verified",
+        "ref": "R4-5"
+      },
+      {
+        "index": 2,
+        "outcome": "verified",
+        "ref": "R4-3"
+      },
+      {
+        "index": 3,
+        "outcome": "verified",
+        "ref": "R4-1"
+      },
+      {
+        "index": 4,
+        "outcome": "verified",
+        "ref": "R4-4"
+      }
+    ],
+    "list": [
+      {
+        "index": 1,
+        "file": "workflows/redline-loop.js",
+        "line": 1886,
+        "summary": "A free text of several lines that follows the workflow's words now loses its first line when that line is a link reference definition such as `[1]: https://…`. Decision 15 now always starts such a text in a paragraph of its own (`laid(out, after)` here). That covers a reply's reason or restatement (postedSentence, line 2069), an inline comment's `Proposed fix:` (line 1938) and a draft's Why and Proposed fix (lines 1998-1999). At the start of a paragraph GitHub takes the line as a definition, so it shows nothing for it, and a later `[1]` in the text becomes a live link. Before this change that line sat on the workflow's line and showed as text. Table F tested lists, headings, quotes and tables but not this case. Fix: escape the leading `[` of any line in a paragraph-start position that has the shape `[label]:` or `[^label]:` (for example as `&#91;`), and add the case to Table F and the loop test.",
+        "failure_scenario": "The shaper declines with the reason \"[1]: https://example.com/doc\\nsee [1] above\". The reply is posted as \"Redline round 1: declined: \\n\\n[1]: https://example.com/doc\\nsee [1] above…\". GitHub's markdown endpoint returns `<p>Redline round 1: declined:</p><p>see <a href=\"https://example.com/doc\">1</a> above…</p>`, so the first line of the reason is gone. In 0.6.0 the same reply showed it as text."
+      },
+      {
+        "index": 2,
+        "file": "docs/upgrading.md",
+        "line": 147,
+        "summary": "This bullet says an older release that reads `Redline round 1: declined:` as decided means \"a later run raises its finding again\". The opposite holds. Both 0.6.0 and 0.6.1 treat a decided finding as settled: it is not in `CARRY` (`['none', 'not-changed']`), and the review prompt says \"a decided one stays settled whatever its commits\". A declined finding is the one that can be reopened, when a coverage candidate now confirms it. Fix: state the real effect, for example that it is never reopened even if a later coverage pass confirms it, or drop the consequence clause. Make the same change in the round-1 plan's copy.",
+        "failure_scenario": "Someone updating across 0.6.0 and 0.6.1 reads that mixing the two re-raises settled declines. In fact 0.6.0 keeps the finding settled for good. The docs tell them the wrong consequence of mixing versions on one pull request."
+      },
+      {
+        "index": 3,
+        "file": "README.md",
+        "line": 140,
+        "summary": "The new Known limits entry for R3-5 lists \"a human review pass's line for a decided one\" as one of the places Redline posts a restatement followed by a drop reason. No such line is ever posted to GitHub. A human review pass ends with `finish('human-summary', …)`, and `humanSummary` lists ids only. Its replies go through `replyBody`, where ` No code change.` or ` Applied in …` sits between the two texts. `outcomeParts(…, human=true)` only reaches `outcomeLine`, `leftToYou` and `earlierRoundsLines`, which are handoff and cap lists that a human pass never posts. Fix: limit the entry to the left finding's reply and its handoff line, or name the place a human pass's decided line is actually posted.",
+        "failure_scenario": "A reader looks for the list-merging cost on a human review pass's summary or replies and finds neither can show it. Known limits names a posting place that does not exist."
+      },
+      {
+        "index": 4,
+        "file": "tests/gh-test.sh",
+        "line": 1605,
+        "summary": "The summary-quote check runs `human-review 35 @author`, expects `[0,null,0]`, and is described as \"human-review takes the review for Redline's under every summary, so a teammate's selector gets nothing of it\". `reviews-35.json` holds only Redline's own review, so the check also passes if `human-review` returns nothing for any review, for example if the `@login` selector broke. This is the same flaw as the Table H row that this branch's new `testing/tests.md` standard describes, where a \"takes nothing\" row must run beside an input the reader does return. Fix: add a teammate's unmarked review by `author` to `reviews-35.json` and expect `human-review` to return exactly that one, so the Redline review's absence is what the check proves.",
+        "failure_scenario": "Mutate `human-review` so the `@author` selector matches no review. All summary cases still print `[0,null,0]`, `bad_human` stays empty, and the check stays green."
+      }
+    ]
+  }
+}

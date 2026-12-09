@@ -18,9 +18,10 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 # Every review, reply, comment and issue this script posts carries one hidden line that only it
 # writes (#146): <!-- redline:<kind> -->, directly under the workflow's opening line. The kind is
 # read off the file's own first line. "Redline round <n>", whole, opens a review (post-review);
-# "Redline round <n>: " or "Redline human review <n>:" a reply in a thread (reply); "Redline
-# handoff", "Redline stopped at the round cap" and "Redline human review <n> · review by
-# @<login>: " the handoff, the cap-hit comment and the summary (comment): each carries its marker
+# "Redline round <n>:" or "Redline human review <n>:", followed by a space or the line's end, a
+# reply in a thread (reply); "Redline handoff", "Redline stopped at the round cap" and "Redline
+# human review <n> · review by @<login>: " the handoff, the cap-hit comment and the summary
+# (comment): each carries its marker
 # on line 2 (review, reply, handoff, cap, summary). A finding's marker <!-- redline:<id> -->, its
 # header **<id>** · and an empty third line open a reply posted as a PR comment (comment), which
 # carries <!-- redline:reply --> in place of that empty line, so the reply stays line 4. An issue
@@ -89,8 +90,11 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  and is not one, nor is a scope-declined line, whose id is not
 #                                  bold, #93), read from where the workflow writes one (#88):
 #                                  after the body's first heading line ("### ...", so a summary
-#                                  posted from 0.5.2 on, one line before it, is never one; one
-#                                  posted before 0.5.2 can hold such a line, #144, R2-2) and above
+#                                  posted from 0.5.2 on is never one: until 0.6.1 it is one line,
+#                                  before that heading or, when it opens "### ", that heading
+#                                  itself, the lists then read from the line after it, #167, R3-1,
+#                                  and from 0.6.1 a blockquote, every line of it after "> ", #152;
+#                                  one posted before 0.5.2 can hold such a line, #144, R2-2) and above
 #                                  the first "### Not placed inline" line after that, and only with
 #                                  its own comment, a root
 #                                  inline comment of that review opening **<id>** · , or its
@@ -110,7 +114,8 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  after a human review pass with none). comment_id and body
 #                                  are the root inline comment opening **<id>** · , 0 and "" for a
 #                                  finding in the review body. reply is the newest "Redline round
-#                                  N: " reply in that thread that is Redline's (#146: it carries
+#                                  N:" reply in that thread, the colon followed by a space or the
+#                                  line's end, that is Redline's (#146: it carries
 #                                  <!-- redline:reply --> on its second line or, with no marker,
 #                                  holds the owner every reply ends with, "· decided by: "; a
 #                                  teammate's reply that opens with the same words is not one),
@@ -120,7 +125,7 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  after the prefix and without the reply's marker, or null. disposition reads the reply's first
 #                                  words: "fixed in" fixed, "deferred" (since #95: "deferred to
 #                                  #<n>", "deferred; the issue draft is at") or, before it,
-#                                  "mitigated" deferred, "declined: "
+#                                  "mitigated" deferred, "declined:" and a space or the line's end
 #                                  declined (Redline's own decision not to act, #93; a reply that
 #                                  only mentions a decline is decided), "not acted on in this
 #                                  run." dropped, "not changed in this round." not-changed,
@@ -139,8 +144,9 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  [{id, thread_id, review_id, user, path, line, side, body,
 #                                  in_reply_to_id, created_at}]}. A comment is left out when it
 #                                  belongs to a review that is Redline's (as has-review tells
-#                                  one, #146), is a Redline reply (it opens "Redline round N: "
-#                                  or "Redline human review N:" and carries <!-- redline:reply -->
+#                                  one, #146), is a Redline reply (it opens "Redline round N:"
+#                                  or "Redline human review N:", followed by a space or the line's
+#                                  end, and carries <!-- redline:reply -->
 #                                  on its second line or, with no marker, holds the owner every
 #                                  reply ends with, "· decided by: "; #146),
 #                                  or is already answered by a Redline reply in its thread

@@ -2568,8 +2568,8 @@ function samePrefix(name, first, second, n) {
   check('posted text: the finding line escapes its title and keeps its suffix', r1.body.includes('\n- **R1-1** · correctness · low · confirmed · `app/x.php:1` · ' + posted + ' · left to @author under rule billing\n'), r1.body)
   check('posted text: the inline comment\'s title line is escaped the same way', r1.comments.some((c) => c.body.includes('\n\n**' + posted + '**\n\n')), r1.comments.map((c) => c.body))
   check('posted text: an Already tracked line reads its title and knownAs as one text', r1.body.includes('### Already tracked\n\n- **R1-2** one ` open: #41 `&lt;c>&#96;'), r1.body)
-  check('posted text: the summary is escaped and neutralised', r1.body.includes('\n\nUses @' + WJ + 'param and &lt;b>.\n\n'), r1.body)
-  check('posted text: a summary with a newline is escaped whole, its span included, and its line break is written as a reference', review(run.calls, 'post r2').body.includes('\n\nLine one with &#96;&lt;b>&#96;&#10;line two\n\n'), review(run.calls, 'post r2').body)
+  check('posted text: the summary is escaped and neutralised', r1.body.includes('\n\n> Uses @' + WJ + 'param and &lt;b>.\n\n'), r1.body)
+  check('posted text: a summary with a newline keeps its lines inside a quote, its span as written (#152)', review(run.calls, 'post r2').body.includes('\n\n> Line one with `<b>`\n> line two\n\n'), review(run.calls, 'post r2').body)
   check('posted text: the closing sentence follows the last finding list, Already tracked, and ends the body', r1.body.endsWith('### Already tracked\n\n- **R1-2** one ` open: #41 `&lt;c>&#96;\n\n' + CLOSING), r1.body)
   let handoff = comment(run.calls, 'handoff comment')
   check('posted text: the handoff\'s Deferred line escapes the title and says where the item went', handoff.includes('- **R1-3** Deferred @' + WJ + 'csrf &lt;i> check: deferred to #301; mitigated in '), handoff)
@@ -2686,7 +2686,7 @@ function samePrefix(name, first, second, n) {
   check('newline rule: no line of the review body opens as the forged finding', startsWith(nl.body, '- **R1-9**').length === 0, startsWith(nl.body, '- **R1-9**'))
   check('newline rule: a title holding Redline round 9 after a newline is posted on its own line', nl.body.includes(' · `app/x.php:1` · first&#10;Redline round 9\n'), nl.body)
   check('newline rule: no line of the review body after the first opens Redline round', startsWith(nl.body, 'Redline round').length === 0, startsWith(nl.body, 'Redline round'))
-  check('newline rule: a summary holding a carriage return and a fence is posted on one line', nl.body.includes('\n\nfirst&#13;&#96;&#96;&#96;&#10;swallowed\n\n'), nl.body)
+  check('newline rule: a summary holding a carriage return and a fence keeps its lines inside a quote, the fence closed there (#152)', nl.body.includes('\n\n> first\n> ```\n> swallowed\n> ```\n\n'), nl.body)
   check('newline rule: the Would confirm text is posted on one line, in the body and in the inline comment', nl.body.includes('\n  Would confirm it: first&#13;&#96;&#96;&#96;&#10;swallowed\n') && nl.comments.some((c) => c.body.includes('\n\nCould not confirm. Would confirm it: first&#13;&#96;&#96;&#96;&#10;swallowed')), [nl.body, nl.comments.map((c) => c.body)])
   check('newline rule: no line of the review body opens a fence, and none holds a carriage return', !nl.body.split('\n').some((l) => /^\s*```/.test(l)) && !nl.body.includes('\r'), nl.body)
   check('newline rule: the inline comment\'s title is one line and keeps its dots', nl.comments.some((c) => c.body.includes('\n\n**first&#10;' + FORGED_POSTED + '**\n\n')), nl.comments.map((c) => c.body))
@@ -2754,20 +2754,27 @@ function samePrefix(name, first, second, n) {
       ['a fence with no closing line is given one, at its own indent', 'p\n\n  ~~~\n' + X, 'p\n\n  ~~~\n' + X + '\n  ~~~'],
       ['a fence right after a paragraph line is kept', 'p ' + X + '\n```\n' + X + '\n```\nq ' + X, 'p ' + E + '\n```\n' + X + '\n```\nq ' + E],
       ['a fence whose info string holds a line separator is kept', 'p\n\n```a' + LS + 'b\n' + X + '\n```\n\n' + X, 'p\n\n```a' + LS + 'b\n' + X + '\n```\n\n' + E],
-      ['a one-line text that opens a fence is given its closing line', '```php', '```php\n```'],
+      // A text of one line never reaches the scan (#151): it is posted as a one-line field is, so a
+      // fence run that begins it is written as references and opens no block. A text of two lines
+      // that opens a fence is the neighbour that must not change: a fenced block, closed.
+      ['a one-line text that opens with a fence run is posted by the one-line rule, its run written as references (#151)', '```php', '&#96;&#96;&#96;php'],
+      ['a text of two lines that opens a fence is still a fenced block, given its closing line', '```php\n' + X, '```php\n' + X + '\n```'],
       ['an indented block after a blank line is kept through its last indented line', 'p\n\n    ' + X + '\n\n\t' + X + '\n\n' + X, 'p\n\n    ' + X + '\n\n\t' + X + '\n\n' + E],
       ['a line that is not indented ends an indented block', 'p\n\n    ' + X + '\nq ' + X, 'p\n\n    ' + X + '\nq ' + E],
       ['four spaces right after a closing fence line are prose', '```\n' + X + '\n```\n    ' + X, '```\n' + X + '\n```\n    ' + E],
       ['four spaces right after a paragraph line are prose', 'p\n    ' + X + ' `<c>`\n\nq', 'p\n    ' + E + ' `<c>`\n\nq'],
       ['after a list marker an indented line is prose', '- item\n\n    ' + X, '- item\n\n    ' + E],
-      ['after a footnote label an indented line is prose', '[^1]: note\n\n    ' + X, '[^1]: note\n\n    ' + E],
+      // A footnote label is no container (#167, R4-5): the colon after its bracket is written as
+      // a reference like any other, so no footnote forms, and an indented line after it is the
+      // indented block GitHub draws. Until then the scan read the line as the footnote's text.
+      ['a footnote label is no container: an indented line after one is a block as written (#167, R4-5)', '[^1]: note\n\n    ' + X, '[^1]&#58; note\n\n    ' + X],
       ['a line of other white space is not a blank line', 'p\n' + WIDE + '\n    ' + X, 'p\n' + WIDE + '\n    ' + E],
       ['a fence indented four under a list item sends the text into a quote, escaped whole with its backticks kept, an empty line as a bare mark and a bare mark to end it',
         '- item `<c>`\n\n    ```\n    ' + X + '\n    ```\n\n' + X, '> - item `&lt;c>`\n>\n>     ```\n>     ' + E + '\n>     ```\n>\n> ' + E + '\n>'],
       ['a fence indented by a tab does the same, the tab written as spaces', '- item\n\t~~~\n\t' + X, '> - item\n>     ~~~\n>     ' + E + '\n>'],
       ['a fence indented two after a list marker does the same', '1. item\n  ```\n  ' + X + '\n  ```', '> 1. item\n>   ```\n>   ' + E + '\n>   ```\n>'],
       ['a fence indented one after a list marker does the same', '- item\n ```\n' + X + '\n ```', '> - item\n>  ```\n> ' + E + '\n>  ```\n>'],
-      ['a fence indented two after a footnote label does the same', '[^n]: note\n  ```\n  ' + X + '\n  ```', '> [^n]: note\n>   ```\n>   ' + E + '\n>   ```\n>'],
+      ['a fence indented two after a footnote label is kept, as with no list marker (#167, R4-5)', '[^n]: note\n  ```\n  ' + X + '\n  ```', '[^n]&#58; note\n  ```\n  ' + X + '\n  ```'],
       ['a fence at column 0 after a list marker is kept', '- item ' + X + '\n```\n' + X + '\n```', '- item ' + E + '\n```\n' + X + '\n```'],
       ['with no list marker a fence indented two is kept', 'p\n  ```\n  ' + X + '\n  ```', 'p\n  ```\n  ' + X + '\n  ```'],
       ['a hyphen with no space after it is no list marker', '-item\n  ```\n  ' + X + '\n  ```', '-item\n  ```\n  ' + X + '\n  ```'],
@@ -2788,16 +2795,38 @@ function samePrefix(name, first, second, n) {
       ['a tilde fence inside a blockquote the writer wrote is prose: its run is left as written and its lines escaped (#144, R3-1)', 'p\n> ~~~\n> ' + X + '\n> ~~~\nq', 'p\n> ~~~\n> ' + E + '\n> ~~~\nq'],
       ['a backtick fence inside a blockquote the writer wrote is prose: its runs are written as references, so it shows as lines of text (#144, R3-1)', 'p\n> ```\n> ' + X + '\n> ```\nq', 'p\n> &#96;&#96;&#96;\n> ' + E + '\n> &#96;&#96;&#96;\nq'],
       ['a tilde fence on a list item\'s marker line is prose: its run is left as written and the line after it escaped (#144, R3-1)', 'Steps:\n- ~~~\n  ' + X, 'Steps:\n- ~~~\n  ' + E],
-      // A text of one line that opens a fence is a fenced block given its closing line, as the
-      // spec's build defaults of Tasks 3 and 4 have it; the words after its run are its info string
-      // (#144, R3-3).
-      ['a one-line text that opens a fence with words after its run is given its closing line, its words left as the info string (#144, R3-3)', '~~~ is the separator the parser misses <b>', '~~~ is the separator the parser misses <b>\n~~~'],
+      // The colon after a closing bracket (#167, R4-5). At the start of a paragraph GitHub takes a
+      // line of the form `[label]: destination` for a link reference definition, and one of the
+      // form `[^label]: note` for a footnote's: it shows nothing for the line, links the label
+      // wherever the body holds it in brackets, and draws a footnote's note below the body's last
+      // line (rendered in every place; the round 4 by-hand spec's Table A). So in the prose the
+      // rule posts, outside code, the colon is written as a reference, which GitHub shows as the
+      // colon: nothing tests the line's shape or where it sits. Code is left as written.
+      ['a first line that would open a link reference definition has the colon after its bracket written as a reference (#167, R4-5)', '[WIP]: refactor\nsee [WIP] above', '[WIP]&#58; refactor\nsee [WIP] above'],
+      ['in a paragraph escaped whole too, here by its bare URL (#167, R4-5)', '[1]: https://example.com/doc\nsee [1] above ' + X, '[1]&#58; https://example.com/doc\nsee [1] above ' + E],
+      ['behind a list marker and a quote mark of the text\'s own, and after an empty line, every one on a line (#167, R4-5)', 'Refs:\n- [1]: a\n\n> [2]: b\n\n[3]: c [4]: d', 'Refs:\n- [1]&#58; a\n\n> [2]&#58; b\n\n[3]&#58; c [4]&#58; d'],
+      ['a label that holds a code span keeps the span, the colon after it a reference (#167, R4-5)', '[`<c>`]: y\nz', '[`<c>`]&#58; y\nz'],
+      ['a footnote\'s line is shown where it was written, its reference left as typed (#167, R4-5)', 'see[^1] it\n\n[^1]: the note', 'see[^1] it\n\n[^1]&#58; the note'],
+      ['a one-line text that begins a line and would open a definition (#167, R4-5)', '[WIP]: refactor', '[WIP]&#58; refactor'],
+      ['in a text escaped whole the colon is a reference on every line, code included (#167, R4-5)', '- item\n    ```\n    if a[i]: ' + X + '\n\n[1]: c', '> - item\n>     ```\n>     if a[i]&#58; ' + E + '\n>\n> [1]&#58; c\n>'],
+      ['a code span, a fenced block and an indented block keep a bracket and colon as written (#167, R4-5)', 'p `a[i]: x`\n\n```\n[1]: c\n```\n\n    [2]: d', 'p `a[i]: x`\n\n```\n[1]: c\n```\n\n    [2]: d'],
+      // A text of one line that opens with a fence run and words (#151; #144, R3-3 pinned the fenced
+      // block it was until then, shown empty with its words as the info string): the one-line rule
+      // posts it, a tilde run that begins the line and a backtick run with no closer written as
+      // references, so GitHub shows the words, the tag as text and the mention dead.
+      ['a one-line text that opens with a tilde run and words is posted by the one-line rule, its words shown (#151)', '~~~ is the separator the parser misses <b>', '&#126;&#126;&#126; is the separator the parser misses &lt;b>'],
+      ['a one-line text that opens with a backtick run and a language word is posted by the one-line rule, its words shown (#151)', '```js use the guard for @sam', '&#96;&#96;&#96;js use the guard for @' + WJ + 'sam'],
       // Four spaces directly after a line that leaves no paragraph open are prose to the scan, which
       // reads an indented block only after an empty line; GitHub starts one there, so the code shows
       // its entities (#144, R3-4).
       ['four spaces right after a heading are prose (#144, R3-4)', '# Steps\n    ' + X, '# Steps\n    ' + E],
       ['four spaces right after a heading\'s underline are prose (#144, R3-4)', 'Steps\n===\n    ' + X, 'Steps\n===\n    ' + E],
       ['four spaces right after a thematic break are prose (#144, R3-4)', 'p\n\n---\n    ' + X, 'p\n\n---\n    ' + E],
+      // A line of up to three spaces and a tab reaches column four, since GitHub counts a tab to
+      // the next multiple of four: after an empty line it opens an indented block, and such lines
+      // continue one. Two spaces alone are prose, the neighbour that must not change (#167, R2-1).
+      ['a line of up to three spaces and a tab after a blank line opens an indented block, and lines of that form continue it (#167, R2-1)', 'p\n\n \t' + X + '\n  \t' + X + '\n   \t' + X + '\n\n' + X, 'p\n\n \t' + X + '\n  \t' + X + '\n   \t' + X + '\n\n' + E],
+      ['two spaces after a blank line are prose (#167, R2-1)', 'p\n\n  ' + X, 'p\n\n  ' + E],
     ]
     const ids = blocks.map((_, i) => `R1-${i + 1}`)
     const scan = await go('posted block: a description per clause of the scan', baseArgs, { reviews: [blocks.map(([, raw], i) => f(ids[i], 'correctness', { description: raw })), []], commitIds: [ids] })
@@ -2805,16 +2834,23 @@ function samePrefix(name, first, second, n) {
     check('posted block: the scenario posts one comment per case', scan.res.status === 'done' && posted.length === blocks.length, [scan.res.status, scan.res.error, posted.length])
     blocks.forEach(([what, , want], i) => check(`posted block: ${what}`, Boolean(posted[i]) && posted[i].body === head(ids[i]) + want, posted[i] && posted[i].body))
 
-    // The proposed fix follows the workflow's words on their line, so its first line is prose
-    // wherever it could be read as a block; a first line that opens a fence, and a text escaped
-    // whole, start a paragraph of their own.
+    // The proposed fix follows the workflow's words on their line. A fix of one line stays there; a
+    // fix of several lines starts a paragraph of its own, whatever its first line is (the #145
+    // spec, decision 15), so a list, a heading or a quote that opens it is drawn as written and
+    // the workflow's words are never drawn into a heading. Until then only a first line that
+    // opened a fence, and a text escaped whole, did.
     const fixes = [
-      ['a first line of prose, then a fence', 'do this ' + X + ':\n\n```php\n' + X + '\n```', 'Proposed fix: do this ' + E + ':\n\n```php\n' + X + '\n```'],
+      ['a first line of prose, then a fence', 'do this ' + X + ':\n\n```php\n' + X + '\n```', 'Proposed fix: \n\ndo this ' + E + ':\n\n```php\n' + X + '\n```'],
+      ['a fix of two lines of prose starts a paragraph of its own (decision 15)', 'do this ' + X + '\nthen that', 'Proposed fix: \n\ndo this ' + E + '\nthen that'],
+      ['a fix whose first line opens a list starts a paragraph of its own, so the list is whole (decision 15)', '- a.php\n- b.php', 'Proposed fix: \n\n- a.php\n- b.php'],
       ['a first line that opens a fence starts a paragraph of its own', '```php\n' + X + '\n```', 'Proposed fix: \n\n```php\n' + X + '\n```'],
       ['a one-line fix', 'escape ' + X, 'Proposed fix: escape ' + E],
       ['a fix escaped whole starts its quote on a line of its own', 'do:\n- a\n  ```\n  ' + X, 'Proposed fix: \n\n> do:\n> - a\n>   ```\n>   ' + E + '\n>'],
-      ['a first line that reads as a list marker still counts as one', '- a\n\n    ' + X, 'Proposed fix: - a\n\n    ' + E],
-      ['a one-line fix that opens a fence with words after its run starts a paragraph of its own and is given its closing line (#144, R3-3)', '```js use the guard', 'Proposed fix: \n\n```js use the guard\n```'],
+      ['a first line that reads as a list marker still counts as one', '- a\n\n    ' + X, 'Proposed fix: \n\n- a\n\n    ' + E],
+      ['a one-line fix that opens with a backtick run and words stays on the workflow\'s line, posted by the one-line rule (#151)', '```js use the guard', 'Proposed fix: &#96;&#96;&#96;js use the guard'],
+      ['a one-line fix that opens with a tilde run and words stays on the workflow\'s line, its run as written, since it begins no line (#151)', '~~~ is the separator the parser misses <b>', 'Proposed fix: ~~~ is the separator the parser misses &lt;b>'],
+      ['a one-line fix with a bracket and colon stays on the workflow\'s line as written, since it begins no line (#167, R4-5)', '[WIP]: refactor', 'Proposed fix: [WIP]: refactor'],
+      ['a fix of several lines whose first line would open a definition has its colon written as a reference (#167, R4-5)', '[WIP]: refactor\nsee [WIP] above', 'Proposed fix: \n\n[WIP]&#58; refactor\nsee [WIP] above'],
     ]
     const fixIds = fixes.map((_, i) => `R1-${i + 1}`)
     const fixed = await go('posted block: a proposed fix per layout', baseArgs, { reviews: [fixes.map(([, raw], i) => f(fixIds[i], 'correctness', { proposedFix: raw })), []], commitIds: [fixIds] })
@@ -2833,17 +2869,78 @@ function samePrefix(name, first, second, n) {
     check('posted block: a rule\'s reason is escaped in the inline comment, beside the workflow\'s live mention', ruledBody.endsWith('\n\nThis one is left to @author: repository rule billing (Finance &lt;b> reviews @' + WJ + 'billing &amp; more).'), ruledBody)
     check('posted block: every line the workflow writes after a quoted text starts after an empty line', ruledBody === '**R1-1** · correctness · low · unconfirmed\n\n**title R1-1**\n\n' + quoted + '\n\nProposed fix: \n\n' + quoted + '\n\nCould not confirm. Would confirm it: a test\n\nThe cause is in code this pull request did not change.\n\nThis one is left to @author: repository rule billing (Finance &lt;b> reviews @' + WJ + 'billing &amp; more).', ruledBody)
 
-    // The summary is the one one-line field that begins a line of the review body: a fence run
-    // that begins it would open a code block over every finding line, so it is written as
-    // references. A run that opens a code span is left, since the span keeps its text as written.
+    // The summary begins a line of the review body, above every finding line. It goes through the
+    // block rule inside a quote (#152): a fence that opens it is a fenced block there, closed, its
+    // code as written, and GitHub ends it with the quote; a summary of one line goes through the
+    // one-line rule, so a tilde run that begins it is written as references and a run that opens a
+    // code span is left. Until #152 the summary was one line and a line break in it a reference.
     for (const [what, raw, want] of [
-      ['a backtick fence run and a line break', '```php\necho <b>;', '&#96;&#96;&#96;php&#10;echo &lt;b>;'],
-      ['a tilde fence run', '~~~ note', '&#126;&#126;&#126; note'],
-      ['a run that opens a code span', '```<b>``` is a span', '```<b>``` is a span'],
+      ['a backtick fence run and a line break', '```php\necho <b>;', '> ```php\n> echo <b>;\n> ```'],
+      ['a tilde fence run', '~~~ note', '> &#126;&#126;&#126; note'],
+      ['a run that opens a code span', '```<b>``` is a span', '> ```<b>``` is a span'],
     ]) {
       const summed = await go(`posted block: a summary that begins with ${what}`, baseArgs, { reviews: [[f('R1-1', 'correctness')], []], summary: [raw], commitIds: [['R1-1']] })
       const body = review(summed.calls, 'post r1').body
-      check(`posted block: a summary that begins with ${what} opens no code block`, body.includes('\n\n' + want + '\n\n'), body)
+      check(`posted block: a summary that begins with ${what} is posted inside the quote, where it takes no line of the workflow's (#152)`, body.includes('\n\n' + want + '\n\n### Correctness (1)\n\n- **R1-1** '), body)
+    }
+    // A summary line of two spaces and a tab after an empty line is an indented block inside the
+    // quote: kept as written, its tab written as spaces after `> `, so GitHub shows its code as
+    // typed (#167, R2-1).
+    {
+      const tabbed = await go('posted block: a summary with a line of two spaces and a tab after an empty line', baseArgs, { reviews: [[f('R1-1', 'correctness')], []], summary: ['Notes:\n\n  \t<b>x</b> for @sam'], commitIds: [['R1-1']] })
+      const tabbedBody = review(tabbed.calls, 'post r1').body
+      check('posted block: a summary line of two spaces and a tab after an empty line is an indented block in the quote, its code as written (#167, R2-1)', tabbedBody.includes('\n\n> Notes:\n>\n>     <b>x</b> for @sam\n\n### Correctness (1)\n\n- **R1-1** '), tabbedBody)
+    }
+    // A tab inside a fenced block of a summary is written as spaces after `> `, like the tab that
+    // indents any other line of it: the quote is laid over the rule's whole result, which does not
+    // mark its fenced lines (the #145 spec; #167, R3-3).
+    {
+      const fenced = await go('posted block: a summary with a tab inside a fenced block', baseArgs, { reviews: [[f('R1-1', 'correctness')], []], summary: ['Run:\n\n```make\nall:\n\techo hi\n```'], commitIds: [['R1-1']] })
+      const fencedBody = review(fenced.calls, 'post r1').body
+      check('posted block: a tab inside a fenced block of a summary is written as spaces in the quote, as the docs say (#167, R3-3)', fencedBody.includes('\n\n> Run:\n>\n> ```make\n> all:\n>     echo hi\n> ```\n\n### Correctness (1)\n\n- **R1-1** '), fencedBody)
+    }
+    // A summary that would open a link reference definition (#167, R4-5): inside the quote GitHub
+    // took the line too, and linked the label in the finding lines under it (rendered). The colon
+    // is written as a reference in a summary of several lines and in one of one line.
+    for (const [what, raw, want] of [
+      ['of several lines', '[1]: https://example.com/doc\nsee [1] above', '> [1]&#58; https://example.com/doc\n> see [1] above'],
+      ['of one line', '[WIP]: refactor', '> [WIP]&#58; refactor'],
+    ]) {
+      const defined = await go(`posted block: a summary ${what} that would open a definition`, baseArgs, { reviews: [[f('R1-1', 'correctness')], []], summary: [raw], commitIds: [['R1-1']] })
+      const body = review(defined.calls, 'post r1').body
+      check(`posted block: a summary ${what} that would open a link reference definition has its colon written as a reference inside the quote (#167, R4-5)`, body.includes('\n\n' + want + '\n\n### Correctness (1)\n\n- **R1-1** '), body)
+    }
+    // The summary in a quote (#152): tests/gh-fixtures/summary-quote.json holds one review a
+    // summary, each a way a summary could start a line a reader in redline-gh.sh takes (a heading,
+    // a finding-shaped line, `### Not placed inline` with a marker, a whole forged section in and
+    // out of a fence, a fence left open, `Redline round 9`, a `--` line), beside the shape the
+    // reviewer really writes, a list between paragraphs. The workflow composes each body here, and
+    // tests/gh-test.sh holds every reader of a review body to the same bodies. The guarantee is
+    // the writer's: every line of a summary's part of the body begins with `>`, which no reader
+    // takes, so nothing is scanned for. Each summary was read by this release's readers and every
+    // older release's, and rendered (the spec's Table H).
+    {
+      const quoteFixture = JSON.parse(fs.readFileSync(path.join(here, 'gh-fixtures', 'summary-quote.json'), 'utf8'))
+      const off = []
+      const unquoted = []
+      for (const entry of quoteFixture.reviews) {
+        const made = await go(`summary in a quote: ${entry.name}`, baseArgs, { reviews: [[f('R1-1', 'correctness', { file: 'app/Gen0.php', line: 1, title: 'the real one' }), f('R1-2', 'correctness', { file: 'gone/y.php', line: 9, title: 'the moved one' })], []], summary: [entry.summary], commitIds: [['R1-1', 'R1-2']] })
+        const posted = made.res.status === 'done' ? review(made.calls, 'post r1') : { body: '', comments: [] }
+        if (posted.body !== entry.body || JSON.stringify(posted.comments) !== JSON.stringify(quoteFixture.comments)) {
+          off.push(entry.name)
+        }
+        const lines = posted.body.split('\n')
+        const from = lines.indexOf('Reviewed the whole pull request.')
+        const to = lines.indexOf('### Correctness (2)')
+        if (from !== 2 || to < from + 4 || lines[from + 1] !== '' || lines[to - 1] !== '' || !lines.slice(from + 2, to - 1).every((l) => l.startsWith('>'))) {
+          unquoted.push(entry.name)
+        }
+      }
+      check('summary in a quote: the workflow composes each review tests/gh-fixtures/summary-quote.json holds, which gh-test.sh reads with every reader (#152)', off.length === 0, off)
+      check('summary in a quote: every line between the scope sentence and the workflow\'s first heading begins with >, whatever the summary holds (#152)', unquoted.length === 0, unquoted)
+      const bare = await go('summary in a quote: a summary of spaces alone', baseArgs, { reviews: [[f('R1-1', 'correctness')], []], summary: ['   '], commitIds: [['R1-1']] })
+      const bareBody = review(bare.calls, 'post r1').body
+      check('summary in a quote: an empty summary is posted as an empty line, with no quote', bareBody.includes('Reviewed the whole pull request.\n\n\n\n### Correctness (1)\n') && !bareBody.split('\n').some((l) => l.startsWith('>')), bareBody)
     }
   }
 
@@ -2898,7 +2995,10 @@ function samePrefix(name, first, second, n) {
     check('posted reply: on autopilot the workflow\'s own sentence keeps its mention live, around a rule reason that is escaped', replyFor(auto.calls, 'push and reply r1', 'R1-1') === 'Redline round 1: left to @author under repository rule craft-config (' + ruleP + '). Repository rule craft-config: ' + ruleP + '. No change made; @author makes it. · decided by: redline (autopilot)', replyFor(auto.calls, 'push and reply r1', 'R1-1'))
     check('posted handoff: what Redline would have done is the shaper\'s text, escaped, before the outcome', handoffOf(auto).includes('\n- **R1-1** title R1-1: rule craft-config (' + ruleP + '); open: By hand: Rename &lt;b> for @' + WJ + 'sam &amp; co; left to @author under repository rule craft-config: Repository rule craft-config: ' + ruleP + '. No change made; @author makes it. · decided by: redline (autopilot)'), handoffOf(auto))
     const autoLong = await go('posted reply: on autopilot, a recommendation of several lines', { ...baseArgs, askRules: rules, interrupt: 'autopilot' }, { reviews: [[cfg], []], recommendation: { 'R1-1': 'Rename it:\n\n- the <b> handle\n- for @sam' }, commitIds: [[]] })
-    check('posted handoff: after a recommendation of several lines the outcome starts a paragraph of the item, with no separator left before it', handoffOf(autoLong).includes('\n- **R1-1** title R1-1: rule craft-config (' + ruleP + '); open: By hand: Rename it:\n\n  - the &lt;b> handle\n  - for @' + WJ + 'sam\n\n  left to @author under repository rule craft-config: Repository rule craft-config: ' + ruleP + '. No change made; @author makes it. · decided by: redline (autopilot)'), handoffOf(autoLong))
+    check('posted handoff: after a recommendation of several lines the outcome starts a paragraph of the item, with no separator left before it', handoffOf(autoLong).includes('\n- **R1-1** title R1-1: rule craft-config (' + ruleP + '); open: \n\n  By hand: Rename it:\n\n  - the &lt;b> handle\n  - for @' + WJ + 'sam\n\n  left to @author under repository rule craft-config: Repository rule craft-config: ' + ruleP + '. No change made; @author makes it. · decided by: redline (autopilot)'), handoffOf(autoLong))
+    // The same with a recommendation whose first line opens a list (decision 15): the list is whole.
+    const autoList = await go('posted reply: on autopilot, a call\'s recommendation that opens with a list', { ...baseArgs, askRules: rules, interrupt: 'autopilot' }, { reviews: [[cfg], []], ask: ['R1-1'], whyHuman: { 'R1-1': 'repository rule craft-config' }, callOf: { 'R1-1': { recommendation: '- the handle\n- the label' } }, commitIds: [[]] })
+    check('posted handoff: a recommendation of several lines whose first line opens a list starts a paragraph of the item, the list whole (decision 15)', handoffOf(autoList).includes('\n- **R1-1** title R1-1: rule craft-config (' + ruleP + '); open: \n\n  - the handle\n  - the label\n\n  left to @author under repository rule craft-config: '), handoffOf(autoList))
     // A call's recommendation of one line with a line break at its edge (#144, R1-7): it is posted
     // as the trimmed text the one-line rule tested, so its code span stays a span.
     const autoEdge = await go('posted reply: on autopilot, a call\'s recommendation that opens with a line break', { ...baseArgs, askRules: rules, interrupt: 'autopilot' }, { reviews: [[cfg], []], ask: ['R1-1'], whyHuman: { 'R1-1': 'repository rule craft-config' }, callOf: { 'R1-1': { recommendation: '\nGuard `run()` here.' } }, commitIds: [[]] })
@@ -2919,20 +3019,47 @@ function samePrefix(name, first, second, n) {
     check('posted handoff: the Left to line and the decision\'s line post such a restatement as free text, beside the workflow\'s sentence (#144, R4-2)', handoffOf(twin).includes('\n- **R1-1** title R1-1: rule craft-config (' + ruleP + '); left to @author under repository rule craft-config: ' + echo + ' · decided by: @author') && handoffOf(twin).includes('\n- **R1-2** title R1-2: rule craft-config (' + ruleP + '); left to @author under repository rule craft-config: ' + echoP + ' · decided by: @author') && handoffOf(twin).includes('\n- **R1-3** title R1-3: ' + echoP + ' Applied in 1bbbbbb. · decided by: @author\n'), handoffOf(twin))
     check('posted reply: the result holds the three notes plain (#144, R4-2)', !/&lt;|&amp;|&#8288;|&#96;/.test(JSON.stringify(twin.res)) && ['R1-1', 'R1-2', 'R1-3'].every((id) => (twin.res.decided || []).some((d) => d.id === id && d.notes === echo)), twin.res.decided)
 
-    // A free text of several lines (the shaping defaults): its first line stays on the workflow's
-    // line, and whatever follows it starts a paragraph of its own, so a fence that ends the text
-    // cannot take the owner. A text the scan escapes whole is a quote on lines of its own
-    // (decision 21). On a handoff line every later line is indented two spaces, inside its item.
+    // A free text of several lines: it starts a paragraph of its own under the workflow's words,
+    // whatever its first line is (the #145 spec, decision 15; until then its first line stayed on
+    // the workflow's line), and whatever follows it starts a paragraph of its own, so a fence that
+    // ends the text cannot take the owner. A text the scan escapes whole is a quote on lines of
+    // its own (decision 21). On a handoff line every line of it is indented two spaces, inside
+    // its item. A text of one line stays on the workflow's line.
     const fenceEnd = 'The guard is already there:\n\n```php\nif ($a < $b) { return; } // @sam\n```'
     const doubt = 'Steps:\n- first\n  ```\n  <b>x</b> @param\n  ```\n\nthe last line'
     const quote = '> Steps:\n> - first\n>   ```\n>   &lt;b>x&lt;/b> @' + WJ + 'param\n>   ```\n>\n> the last line\n>'
     const long = await go('posted reply: reasons of several lines', baseArgs, { reviews: [[f('R1-1', 'correctness'), f('R1-2', 'correctness'), f('R1-3', 'correctness', { title: 'one ` open' })], []], decline: ['R1-1', 'R1-2', 'R1-3'], reason: { 'R1-1': fenceEnd, 'R1-2': doubt, 'R1-3': 'see `<b>x</b> @param` there' }, commitIds: [[]] })
-    check('posted reply: a reason that ends in a fence keeps its code as written, and the owner starts a paragraph of its own', long.res.status === 'done' && replyFor(long.calls, 'push and reply r1', 'R1-1') === 'Redline round 1: declined: ' + fenceEnd + '\n\n· decided by: redline', [long.res.status, long.res.error, replyFor(long.calls, 'push and reply r1', 'R1-1')])
+    check('posted reply: a reason that ends in a fence keeps its code as written, and the owner starts a paragraph of its own', long.res.status === 'done' && replyFor(long.calls, 'push and reply r1', 'R1-1') === 'Redline round 1: declined: \n\n' + fenceEnd + '\n\n· decided by: redline', [long.res.status, long.res.error, replyFor(long.calls, 'push and reply r1', 'R1-1')])
     check('posted reply: a reason escaped whole is a quote on lines of its own, and the owner follows it after an empty line', replyFor(long.calls, 'push and reply r1', 'R1-2') === 'Redline round 1: declined: \n\n' + quote + '\n\n· decided by: redline', replyFor(long.calls, 'push and reply r1', 'R1-2'))
     const longHandoff = handoffOf(long)
-    check('posted handoff: an outcome of several lines stays inside its item, the owner in a paragraph of the item, the next item after it', longHandoff.includes('\n- **R1-1** title R1-1: declined: The guard is already there:\n\n  ```php\n  if ($a < $b) { return; } // @sam\n  ```\n\n  · decided by: redline\n- **R1-2** title R1-2: declined: \n\n' + quote.split('\n').map((l) => '  ' + l).join('\n') + '\n\n  · decided by: redline\n- **R1-3** '), longHandoff)
+    check('posted handoff: an outcome of several lines stays inside its item, the owner in a paragraph of the item, the next item after it', longHandoff.includes('\n- **R1-1** title R1-1: declined: \n\n  The guard is already there:\n\n  ```php\n  if ($a < $b) { return; } // @sam\n  ```\n\n  · decided by: redline\n- **R1-2** title R1-2: declined: \n\n' + quote.split('\n').map((l) => '  ' + l).join('\n') + '\n\n  · decided by: redline\n- **R1-3** '), longHandoff)
     // Two free texts in one paragraph (decision 22): a backtick left open in the first is written
     // as a reference, so it cannot pair with the opening backtick of a span in the second.
+    check('posted reply: a reason of one line stays on the workflow\'s line, the owner after it (decision 15\'s neighbour)', replyFor(long.calls, 'push and reply r1', 'R1-3') === 'Redline round 1: declined: see `<b>x</b> @param` there · decided by: redline', replyFor(long.calls, 'push and reply r1', 'R1-3'))
+    // A reason whose first line would open a link reference definition (#167, R4-5): since
+    // decision 15 it starts a paragraph, where GitHub took the line and showed nothing for it.
+    // The colon after its bracket is a reference, in the reply and in the handoff's item. A reason
+    // of one line stays on the workflow's line, where it opens nothing, and is as written.
+    {
+      const defs = { 'R1-1': '[1]: https://example.com/doc\nsee [1] above', 'R1-2': '[1]: https://example.com/doc' }
+      const defined = await go('posted reply: reasons that would open a link reference definition', baseArgs, { reviews: [[f('R1-1', 'correctness'), f('R1-2', 'correctness')], []], decline: ['R1-1', 'R1-2'], reason: defs, commitIds: [[]] })
+      check('posted reply: a reason of several lines whose first line would open a link reference definition has its colon written as a reference (#167, R4-5)', defined.res.status === 'done' && replyFor(defined.calls, 'push and reply r1', 'R1-1') === 'Redline round 1: declined: \n\n[1]&#58; https://example.com/doc\nsee [1] above\n\n· decided by: redline', [defined.res.status, defined.res.error, replyFor(defined.calls, 'push and reply r1', 'R1-1')])
+      check('posted reply: a one-line reason of that shape stays on the workflow\'s line as written (#167, R4-5)', replyFor(defined.calls, 'push and reply r1', 'R1-2') === 'Redline round 1: declined: [1]: https://example.com/doc · decided by: redline', replyFor(defined.calls, 'push and reply r1', 'R1-2'))
+      check('posted handoff: the same reason inside its item, indented two, its colon a reference (#167, R4-5)', handoffOf(defined).includes('\n- **R1-1** title R1-1: declined: \n\n  [1]&#58; https://example.com/doc\n  see [1] above\n\n  · decided by: redline\n- **R1-2** title R1-2: declined: [1]: https://example.com/doc · decided by: redline'), handoffOf(defined))
+    }
+    // A reason of several lines by how it opens (decision 15): prose, a list, and a link that
+    // opens on its first line and closes on its second. Each starts under the reply's first
+    // line, where redline-gh.sh puts the reply's marker on line 2, so the marker splits no text:
+    // until then the link showed its marks as typed (#157, R3-1; rendered in the #145 spec).
+    {
+      const opens = { 'R1-1': 'The guard is there,\nas the second line says', 'R1-2': '- a.php\n- b.php', 'R1-3': 'see [the\nspec](https://example.com/spec) for why' }
+      const opened = await go('posted reply: reasons of several lines by how they open', baseArgs, { reviews: [[f('R1-1', 'correctness'), f('R1-2', 'correctness'), f('R1-3', 'correctness')], []], decline: ['R1-1', 'R1-2', 'R1-3'], reason: opens, commitIds: [[]] })
+      const said = (id) => replyFor(opened.calls, 'push and reply r1', id)
+      check('posted reply: a reason of several lines whose first line is prose starts a paragraph of its own (decision 15)', opened.res.status === 'done' && said('R1-1') === 'Redline round 1: declined: \n\n' + opens['R1-1'] + '\n\n· decided by: redline', [opened.res.status, opened.res.error, said('R1-1')])
+      check('posted reply: a reason whose first line opens a list starts a paragraph of its own, the list whole (decision 15)', said('R1-2') === 'Redline round 1: declined: \n\n- a.php\n- b.php\n\n· decided by: redline', said('R1-2'))
+      check('posted reply: a link across the first line break of a reason is posted whole, under the reply\'s first line (#157, R3-1)', said('R1-3') === 'Redline round 1: declined: \n\n' + opens['R1-3'] + '\n\n· decided by: redline', said('R1-3'))
+      check('posted handoff: the same reasons start a paragraph of their item, every line indented two (decision 15)', handoffOf(opened).includes('\n- **R1-1** title R1-1: declined: \n\n  The guard is there,\n  as the second line says\n\n  · decided by: redline\n- **R1-2** title R1-2: declined: \n\n  - a.php\n  - b.php\n\n  · decided by: redline\n- **R1-3** title R1-3: declined: \n\n  see [the\n  spec](https://example.com/spec) for why\n\n  · decided by: redline'), handoffOf(opened))
+    }
     check('posted handoff: a title that leaves a backtick open cannot take a span of the reason after it', longHandoff.endsWith('\n- **R1-3** one &#96; open: declined: see `<b>x</b> @param` there · decided by: redline'), longHandoff)
     const twice = await go('posted reply: two commits, and a title before a Would confirm line', baseArgs, { reviews: [[f('R1-1', 'correctness', { title: 'one ` open', confidence: 'unconfirmed', wouldConfirm: 'run `<b>x</b> @param` again' })], []], commitIds: [['redline: R1-1 fix ` tick', 'redline: R1-1 use `<b>x</b> @param`', 'redline: R1-1 last']] })
     check('posted reply: a commit subject that leaves a backtick open cannot take a span of the next subject, in a list of three', replyFor(twice.calls, 'push and reply r1', 'R1-1') === 'Redline round 1: fixed in 1bbbbbb (redline: R1-1 fix &#96; tick), 2bbbbbb (redline: R1-1 use `<b>x</b> @param`) and 3bbbbbb (redline: R1-1 last). · decided by: redline', replyFor(twice.calls, 'push and reply r1', 'R1-1'))
@@ -2951,7 +3078,7 @@ function samePrefix(name, first, second, n) {
     ]
     const later = await go('posted reply: the earlier rounds\' threads', { ...baseArgs, firstRound: 2, priorFindings: earlier }, { reviews: [[f('R2-1', 'correctness', { carriedFrom: 'R1-2', knownAs: '#41 ' + H }), f('R2-2', 'correctness', { carriedFrom: 'R1-4' })], []], resolved: [[{ id: 'R1-1', why: 'It went away:\n\n- the <b> line\n- and @sam' }]], decline: ['R2-2'], reason: { 'R2-2': 'the spec ' + H }, commitIds: [[]] })
     const heard = (id) => replyFor(later.calls, 'push and reply r2', id)
-    check('posted reply: a resolved finding\'s why of several lines is escaped, and the owner starts a paragraph of its own', later.res.status === 'done' && heard('R1-1') === 'Redline round 2: resolved; first reported as R1-1 in Redline round 1. It went away:\n\n- the &lt;b> line\n- and @' + WJ + 'sam\n\n· decided by: redline', [later.res.status, later.res.error, heard('R1-1')])
+    check('posted reply: a resolved finding\'s why of several lines is escaped, and the owner starts a paragraph of its own', later.res.status === 'done' && heard('R1-1') === 'Redline round 2: resolved; first reported as R1-1 in Redline round 1. \n\nIt went away:\n\n- the &lt;b> line\n- and @' + WJ + 'sam\n\n· decided by: redline', [later.res.status, later.res.error, heard('R1-1')])
     check('posted reply: a carried finding\'s knownAs is escaped', heard('R1-2') === 'Redline round 2: carried forward as R2-1; already tracked in #41 ' + P + ' · decided by: redline', heard('R1-2'))
     check('posted reply: an earlier thread hears the outcome its finding got, escaped as in the finding\'s own reply', heard('R1-4') === 'Redline round 2: carried forward as R2-2; declined: the spec ' + P + ' · decided by: redline', heard('R1-4'))
     check('posted handoff: Earlier rounds posts this run\'s outcome from its parts, and an earlier reply as read, its later lines indented into the item', handoffOf(later).includes('### Earlier rounds\n\n- **R1-1** gone: resolved: It went away:&#10;&#10;- the &lt;b> line&#10;- and @' + WJ + 'sam · decided by: redline\n- **R1-2** tracked: carried forward as R2-1: already tracked in #41 ' + P + '\n- **R1-3** old &#96; drop: already handled in round 1: not acted on in this run. See:\n\n  ```\n  <b> @old\n      indented\n  ```\n\n  · decided by: @author\n- **R1-4** again: carried forward as R2-2: declined: the spec ' + P + ' · decided by: redline'), handoffOf(later))
@@ -3916,7 +4043,7 @@ function samePrefix(name, first, second, n) {
   check('filing: the agent is told the command is safe to repeat, and to look for and open nothing itself', filing.prompt.includes('it opens an issue only when neither the record nor GitHub holds one for the finding') && filing.prompt.includes('never look for an issue yourself, never open one another way, and never run `gh`'), filing.prompt)
   const [entry] = draftsOf(run)
   check('filing: a draft names its finding, its mode, its file and the one command, with the round\'s record', entry && entry.finding === 'R1-1' && entry.mode === 'issue' && entry.file === `/r/${folder}/redline/issue-R1-1.md` && entry.command === `/p/scripts/redline-gh.sh defer issue R1-1 /r/${folder}/redline/issue-R1-1.md /r/${folder}/redline/round-1-deferred.json`, entry)
-  check('filing: the draft is the title, an empty line, what was found, where, why not here, the fix proposed, and the pull request, round and finding it came from', entry && entry.content === '# Lock R1-1\n\nfound R1-1\n\n- **Where:** `app/x.php:1`\n- **Why it is not fixed in #114:** why R1-1\n- **Proposed fix:** a lock\n\nDeferred from pull request #114 by Redline (round 1, finding R1-1).\n', entry && entry.content)
+  check('filing: the draft is the title, an empty line, what was found, where, why not here, the fix proposed, and the pull request, round and finding it came from', entry && entry.content === '# Lock R1-1\n\nfound R1-1\n\n<!-- -->\n\n- **Where:** `app/x.php:1`\n- **Why it is not fixed in #114:** why R1-1\n- **Proposed fix:** a lock\n\nDeferred from pull request #114 by Redline (round 1, finding R1-1).\n', entry && entry.content)
   check('filing: the mitigation is not in the issue', entry && !entry.content.includes('a guard clause'), entry && entry.content)
   // A title is cleaned before one is chosen (#97, R1-8): a title of the person's that cleans to
   // nothing gives way to the shaper's, and a shaper title that cleans to nothing is no title.
@@ -3934,14 +4061,14 @@ function samePrefix(name, first, second, n) {
   // The Where line names a place that exists (#97, R2-5): a finding minted with no file has none,
   // and a file with no line is named alone.
   const unplaced = await go('filing: a deferral of a finding with no file', filedArgs, { ...scenario, reviews: [[f('R1-1', 'correctness', { file: '(no file)', line: 0 }), f('R1-2', 'nit')], []] })
-  check('filing: a finding with no file has no Where line in its draft', ((draftsOf(unplaced)[0] || {}).content || '') === '# Lock R1-1\n\nfound R1-1\n\n- **Why it is not fixed in #114:** why R1-1\n- **Proposed fix:** a lock\n\nDeferred from pull request #114 by Redline (round 1, finding R1-1).\n', [unplaced.res.status, unplaced.res.error, (draftsOf(unplaced)[0] || {}).content])
+  check('filing: a finding with no file has no Where line in its draft', ((draftsOf(unplaced)[0] || {}).content || '') === '# Lock R1-1\n\nfound R1-1\n\n<!-- -->\n\n- **Why it is not fixed in #114:** why R1-1\n- **Proposed fix:** a lock\n\nDeferred from pull request #114 by Redline (round 1, finding R1-1).\n', [unplaced.res.status, unplaced.res.error, (draftsOf(unplaced)[0] || {}).content])
   const lineless = await go('filing: a deferral of a finding with a file and no line', filedArgs, { ...scenario, reviews: [[f('R1-1', 'correctness', { line: 0 }), f('R1-2', 'nit')], []] })
   check('filing: a finding with a file and no line names the file alone', ((draftsOf(lineless)[0] || {}).content || '').includes('\n- **Where:** `app/x.php`\n'), [lineless.res.status, (draftsOf(lineless)[0] || {}).content])
   check('filing: the reply says the issue\'s number, then the mitigation\'s commit', replyFor(run.calls, 'push and reply r1', 'R1-1') === 'Redline round 1: deferred to #301. Mitigated in 1bbbbbb (redline: R1-1 fix). · decided by: redline', replyFor(run.calls, 'push and reply r1', 'R1-1'))
   check('filing: the handoff lists it under Deferred with its number', handoffOf(run).includes('### Deferred (1)\n\n- **R1-1** title R1-1: deferred to #301; mitigated in 1bbbbbb · decided by: redline\n'), handoffOf(run))
   check('filing: the next round\'s reviewer is shown it as deferred, with its number', (pick(run.calls, 're-review r2') || { prompt: '' }).prompt.includes('"outcome": "deferred to #301; mitigated in 1bbbbbb · decided by: redline"'))
   const item = (run.res.deferred || [])[0] || {}
-  check('filing: the result carries the item, its draft as filed and where it went', JSON.stringify([item.id, item.round, item.title, item.mitigation, item.fullFix, item.where, item.number, item.url, item.path, item.draft && item.draft.title, item.draft && item.draft.body.startsWith('found R1-1\n\n- **Where:**'), item.outcome]) === JSON.stringify(['R1-1', 1, 'title R1-1', 'a guard clause', 'a lock', 'issue', 301, 'https://github.com/o/r/issues/301', `${folder}/redline/issue-R1-1.md`, 'Lock R1-1', true, 'deferred to #301; mitigated in 1bbbbbb · decided by: redline']), item)
+  check('filing: the result carries the item, its draft as filed and where it went', JSON.stringify([item.id, item.round, item.title, item.mitigation, item.fullFix, item.where, item.number, item.url, item.path, item.draft && item.draft.title, item.draft && item.draft.body.startsWith('found R1-1\n\n<!-- -->\n\n- **Where:**'), item.outcome]) === JSON.stringify(['R1-1', 1, 'title R1-1', 'a guard clause', 'a lock', 'issue', 301, 'https://github.com/o/r/issues/301', `${folder}/redline/issue-R1-1.md`, 'Lock R1-1', true, 'deferred to #301; mitigated in 1bbbbbb · decided by: redline']), item)
   check('filing: the result says where drafts go, github by default', run.res.deferTo === 'github', run.res.deferTo)
   check('filing: the draft and the record are among the round\'s files', [`${folder}/redline/issue-R1-1.md`, `${folder}/redline/round-1-deferred.json`].every((p) => run.res.rounds[0].files.includes(p)), run.res.rounds[0].files)
   check('filing: its thread is settled and swept, as a deferred one was', (pick(run.calls, 'resolve threads') || { prompt: '' }).prompt.includes('- R1-1 (round 1): comments 100, '), (pick(run.calls, 'resolve threads') || { prompt: '' }).prompt)
@@ -3973,14 +4100,21 @@ function samePrefix(name, first, second, n) {
   const text = { title: 'Escape <b> in @mention labels', found: 'The label prints <b> raw, @sam is linked & `Map<K, V>` stays in its span.', why: 'It is @param territory: A & B share `x<y`.', fullFix: 'Escape <i> at the edge, as `e(@value)` does.' }
   const escaped = await go('filing: a draft with a tag, an at-word and a code span', filedArgs, { ...scenario, drafts: { 'R1-1': text } })
   const [e] = draftsOf(escaped)
-  check('filing: the body is escaped field by field and the title is filed as written', e && e.content === `# Escape <b> in @mention labels\n\nThe label prints &lt;b> raw, @${WJ}sam is linked &amp; \`Map<K, V>\` stays in its span.\n\n- **Where:** \`app/x.php:1\`\n- **Why it is not fixed in #114:** It is @${WJ}param territory: A &amp; B share \`x<y\`.\n- **Proposed fix:** Escape &lt;i> at the edge, as \`e(@value)\` does.\n\nDeferred from pull request #114 by Redline (round 1, finding R1-1).\n`, e && e.content)
+  check('filing: the body is escaped field by field and the title is filed as written', e && e.content === `# Escape <b> in @mention labels\n\nThe label prints &lt;b> raw, @${WJ}sam is linked &amp; \`Map<K, V>\` stays in its span.\n\n<!-- -->\n\n- **Where:** \`app/x.php:1\`\n- **Why it is not fixed in #114:** It is @${WJ}param territory: A &amp; B share \`x<y\`.\n- **Proposed fix:** Escape &lt;i> at the edge, as \`e(@value)\` does.\n\nDeferred from pull request #114 by Redline (round 1, finding R1-1).\n`, e && e.content)
   check('filing: the result gives the title as filed, for the session to print', ((escaped.res.deferred || [])[0] || {}).draft && (escaped.res.deferred || [])[0].draft.title === 'Escape <b> in @mention labels', (escaped.res.deferred || [])[0])
+  // A draft's fields that would open a link reference definition (#167, R4-5): the found begins
+  // a line and a why of several lines starts a paragraph inside its item, so each has its colon
+  // written as a reference; a one-line fix stays on its item's line as written.
+  const defining = await go('filing: a draft whose fields would open a definition', filedArgs, { ...scenario, drafts: { 'R1-1': { title: 'Name the doc', found: '[1]: https://example.com/doc', why: '[1]: https://example.com/doc\nsee [1] above', fullFix: '[WIP]: later' } } })
+  const [dfn] = draftsOf(defining)
+  check('filing: a found and a why that would open a link reference definition have the colon written as a reference, and a one-line fix on its item\'s line is as written (#167, R4-5)', dfn && dfn.content === '# Name the doc\n\n[1]&#58; https://example.com/doc\n\n<!-- -->\n\n- **Where:** `app/x.php:1`\n- **Why it is not fixed in #114:** \n\n  [1]&#58; https://example.com/doc\n  see [1] above\n- **Proposed fix:** [WIP]: later\n\nDeferred from pull request #114 by Redline (round 1, finding R1-1).\n', dfn && dfn.content)
   check('filing: no raw word joiner is in the filing prompt', !(pick(escaped.calls, 'file deferred r1') || { prompt: '\u2060' }).prompt.includes('\u2060'))
   // #101: a field with a line break goes through the block rule (#88, decision 1), so a fenced
   // block in it is filed as written and the prose around it is escaped. Why and Proposed fix sit
-  // inside their list items: their later lines are indented two spaces, a first line that opens a
-  // fence starts a paragraph of its own, a block indented by a tab keeps its four columns, and a
-  // text escaped whole is quoted on lines of its own (decision 21).
+  // inside their list items: a text of several lines starts a paragraph of its own under the
+  // item's words, whatever its first line is (the #145 spec, decision 15), every line indented
+  // two spaces, a block indented by a tab keeps its four columns, and a text escaped whole is
+  // quoted on lines of its own (decision 21).
   {
     const X = '<b>x</b> @param'
     const E = '&lt;b>x&lt;/b> @' + WJ + 'param'
@@ -3991,8 +4125,67 @@ function samePrefix(name, first, second, n) {
     }
     const filedMulti = await go('filing: drafts whose fields hold line breaks and fenced blocks', { ...baseArgs, deferrals: goAhead('R1-1', 'R1-2') }, { reviews: [[f('R1-1', 'correctness'), f('R1-2', 'correctness')], []], defer: ['R1-1', 'R1-2'], drafts: multi, commitIds: [['R1-1', 'R1-2']] })
     const [m1, m2] = draftsOf(filedMulti)
-    check('filing: a fenced block in found, why and fullFix is filed as written, the prose around it escaped, an item\'s later lines indented two (#101)', Boolean(m1) && m1.content === `# Lock R1-1\n\nThe label prints ${E}:\n\n\`\`\`html\n${code}\n\`\`\`\n\nand so does ${E}.\n\n- **Where:** \`app/x.php:1\`\n- **Why it is not fixed in #114:** Because ${E}:\n\n  \`\`\`html\n  ${code}\n  \`\`\`\n\n  stays as it is.\n- **Proposed fix:** \n\n  \`\`\`html\n  ${code}\n  \`\`\`\n\nDeferred from pull request #114 by Redline (round 1, finding R1-1).\n`, [filedMulti.res.status, filedMulti.res.error, m1 && m1.content])
-    check('filing: in an item a block indented by a tab keeps its four columns, and a text escaped whole is quoted on lines of its own', Boolean(m2) && m2.content === `# Lock R1-2\n\nfound\n\n- **Where:** \`app/x.php:1\`\n- **Why it is not fixed in #114:** because:\n\n      ${X}\n- **Proposed fix:** \n\n  > do:\n  > - a\n  >   \`\`\`\n  >   ${E}\n  >\n\nDeferred from pull request #114 by Redline (round 1, finding R1-2).\n`, m2 && m2.content)
+    check('filing: a fenced block in found, why and fullFix is filed as written, the prose around it escaped, an item\'s later lines indented two (#101)', Boolean(m1) && m1.content === `# Lock R1-1\n\nThe label prints ${E}:\n\n\`\`\`html\n${code}\n\`\`\`\n\nand so does ${E}.\n\n<!-- -->\n\n- **Where:** \`app/x.php:1\`\n- **Why it is not fixed in #114:** \n\n  Because ${E}:\n\n  \`\`\`html\n  ${code}\n  \`\`\`\n\n  stays as it is.\n- **Proposed fix:** \n\n  \`\`\`html\n  ${code}\n  \`\`\`\n\nDeferred from pull request #114 by Redline (round 1, finding R1-1).\n`, [filedMulti.res.status, filedMulti.res.error, m1 && m1.content])
+    check('filing: in an item a block indented by a tab keeps its four columns, and a text escaped whole is quoted on lines of its own', Boolean(m2) && m2.content === `# Lock R1-2\n\nfound\n\n<!-- -->\n\n- **Where:** \`app/x.php:1\`\n- **Why it is not fixed in #114:** \n\n  because:\n\n      ${X}\n- **Proposed fix:** \n\n  > do:\n  > - a\n  >   \`\`\`\n  >   ${E}\n  >\n\nDeferred from pull request #114 by Redline (round 1, finding R1-2).\n`, m2 && m2.content)
+  }
+  // A field of one line that opens with a fence run (#151): each of the three goes through the
+  // one-line rule, so its words are filed. The found begins a line, so its tilde run is written as
+  // references; the why and the fix follow the workflow's words in their items.
+  {
+    const tilde = '~~~ is the separator the parser misses <b>'
+    const tick = '```js use the guard for @sam'
+    const oneLine = await go('filing: drafts whose fields are one line that opens with a fence run', { ...baseArgs, deferrals: goAhead('R1-1', 'R1-2') }, { reviews: [[f('R1-1', 'correctness'), f('R1-2', 'correctness')], []], defer: ['R1-1', 'R1-2'], drafts: { 'R1-1': { found: tilde, why: tilde, fullFix: tilde }, 'R1-2': { found: tick, why: tick, fullFix: tick } }, commitIds: [['R1-1', 'R1-2']] })
+    const [o1, o2] = draftsOf(oneLine)
+    const lines = (d) => (d ? d.content.split('\n').filter((l) => /separator|guard/.test(l)) : [])
+    check('filing: a found, a why and a fix of one line that opens with a tilde run are filed by the one-line rule, their words shown (#151)', JSON.stringify(lines(o1)) === JSON.stringify(['&#126;&#126;&#126; is the separator the parser misses &lt;b>', '- **Why it is not fixed in #114:** ~~~ is the separator the parser misses &lt;b>', '- **Proposed fix:** ~~~ is the separator the parser misses &lt;b>']) && !o1.content.includes('\n~~~\n'), [oneLine.res.status, oneLine.res.error, o1 && o1.content])
+    check('filing: a found, a why and a fix of one line that opens with a backtick run and a language word are filed by the one-line rule, their words shown (#151)', JSON.stringify(lines(o2)) === JSON.stringify(['&#96;&#96;&#96;js use the guard for @' + WJ + 'sam', '- **Why it is not fixed in #114:** &#96;&#96;&#96;js use the guard for @' + WJ + 'sam', '- **Proposed fix:** &#96;&#96;&#96;js use the guard for @' + WJ + 'sam']) && !o2.content.includes('\n```'), o2 && o2.content)
+  }
+  // The line under the found (#145): `<!-- -->` on a line of its own between the found and the
+  // workflow's items, on every draft, with no scan of the found. In Markdown list items with the
+  // same bullet that an empty line sets apart are one list, so a found that ended in a `-` list
+  // took the Where, Why and Proposed fix items in as more of its own items; an HTML comment ends
+  // the list and GitHub shows nothing for it (rendered for every kind of ending; the spec's
+  // Evidence). One case per kind of `-` list ending, and two neighbours that carry the line too.
+  {
+    const kinds = [
+      ['a tight - list', 'Two callers miss the guard:\n- a.php\n- b.php'],
+      ['a loose - list', 'Two callers miss the guard:\n\n- a.php\n\n- b.php'],
+      ['a nested - list', 'Two callers miss the guard:\n- a.php\n  - inner'],
+      ['a - list whose last item runs on', 'Two callers miss the guard:\n- a.php\n- b.php\n  continued'],
+      ['a task list', 'Two callers miss the guard:\n- [ ] a.php\n- [x] b.php'],
+      ['a - list whose last item is empty', 'Two callers miss the guard:\n- a.php\n-'],
+      ['a paragraph', 'Two callers miss the guard.'],
+      ['a * list', 'Two callers miss the guard:\n* a.php\n* b.php'],
+    ]
+    const kindIds = kinds.map((_, i) => `R1-${i + 1}`)
+    const listed = await go('filing: a found by how it ends', { ...baseArgs, deferrals: goAhead(...kindIds) }, { reviews: [kindIds.map((id) => f(id, 'correctness')), []], defer: kindIds, drafts: Object.fromEntries(kinds.map(([, found], i) => [kindIds[i], { found }])), commitIds: [kindIds] })
+    const listedDrafts = draftsOf(listed)
+    kinds.forEach(([what, found], i) => {
+      const d = listedDrafts.find((x) => x.finding === kindIds[i])
+      check(`filing: a found that ends in ${what} is followed by the line and then the items (#145)`, Boolean(d) && d.content === `# Lock ${kindIds[i]}\n\n${found}\n\n<!-- -->\n\n- **Where:** \`app/x.php:1\`\n- **Why it is not fixed in #114:** why ${kindIds[i]}\n- **Proposed fix:** a lock\n\nDeferred from pull request #114 by Redline (round 1, finding ${kindIds[i]}).\n`, [listed.res.status, listed.res.error, d && d.content])
+    })
+    // tests/gh-fixtures/draft-line.json holds both harnesses to one draft: the workflow composes
+    // it here, and tests/gh-test.sh files it with the real defer and looks the issue up, with its
+    // marker and, as an issue filed before 0.5.3 is told, by its Why and Proposed fix items.
+    const lineFixture = JSON.parse(fs.readFileSync(path.join(here, 'gh-fixtures', 'draft-line.json'), 'utf8'))
+    const fromFixture = await go('filing: the draft of tests/gh-fixtures/draft-line.json', { ...baseArgs, deferrals: goAhead('R1-1') }, { reviews: [[f('R1-1', 'correctness')], []], defer: ['R1-1'], drafts: { 'R1-1': { found: lineFixture.found, why: lineFixture.why, fullFix: lineFixture.fullFix } }, commitIds: [['R1-1']] })
+    check('filing: the workflow composes the draft tests/gh-fixtures/draft-line.json holds, which gh-test.sh files and looks up (#145)', (draftsOf(fromFixture)[0] || {}).content === lineFixture.draft, [fromFixture.res.status, fromFixture.res.error, (draftsOf(fromFixture)[0] || {}).content])
+    check('filing: under the line the Why and Proposed fix items are at line starts, as the lookup of an issue filed before 0.5.3 reads them (#145)', lineFixture.draft.split('\n').some((l) => /^- \*\*Why it is not fixed in #114:\*\* /.test(l)) && lineFixture.draft.split('\n').some((l) => l.startsWith('- **Proposed fix:** ')) && lineFixture.draft.includes('\n\n<!-- -->\n\n- **Where:** '), lineFixture.draft)
+  }
+  // A why and a fix of several lines by how they open (the #145 spec, decision 15): each starts a
+  // paragraph of its own inside its item, every line indented two, whatever its first line is, so
+  // a list that opens it is whole and the item's own words are never drawn into a heading. The
+  // item lines still open `- **Why it is not fixed in #N:** ` and `- **Proposed fix:** `, the
+  // space included, which is what tells an issue filed before the marker. A field of one line
+  // stays on its item's line, as every draft above pins.
+  {
+    const prose = 'The lock lives in the client,\nwhich this pull request does not touch.'
+    const list = '- give the client a backoff\n- use it in both callers'
+    const opened = await go('filing: a why and a fix of several lines by how they open', { ...baseArgs, deferrals: goAhead('R1-1', 'R1-2') }, { reviews: [[f('R1-1', 'correctness'), f('R1-2', 'correctness')], []], defer: ['R1-1', 'R1-2'], drafts: { 'R1-1': { why: prose, fullFix: list }, 'R1-2': { why: list, fullFix: prose } }, commitIds: [['R1-1', 'R1-2']] })
+    const [p1, p2] = draftsOf(opened)
+    const inItem = (text) => text.split('\n').map((l) => '  ' + l).join('\n')
+    check('filing: a why of several lines of prose and a fix that opens a list each start a paragraph of their item (decision 15)', Boolean(p1) && p1.content === `# Lock R1-1\n\nfound R1-1\n\n<!-- -->\n\n- **Where:** \`app/x.php:1\`\n- **Why it is not fixed in #114:** \n\n${inItem(prose)}\n- **Proposed fix:** \n\n${inItem(list)}\n\nDeferred from pull request #114 by Redline (round 1, finding R1-1).\n`, [opened.res.status, opened.res.error, p1 && p1.content])
+    check('filing: a why that opens a list and a fix of several lines of prose each start a paragraph of their item (decision 15)', Boolean(p2) && p2.content === `# Lock R1-2\n\nfound R1-2\n\n<!-- -->\n\n- **Where:** \`app/x.php:1\`\n- **Why it is not fixed in #114:** \n\n${inItem(list)}\n- **Proposed fix:** \n\n${inItem(prose)}\n\nDeferred from pull request #114 by Redline (round 1, finding R1-2).\n`, p2 && p2.content)
   }
   // The title is made safe as plain text: one line, no control characters, at most 256 characters.
   const lined = await go('filing: a title over two lines with a tab and a control character', filedArgs, { ...scenario, drafts: { 'R1-1': { title: '  Back off\r\nretries\tin the\x07 client\x1b[0m  ' } } })
@@ -4780,7 +4973,7 @@ function samePrefix(name, first, second, n) {
   const first = await go('stop: a round with only a deferred item', baseArgs, only)
   check('stop: a round with only a deferred item stops after shaping, as a decisions hand-off with nothing to decide', first.res.status === 'handoff' && first.res.handoffKind === 'decisions' && first.res.handoffRound === 1 && labels(first.calls).join('|') === 'gather r1|review r1|post r1|shape r1|spec status r1' && JSON.stringify([first.res.judgmentCalls, first.res.decisionsNeeded, first.res.draftsNeeded]) === '[[],[],["R1-1"]]', [first.res.status, first.res.handoffKind, labels(first.calls), first.res.draftsNeeded])
   const shown = (first.res.drafts || [])[0] || {}
-  check('stop: the draft is handed back as the person is shown it: the finding, what ships, where it goes, the title and body as filed, its version, and that a fix can still be built', JSON.stringify([shown.id, shown.round, shown.finding && shown.finding.file, shown.mitigation, shown.goesTo, shown.dryRun, shown.title, shown.body, shown.draft, shown.canFix]) === JSON.stringify(['R1-1', 1, 'app/x.php', 'a guard clause', 'github', false, 'Lock R1-1', 'found R1-1\n\n- **Where:** `app/x.php:1`\n- **Why it is not fixed in #114:** why R1-1\n- **Proposed fix:** a lock\n\nDeferred from pull request #114 by Redline (round 1, finding R1-1).\n', 1, true]), shown)
+  check('stop: the draft is handed back as the person is shown it: the finding, what ships, where it goes, the title and body as filed, its version, and that a fix can still be built', JSON.stringify([shown.id, shown.round, shown.finding && shown.finding.file, shown.mitigation, shown.goesTo, shown.dryRun, shown.title, shown.body, shown.draft, shown.canFix]) === JSON.stringify(['R1-1', 1, 'app/x.php', 'a guard clause', 'github', false, 'Lock R1-1', 'found R1-1\n\n<!-- -->\n\n- **Where:** `app/x.php:1`\n- **Why it is not fixed in #114:** why R1-1\n- **Proposed fix:** a lock\n\nDeferred from pull request #114 by Redline (round 1, finding R1-1).\n', 1, true]), shown)
   // What ships is the round's record, stated in the view (#100): before the build, a task planned
   // with files. The words are shown only beside it, and decide nothing: no task, no words.
   check('stop: the draft says a mitigation ships and lists its task\'s files, from the plan', shown.ships === true && JSON.stringify(shown.files) === '["app/x.php"]', [shown.ships, shown.files])
@@ -5162,9 +5355,19 @@ function samePrefix(name, first, second, n) {
   const postedDoc = read('docs', 'running.md')
   check('statements: the README\'s Known limits names what escaped free text costs and what the rule does not reach', limits.some((line) => line.startsWith('- **Free text is posted escaped, and that has costs.**')) && ['  - **Text posted before 0.5.2**', '  - **The pull request\'s description**', '  - **The GitHub agent\'s own check for a reply it has already posted**', '  - **A finding whose inline comment someone deleted by hand**', '  - **The lookup that keeps an issue from being opened twice**'].every((opening) => readme.split('\n').some((line) => line.startsWith(opening))) && !readme.includes('#88 tracks a rule for them'), 'README.md, Known limits')
   check('statements: the README states the renders that were not measured as expected, never as fact', readme.split('\n').some((line) => line.startsWith('  - **Not measured:**') && line.endsWith('so each is expected to stay inert.')), 'README.md, Known limits')
+  // A reason right after a restatement that ends in a list (#167, R3-5): postedSentence sets the
+  // two free texts apart by an empty line only, so a reason that opens with the list's marker
+  // joins the list (rendered in round 4, by hand, until when it was traced); it is not tracked, so
+  // Known limits says so.
+  check('statements: the README says a reason right after a restatement that ends in a list joins that list, as rendered (#167, R3-5)', readme.split('\n').some((line) => line.startsWith('  - **A reason right after a restatement that ends in a list.**') && line.includes('takes in a reason that opens with the same list marker as one more item of that list') && line.includes('(rendered; #167, R3-5)')), 'README.md, Known limits')
   check('statements: docs/running.md gives the one-line rule, the block rule, what is posted as read and what each reader takes', ['- **A one-line field** is posted on one line', '- **A text that may run over several lines** goes through the block rule (#88, #101):', '- **What is posted as read.**', '- **What each reader takes (#88).**'].every((opening) => postedDoc.split('\n').some((line) => line.startsWith(opening))), 'docs/running.md, How the review is posted')
   check('statements: no document says a drafted issue\'s fields are asked for as one paragraph', [readme, postedDoc].every((text) => !/as one paragraph|escaped whole, as below/.test(text)), 'README.md, docs/running.md')
   check('statements: docs/upgrading.md says which release reads what 0.5.2 posts', read('docs', 'upgrading.md').includes('## Two Redline versions on one pull request (0.5.2, #88)\n') && read('docs', 'upgrading.md').includes('Continue a pull request that a 0.5.2 run reviewed with 0.5.2 or later.'), 'docs/upgrading.md')
+  // The colon after a closing bracket (#167, R4-5): the rule, what it costs, the form it leaves
+  // and what text posted before it does, each said where a reader meets it.
+  check('statements: docs/running.md says the colon after a closing bracket is posted as a reference wherever a line of prose can begin a paragraph, and that nothing tests the line (#167, R4-5)', postedDoc.split('\n').some((line) => line.startsWith('  - **A bracket and a colon.**') && line.includes('the colon after a closing bracket is posted as `&#58;`') && line.includes('nothing tests the line\'s shape or where it sits')), 'docs/running.md, How the review is posted')
+  check('statements: the README\'s Known limits says a link written by reference and a footnote show as typed, and names the form still taken as a definition (#167, R4-5)', readme.split('\n').some((line) => line.startsWith('  - a link written by reference and a footnote show as typed') && line.includes('is still taken as a definition')), 'README.md, Known limits')
+  check('statements: docs/upgrading.md says a definition in text posted before 0.6.1 is reposted as it was, and the README points to it (#167, R4-5)', read('docs', 'upgrading.md').includes('\n## A definition in text posted before 0.6.1 (0.6.1)\n') && read('docs', 'upgrading.md').includes('Text already on GitHub is reposted as read, so the same holds where 0.6.1 reposts it') && readme.includes('"A definition in text posted before 0.6.1 (0.6.1)"'), 'docs/upgrading.md; README.md, Known limits')
   // A carried description that leaves a fence open (#144, R2-1): once place moves its comment
   // under Not placed inline, the fence is expected to run to the end of the review body, which
   // was traced, not rendered, so both documents state it as expected.
@@ -5173,7 +5376,7 @@ function samePrefix(name, first, second, n) {
   // of it that opens a heading, is read as one more line for a finding with its own comment or
   // marker, so the docs say so rather than that such lines are never read (the gh harness pins it
   // on PR 27).
-  check('statements: the docs say what is read of a title or a summary posted before 0.5.2 that holds a line break', read('docs', 'upgrading.md').includes('that finding is then read twice') && postedDoc.includes('A summary posted from 0.5.2 on is one line before the first heading') && readme.includes('is read as one more line for that finding'), 'docs/upgrading.md; docs/running.md, What each reader takes; README.md, Known limits')
+  check('statements: the docs say what is read of a title or a summary posted before 0.5.2 that holds a line break', read('docs', 'upgrading.md').includes('that finding is then read twice') && postedDoc.includes('A summary posted from 0.5.2 on is never read as a finding line') && readme.includes('is read as one more line for that finding'), 'docs/upgrading.md; docs/running.md, What each reader takes; README.md, Known limits')
   // A fence inside a blockquote the writer wrote (#144, R3-1): the scan reads it as prose, so a
   // backtick fence shows as lines of text, and a tilde fence, whose run the rule leaves as written,
   // is expected to show as code with its entities; traced, not rendered.
@@ -5183,24 +5386,38 @@ function samePrefix(name, first, second, n) {
   // that said a teammate's text opening with Redline's words is read as Redline's (#144, R3-2)
   // are gone, and the documents say what the marker is, where it sits and what it does not prove.
   const MARKER_KINDS = ['review', 'reply', 'handoff', 'cap', 'summary', 'issue']
-  check('statements: the README no longer says a teammate\'s text that opens with Redline\'s own words is read as Redline\'s, and names what the marker does not prove', !readme.includes('A teammate\'s text that opens with Redline\'s own words** is read as Redline\'s') && ['  - **A post with no marker that holds Redline\'s whole lines** is read as Redline\'s, whoever wrote it and whenever.', '  - **An answers line under a code fence left open.**', '  - **A first line edited by hand is believed.**', '  - **A reply or a comment posted by hand without the script** carries no marker', '  - **A reply whose free text runs on to a second line** shows a paragraph break under its first line'].every((opening) => readme.split('\n').some((line) => line.startsWith(opening))), 'README.md, Known limits')
+  check('statements: the README no longer says a teammate\'s text that opens with Redline\'s own words is read as Redline\'s, and names what the marker does not prove', !readme.includes('A teammate\'s text that opens with Redline\'s own words** is read as Redline\'s') && ['  - **A post with no marker that holds Redline\'s whole lines** is read as Redline\'s, whoever wrote it and whenever.', '  - **An answers line under a code fence left open.**', '  - **A first line edited by hand is believed.**', '  - **A reply or a comment posted by hand without the script** carries no marker'].every((opening) => readme.split('\n').some((line) => line.startsWith(opening))), 'README.md, Known limits')
   check('statements: the README names the agent\'s mapping after a skipped post beside its other checks', readme.includes('So is its mapping after a post it skipped as already posted'), 'README.md, Known limits')
   check('statements: docs/running.md says a reader tells whose a post is by a marker, where each kind\'s marker sits, the whole lines of a post with none, and how to post by hand', postedDoc.includes('A reader tells whose a post is by a marker, never by who posted it or by how it opens (#146)') && !postedDoc.includes('A reader tells one of the workflow\'s lines by its place, never by who posted the body') && postedDoc.split('\n').some((line) => line.startsWith('- **The marker (#146).**')) && MARKER_KINDS.every((kind) => postedDoc.includes(`\`<!-- redline:${kind} -->\``)) && postedDoc.includes('**A post with no marker** is Redline\'s when it holds the workflow\'s whole lines') && postedDoc.includes('**Posting by hand.** Post a reply or a comment for Redline through the script'), 'docs/running.md, How the review is posted')
   // The two kinds whose whole lines are an opening alone (#157, R3-2): a summary's opening, and a
   // reply posted as a PR comment's marker and header. A teammate's comment that copies one still
   // reads as Redline's, so the sentences that say an opening proves nothing name the exception.
   check('statements: docs/running.md and docs/upgrading.md name the two kinds whose whole lines are an opening alone (#157, R3-2)', [postedDoc, read('docs', 'upgrading.md')].every((doc) => doc.includes('the two kinds whose whole lines are an opening alone')), 'docs/running.md, What each reader takes; docs/upgrading.md, Two Redline versions on one pull request (0.5.3, #146)')
-  check('statements: docs/running.md names the one layout the marker changes', postedDoc.includes('One layout changes: a reply whose free text runs on to a second line shows a paragraph break under its first line'), 'docs/running.md, The marker')
+  check('statements: docs/running.md says a reply\'s text of several lines starts a paragraph of its own under the marker, and no longer that marks show as typed', postedDoc.includes('a reply\'s text of several lines starts a paragraph of its own under the marker') && !postedDoc.includes('One layout changes') && !postedDoc.includes('is expected to show its marks as typed') && !postedDoc.includes('not rendered; #157, R3-1'), 'docs/running.md, The marker')
   // A link or emphasis across a reply's first line break (#157, R3-1): the marker between the two
-  // lines makes them two paragraphs, so a construct that opens on the first and closes on a later
-  // one no longer pairs. Traced from CommonMark, not rendered, so both documents say expected.
-  check('statements: the README and docs/running.md say a link or emphasis across a reply\'s first line break is expected to show its marks as typed (#157, R3-1)', [readme, postedDoc].every((doc) => doc.includes('that opens on that first line and closes on a later one is expected to show its marks as typed')), 'README.md, Known limits; docs/running.md, The marker')
+  // lines made them two paragraphs, so a construct that opened on the first and closed on a later
+  // one showed its marks as typed. From 0.6.1 a text of several lines starts under the marker, so
+  // it holds only for a reply an older release posted: that is said in one place, docs/upgrading.md,
+  // as rendered, and the README's Known limits item is gone (the #145 spec, decision 16).
+  check('statements: docs/upgrading.md alone says a reply posted by 0.5.3 to 0.6.0 keeps its layout and shows such marks as typed (#157, R3-1)', read('docs', 'upgrading.md').includes('A reply posted by 0.5.3 to 0.6.0 whose text ran on from its first line keeps its layout') && read('docs', 'upgrading.md').includes('shows its marks as typed (rendered') && !readme.includes('A reply whose free text runs on to a second line') && !readme.includes('closes on a later one is expected to show its marks as typed'), 'docs/upgrading.md; README.md, Known limits')
   check('statements: the script\'s header names the markers docs/running.md names, and the line each sits on', MARKER_KINDS.every((kind) => read('scripts', 'redline-gh.sh').split('\n\n')[0].includes(`<!-- redline:${kind} -->`)) && read('scripts', 'redline-gh.sh').includes('directly under the workflow\'s opening line'), 'scripts/redline-gh.sh, the header')
   check('statements: docs/upgrading.md says what each of 0.5.2 and 0.5.3 makes of the other\'s posts', ['## Two Redline versions on one pull request (0.5.3, #146)', 'print for a 0.5.3 post what they print for 0.5.2\'s own', 'handed on with the marker as its second line', 'reads as it did under 0.5.2', 'is not Redline\'s. Before 0.5.3 such a review counted as a posted round'].every((words) => read('docs', 'upgrading.md').includes(words)), 'docs/upgrading.md')
-  // A text of one line that opens a fence (#144, R3-3): where the block rule reads it whole it is a
-  // fenced block given its closing line, so GitHub shows an empty code block and not its words,
-  // which docs/running.md and Known limits say.
-  check('statements: the docs say a one-line text the block rule reads whole that opens a fence is a fenced block, shown empty', postedDoc.includes('and its one line opens a fence, it is a fenced block like any other') && !postedDoc.includes('A text of one line is posted as a one-line field is. In a longer one') && readme.includes('is a fenced block given its closing line, so it shows as an empty code block'), 'docs/running.md, How the review is posted; README.md, Known limits')
+  // A text of one line (#151): it is posted as a one-line field is, with no exception for one that
+  // opens with a fence run, which #144, R3-3 had documented as a fenced block shown empty.
+  // The summary in a quote (#152): the docs put the summary under the block rule, inside a quote,
+  // and say whose rule the guarantee is; neither says any longer that a summary of several
+  // paragraphs is shown as one. The script's header, which docs/scripts.md quotes, says the same.
+  check('statements: docs/running.md puts the review\'s summary under the block rule inside a blockquote, by the writer\'s rule (#152)', postedDoc.includes('  - the review\'s summary, inside a blockquote') && !postedDoc.includes('  - the review\'s summary;') && postedDoc.includes('Every line of it begins with `>`, which no reader takes') && postedDoc.includes('nothing in the summary is scanned for it'), 'docs/running.md, How the review is posted')
+  check('statements: docs/running.md says a tab inside a summary\'s fenced block is written as spaces too, which the indented-block reason does not reach (#167, R3-3)', postedDoc.includes('and so are those of a line inside a fenced block, which that reason does not reach'), 'docs/running.md, The summary\'s quote')
+  check('statements: no document says a summary of several paragraphs is shown as one any longer, but as what held until 0.6.1 (#152)', !readme.includes('a summary of several paragraphs is shown as one') && !postedDoc.includes('A summary of several paragraphs is therefore shown as one') && postedDoc.includes('Until 0.6.1 the summary was a one-line field'), 'README.md, Known limits; docs/running.md, How the review is posted')
+  check('statements: the script\'s header and docs/scripts.md say a summary from 0.6.1 is a blockquote, every line after "> " (#152)', [read('scripts', 'redline-gh.sh'), read('docs', 'scripts.md')].every((doc) => doc.includes('from 0.6.1 a blockquote, every line')), 'scripts/redline-gh.sh, the header; docs/scripts.md')
+  // A one-line summary posted by 0.5.2 to 0.6.0 that opens a heading is itself the body's first
+  // heading line, so the lists are read from the line after it (#167, R3-1): the header, its copy
+  // and docs/running.md say so, and none says any longer that every such summary sits before it.
+  check('statements: the script\'s header, docs/scripts.md and docs/running.md say a one-line summary that opens a heading is that heading (#167, R3-1)', [read('scripts', 'redline-gh.sh'), read('docs', 'scripts.md')].every((doc) => doc.includes('when it opens "### ", that heading') && !doc.includes('which sits before it, is never one')) && !read('scripts', 'redline-gh.sh').includes('sits before the first heading and holds none') && postedDoc.includes('when it opens `### `, that heading itself') && !postedDoc.includes('sits before the first heading and holds none'), 'scripts/redline-gh.sh, the header and body_lines; docs/scripts.md; docs/running.md, What each reader takes')
+  // The line under a drafted issue's found (#145): the docs say what it is for and where it shows.
+  check('statements: docs/running.md says a draft carries a line under its found, which GitHub does not show and a draft read as text does (#145)', read('docs', 'running.md').includes('Between what was found and its own list') && read('docs', 'running.md').includes('it is visible where a draft is read as text'), 'docs/running.md, Deferred items')
+  check('statements: the docs say a text of one line is posted as a one-line field is, with no exception for a fence run (#151)', postedDoc.includes('A text of one line is posted as a one-line field is. In a longer one') && !postedDoc.includes('it is a fenced block like any other') && !readme.includes('is a fenced block given its closing line, so it shows as an empty code block') && postedDoc.includes('A run of three or more tildes that begins a line'), 'docs/running.md, How the review is posted; README.md, Known limits')
   // Four spaces right after a heading or a thematic break (#144, R3-4): GitHub reads an indented
   // block there and the scan escapes the lines as prose, so the docs name the class, the heading
   // and the thematic break as expected.
@@ -5591,14 +5808,32 @@ function samePrefix(name, first, second, n) {
 
   // The same reply with free text of several lines (#88): the decision's restatement runs over
   // several lines, so what follows it starts a paragraph of its own, and there the drop's reason is
-  // the first thing on its line. It is then read as a block from its first line: a run of tildes
-  // that begins it is a fence, which is given its closing line and takes nothing after it. The
-  // handoff posts the same parts inside the finding's item.
+  // the first thing on its line. A reason of one line goes through the one-line rule (#151): a run
+  // of tildes that begins it is written as references, a run of backticks with no closer too, so
+  // its words are shown. The workflow's words after it start a paragraph of their own (#167,
+  // R1-4), so a heading, a quote or a list it opens cannot take them. Until #151 it was a fenced
+  // block given its closing line, shown empty. The handoff posts the same parts inside the
+  // finding's item.
   const longNotes = 'Track it:\n\n- in an issue <b>\n- after the merge, @sam'
   const hostile = await go('left: a decision of several lines, then a dropped draft whose reason begins with a fence run', { ...ruleArgs, askRules: [{ ...rules[0], reason: 'Config <b> & @ops' }], decisions: pickOf(DEFER, longNotes), deferrals: { 'R1-1': { action: 'drop', title: '', notes: '~~~ not now & never', date: '2026-11-30', draft: 1 } } }, deferredUnderRule)
   const hostileReply = replyFor(hostile.calls, 'push and reply r1', 'R1-1')
-  check('left: after a restatement of several lines the drop\'s reason begins a paragraph and is read as a block, and the workflow\'s words after it start their own', hostile.res.status === 'done' && hostileReply === `Redline round 1: ${LEFT} (Config &lt;b> &amp; @${WJ}ops). Track it:\n\n- in an issue &lt;b>\n- after the merge, @${WJ}sam\n\n~~~ not now & never\n~~~\n\nNo issue was opened. · decided by: @author`, [detail(hostile), hostileReply])
-  check('left: the handoff posts the same parts inside the finding\'s item, every later line indented two', bodyOf(hostile).includes(`\n- **R1-1** title R1-1: rule craft-config (Config &lt;b> &amp; @${WJ}ops); ${LEFT}: Track it:\n\n  - in an issue &lt;b>\n  - after the merge, @${WJ}sam\n\n  ~~~ not now & never\n  ~~~\n\n  No issue was opened. · decided by: @author`), bodyOf(hostile))
+  check('left: after a restatement of several lines a one-line drop\'s reason begins a paragraph, posted by the one-line rule, and the workflow\'s words after it start a paragraph of their own (#151; #167, R1-4)', hostile.res.status === 'done' && hostileReply === `Redline round 1: ${LEFT} (Config &lt;b> &amp; @${WJ}ops). \n\nTrack it:\n\n- in an issue &lt;b>\n- after the merge, @${WJ}sam\n\n&#126;&#126;&#126; not now &amp; never\n\nNo issue was opened. · decided by: @author`, [detail(hostile), hostileReply])
+  check('left: the handoff posts the same parts inside the finding\'s item, every later line indented two, the workflow\'s words after the reason on a paragraph of their own', bodyOf(hostile).includes(`\n- **R1-1** title R1-1: rule craft-config (Config &lt;b> &amp; @${WJ}ops); ${LEFT}: \n\n  Track it:\n\n  - in an issue &lt;b>\n  - after the merge, @${WJ}sam\n\n  &#126;&#126;&#126; not now &amp; never\n\n  No issue was opened. · decided by: @author`), bodyOf(hostile))
+  // The issue's other form there: a backtick run with a language word.
+  const hostileTick = await go('left: a decision of several lines, then a dropped draft whose reason begins with a backtick run', { ...ruleArgs, decisions: pickOf(DEFER, longNotes), deferrals: { 'R1-1': { action: 'drop', title: '', notes: '```js later, @sam', date: '2026-11-30', draft: 1 } } }, deferredUnderRule)
+  check('left: a one-line drop\'s reason that opens with a backtick run is posted with the run as references, in the reply and in the handoff\'s item, the workflow\'s words after it on a paragraph of their own (#151; #167, R1-4)', hostileTick.res.status === 'done' && replyFor(hostileTick.calls, 'push and reply r1', 'R1-1').endsWith(`- after the merge, @${WJ}sam\n\n&#96;&#96;&#96;js later, @${WJ}sam\n\nNo issue was opened. · decided by: @author`) && bodyOf(hostileTick).includes(`\n  - after the merge, @${WJ}sam\n\n  &#96;&#96;&#96;js later, @${WJ}sam\n\n  No issue was opened. · decided by: @author`), [detail(hostileTick), replyFor(hostileTick.calls, 'push and reply r1', 'R1-1'), bodyOf(hostileTick)])
+  // A one-line reason there that opens a heading, a quote or a list (#167, R1-4): what follows it
+  // starts a paragraph of its own, so the heading takes neither the closing sentence nor the owner.
+  const hostileHeading = await go('left: a decision of several lines, then a dropped draft whose one-line reason opens a heading', { ...ruleArgs, askRules: [{ ...rules[0], reason: 'Config <b> & @ops' }], decisions: pickOf(DEFER, longNotes), deferrals: { 'R1-1': { action: 'drop', title: '', notes: '# not worth tracking', date: '2026-12-08', draft: 1 } } }, deferredUnderRule)
+  const headingReply = replyFor(hostileHeading.calls, 'push and reply r1', 'R1-1')
+  check('left: after a one-line drop\'s reason that opens a heading, the closing sentence and the owner start a paragraph of their own, in the reply (#167, R1-4)', hostileHeading.res.status === 'done' && headingReply === `Redline round 1: ${LEFT} (Config &lt;b> &amp; @${WJ}ops). \n\nTrack it:\n\n- in an issue &lt;b>\n- after the merge, @${WJ}sam\n\n# not worth tracking\n\nNo issue was opened. · decided by: @author` && !headingReply.includes('# not worth tracking No issue was opened.'), [detail(hostileHeading), headingReply])
+  check('left: and in the handoff\'s item, indented two (#167, R1-4)', bodyOf(hostileHeading).includes(`\n  - after the merge, @${WJ}sam\n\n  # not worth tracking\n\n  No issue was opened. · decided by: @author`) && !bodyOf(hostileHeading).includes('# not worth tracking No issue was opened.'), bodyOf(hostileHeading))
+
+  // A one-line reason there that would open a link reference definition (#167, R4-5): since R1-4
+  // it stands on a paragraph of its own, where GitHub took the line and showed nothing for it.
+  const hostileDef = await go('left: a decision of several lines, then a dropped draft whose one-line reason would open a definition', { ...ruleArgs, decisions: pickOf(DEFER, longNotes), deferrals: { 'R1-1': { action: 'drop', title: '', notes: '[1]: https://example.com/doc', date: '2026-12-08', draft: 1 } } }, deferredUnderRule)
+  const defReply = replyFor(hostileDef.calls, 'push and reply r1', 'R1-1')
+  check('left: a one-line drop\'s reason that would open a link reference definition has its colon written as a reference, in the reply and in the handoff\'s item (#167, R4-5)', hostileDef.res.status === 'done' && defReply.endsWith(`\n- after the merge, @${WJ}sam\n\n[1]&#58; https://example.com/doc\n\nNo issue was opened. · decided by: @author`) && bodyOf(hostileDef).includes(`\n  - after the merge, @${WJ}sam\n\n  [1]&#58; https://example.com/doc\n\n  No issue was opened. · decided by: @author`), [detail(hostileDef), defReply, bodyOf(hostileDef)])
 
   // Raised at the end of the run: the round holds the draft and its reply, the run stops once
   // before Finish, and the answer completes the left finding's outcome there.

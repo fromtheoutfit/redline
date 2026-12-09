@@ -8,9 +8,10 @@
 # Every review, reply, comment and issue this script posts carries one hidden line that only it
 # writes (#146): <!-- redline:<kind> -->, directly under the workflow's opening line. The kind is
 # read off the file's own first line. "Redline round <n>", whole, opens a review (post-review);
-# "Redline round <n>: " or "Redline human review <n>:" a reply in a thread (reply); "Redline
-# handoff", "Redline stopped at the round cap" and "Redline human review <n> · review by
-# @<login>: " the handoff, the cap-hit comment and the summary (comment): each carries its marker
+# "Redline round <n>:" or "Redline human review <n>:", followed by a space or the line's end, a
+# reply in a thread (reply); "Redline handoff", "Redline stopped at the round cap" and "Redline
+# human review <n> · review by @<login>: " the handoff, the cap-hit comment and the summary
+# (comment): each carries its marker
 # on line 2 (review, reply, handoff, cap, summary). A finding's marker <!-- redline:<id> -->, its
 # header **<id>** · and an empty third line open a reply posted as a PR comment (comment), which
 # carries <!-- redline:reply --> in place of that empty line, so the reply stays line 4. An issue
@@ -79,8 +80,11 @@
 #                                  and is not one, nor is a scope-declined line, whose id is not
 #                                  bold, #93), read from where the workflow writes one (#88):
 #                                  after the body's first heading line ("### ...", so a summary
-#                                  posted from 0.5.2 on, one line before it, is never one; one
-#                                  posted before 0.5.2 can hold such a line, #144, R2-2) and above
+#                                  posted from 0.5.2 on is never one: until 0.6.1 it is one line,
+#                                  before that heading or, when it opens "### ", that heading
+#                                  itself, the lists then read from the line after it, #167, R3-1,
+#                                  and from 0.6.1 a blockquote, every line of it after "> ", #152;
+#                                  one posted before 0.5.2 can hold such a line, #144, R2-2) and above
 #                                  the first "### Not placed inline" line after that, and only with
 #                                  its own comment, a root
 #                                  inline comment of that review opening **<id>** · , or its
@@ -100,7 +104,8 @@
 #                                  after a human review pass with none). comment_id and body
 #                                  are the root inline comment opening **<id>** · , 0 and "" for a
 #                                  finding in the review body. reply is the newest "Redline round
-#                                  N: " reply in that thread that is Redline's (#146: it carries
+#                                  N:" reply in that thread, the colon followed by a space or the
+#                                  line's end, that is Redline's (#146: it carries
 #                                  <!-- redline:reply --> on its second line or, with no marker,
 #                                  holds the owner every reply ends with, "· decided by: "; a
 #                                  teammate's reply that opens with the same words is not one),
@@ -110,7 +115,7 @@
 #                                  after the prefix and without the reply's marker, or null. disposition reads the reply's first
 #                                  words: "fixed in" fixed, "deferred" (since #95: "deferred to
 #                                  #<n>", "deferred; the issue draft is at") or, before it,
-#                                  "mitigated" deferred, "declined: "
+#                                  "mitigated" deferred, "declined:" and a space or the line's end
 #                                  declined (Redline's own decision not to act, #93; a reply that
 #                                  only mentions a decline is decided), "not acted on in this
 #                                  run." dropped, "not changed in this round." not-changed,
@@ -129,8 +134,9 @@
 #                                  [{id, thread_id, review_id, user, path, line, side, body,
 #                                  in_reply_to_id, created_at}]}. A comment is left out when it
 #                                  belongs to a review that is Redline's (as has-review tells
-#                                  one, #146), is a Redline reply (it opens "Redline round N: "
-#                                  or "Redline human review N:" and carries <!-- redline:reply -->
+#                                  one, #146), is a Redline reply (it opens "Redline round N:"
+#                                  or "Redline human review N:", followed by a space or the line's
+#                                  end, and carries <!-- redline:reply -->
 #                                  on its second line or, with no marker, holds the owner every
 #                                  reply ends with, "· decided by: "; #146),
 #                                  or is already answered by a Redline reply in its thread
@@ -316,7 +322,7 @@ def slot($kind): if $kind == "issue" then 0 elif $kind == "body-reply" then 2 el
 def opening($where):
     ((.[0] // "") | bare) as $a | ((.[1] // "") | bare) as $b | ((.[2] // "") | bare) as $c
     | if $where == "review" then (if ($a | test("^Redline round [0-9]+$")) then "review" else null end)
-      elif $where == "reply" then (if ($a | test("^Redline (round [0-9]+: |human review [0-9]+:( |$))")) then "reply" else null end)
+      elif $where == "reply" then (if ($a | test("^Redline (round [0-9]+:( |$)|human review [0-9]+:( |$))")) then "reply" else null end)
       elif $where == "comment" then
           (if $a == "Redline handoff" then "handoff"
            elif $a == "Redline stopped at the round cap" then "cap"
@@ -359,7 +365,7 @@ def redline_review($comments): ((.body // "") | marked) == "review" or whole_rev
 # Whose a reply in a thread is (#146): one that carries the reply's marker, or, with no marker,
 # one that opens with a pass's title and its colon and holds the owner the workflow ends every
 # reply with ("· decided by: "), which is what tells a reply posted before the marker existed.
-def whole_reply: (.body // "") as $body | ($body | split("\n")[0] // "" | bare | test("^Redline (round [0-9]+: |human review [0-9]+:( |$))")) and ($body | contains("· decided by: "));
+def whole_reply: (.body // "") as $body | ($body | split("\n")[0] // "" | bare | test("^Redline (round [0-9]+:( |$)|human review [0-9]+:( |$))")) and ($body | contains("· decided by: "));
 def redline_reply: ((.body // "") | marked) == "reply" or whole_reply;
 # The human review pass a post names (#146), or null. A reply in a thread names it on its first
 # line, when the reply is Redline's. A PR comment names it on its first line when that line is the
@@ -862,9 +868,11 @@ case "$cmd" in
             # #88): `listed` are the lines after the first heading and above the first "### Not
             # placed inline" after it, where the finding lists are, and `moved` the lines below
             # that one, where place puts each moved comment behind its marker. A summary posted
-            # from 0.5.2 on is one line before the first heading, so no line of it is listed,
-            # whatever it reads; one posted before 0.5.2 can hold a heading line, and its lines
-            # after that one are listed (#144, R2-2).
+            # from 0.5.2 on has no line listed, whatever it reads: until 0.6.1 it is one line,
+            # before the first heading or, when it opens "### ", that heading itself, so the
+            # lists are read from the line after it (#167, R3-1), and from 0.6.1 a blockquote
+            # whose every line begins with ">" (#152). One posted before 0.5.2 can hold a heading
+            # line, and its lines after that one are listed (#144, R2-2).
             def body_lines: ((.body // "") | split("\n") | map(sub("\r$"; ""))) as $l
                 | ($l | map(startswith("### ")) | index(true)) as $from
                 | if $from == null then {listed: [], moved: []} else
@@ -880,7 +888,8 @@ case "$cmd" in
                 | capture("^- \\*\\*(?<id>R[0-9]+-[0-9]+)\\*\\* · (?<category>correctness|nit) · (?<severity>high|medium|low) · (?<confidence>confirmed|unconfirmed|likely|unsure) · (?<run>`+)(?<span>.+?)\\k<run> · (?<tail>.*)$")
                 | . + (.span | if startswith(" ") and endswith(" ") then .[1:-1] else . end | capture("^(?<file>.+):(?<line>[0-9]+)$"))];
             # The disposition a reply states, by the fixed wording replyBody in the workflow writes.
-            # A decline opens "declined: " (#93); a reply that only mentions one is decided. The
+            # A decline opens "declined:" and a space or the end of the line (#93); a reply that only
+            # mentions one is decided. The
             # person a repository rule leaves a finding to is named by login since #93, or as "the
             # person running Redline" when the run had none; "the author" is the wording before it,
             # and a human review pass with no login writes it in the rule tail of a final nit pass
@@ -889,7 +898,7 @@ case "$cmd" in
             def classify:
                 if startswith("fixed in ") then "fixed"
                 elif startswith("mitigated") or startswith("deferred") then "deferred"
-                elif startswith("declined: ") then "declined"
+                elif test("^declined:( |\r?\n|\r?$)") then "declined"
                 elif startswith("not acted on in this run.") then "dropped"
                 elif startswith("not changed in this round.") then "not-changed"
                 elif startswith("carried forward as R") then "carried"
@@ -908,7 +917,7 @@ case "$cmd" in
                 | select($root != null or ($b.moved | index("<!-- redline:" + $f.id + " -->") != null))
                 | ($root.id // 0) as $cid
                 | (if $cid > 0
-                   then ($all | map(select(.in_reply_to_id == $cid and ((.body // "") | test("^Redline round [0-9]+: ")) and redline_reply)) | sort_by(.id) | last)
+                   then ($all | map(select(.in_reply_to_id == $cid and ((.body // "") | test("^Redline round [0-9]+:( |\r?\n|\r?$)")) and redline_reply)) | sort_by(.id) | last)
                    else ($issue_comments | map(select((.body // "") | test("^<!-- redline:" + $f.id + " -->\n\\*\\*" + $f.id + "\\*\\* · [^\n]*from the Redline round " + ($n | tostring) + " review body\n"))) | sort_by(.id) | last)
                    end) as $reply
                 # A reply is read by its place (#144, R1-2): from its first line, or from its fourth
@@ -916,7 +925,7 @@ case "$cmd" in
                 # and without the marker the script wrote on it (#146).
                 | {id: $f.id, round: $n, review_id: $r.id, category: $f.category, severity: $f.severity, confidence: $f.confidence,
                    file: $f.file, line: ($f.line | tonumber), title: $t.title, comment_id: $cid, body: ($root.body // ""),
-                   reply: (if $reply == null then null else {id: $reply.id, body: ($reply.body | unmarked(["reply", "body-reply"]) | split("\n") | (if (.[0] // "") | startswith("<!-- redline:") then .[3:] else . end) | join("\n") | sub("^Redline round [0-9]+: "; ""))} end),
+                   reply: (if $reply == null then null else {id: $reply.id, body: ($reply.body | unmarked(["reply", "body-reply"]) | split("\n") | (if (.[0] // "") | startswith("<!-- redline:") then .[3:] else . end) | join("\n") | sub("^Redline round [0-9]+:( |(?=\r?\n)|\r?$)"; ""))} end),
                    carried_from: ($t.from // ""), carried_to: "", disposition: ""}] as $list
             | $list | map(. as $p
                 | ($list | map(select(.carried_from == $p.id)) | first) as $later
