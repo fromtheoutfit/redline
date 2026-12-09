@@ -77,6 +77,7 @@ Build defaults (not asked; each follows from an answer above and was reported at
 - **The round record no longer keeps the description** (Task 6), and `reviewPrompt`, `review` and `shapePrompt` lost the parameter that carried it.
 - **Two numbers given in the questions were corrected in this file at Task 1:** of the 32 descriptions that came back changed, 11 were changed inside and 7 differed in white space at the end (not 10 and 6); 12 written files were the same JSON in another layout (not 11).
 - **A record stop for files that are no list has its own words** (Task 7), found by a mutation.
+- **Standards retrospective (Task 8): all thirteen proposed edits are applied,** as listed under Standards retrospective below. Five of them are sentences that state what the code does and should have moved with Tasks 2 to 5; edit 12 records that.
 
 ## The subcommands
 
@@ -291,6 +292,80 @@ In the order they must happen:
 1. Each commit, at each boundary.
 2. After the merge: the tag and the `CHANGELOG.md` entry.
 3. The drafted issue above, and the two comments.
+
+## Standards retrospective
+
+Gate step 12, done from the list and not from memory. Proposed on 2026-12-09 and put to @michaelfromtheoutfit, who answered "Apply all thirteen": the edits below are applied as drafted, in a commit of their own, after the gate was green at `287b353` and before it was run again.
+
+### What was listed, and where each stands
+
+- **Decisions 1, 8 to 10 and 18** (one pull request and a patch bump; Known limits and the template; out of scope; defer means tracked; older releases measured): already in `process/release`, `process/docs-gate` and `workflow/agents`.
+- **Decisions 2 and 3** (settled by class, from every prompt and the agent file; the spec status call as a row): already in `workflow/agents` (a class is settled by a table measured by running).
+- **Decisions 4, 12, 13, 15 and the shaping defaults on what `replied` and `commented` take** (each read a subcommand; named answers and a stop of their own): missing. Edits 4 and 8.
+- **Decision 5** (the guard is a person's): already in `scripts/guard`.
+- **Decision 6** (each subcommand pinned with its shape forged): already in `testing/tests`.
+- **Decision 7** (the sweep): already in `testing/tests`; what this sweep needed beyond it is missing. Edit 10.
+- **Decision 11** (the description is read, not relayed): missing. Edit 5.
+- **Decision 14** (A14 declined): already in `workflow/agents` (a row that needs an input no one writes does not weigh).
+- **Decisions 16 and 17** (the relays and the copy check, one draft): the gap is in Known limits and the draft; its rule is part of edit 5.
+- **Decision 19** (no guard change): contradicts `scripts/bash-conventions`, which sends every read subcommand to `GH_READ`. Edit 6.
+- **Sentences that state what the code does and were left behind.** The retrospective standard says such a sentence moves in the commit of the code it describes. Tasks 2 to 5 changed the duplicate checks, the spec check and the record read and left these on the old rule, reported at Task 4's boundary as the retrospective's: `workflow/agents` on the check that something was already posted, on a reply's duplicate check and on the spec folder being listed; `scripts/bash-conventions` on listing files with `git grep`; `testing/tests` on what the gh harness pins. Edits 1, 2, 3, 7 and 9, and edit 12 records the miss.
+- **Reds that taught something about the tooling.** The first count over the transcripts was wrong in two rows (a call counted more than once; calls behind gh's hint lines missed): edit 11. A case that compared a path's last segment left a mutation of the rest green: edit 13.
+- **No pattern was invented that is not in the standards,** beyond the ones the edits below add.
+
+### The edits, as applied
+
+1. **`workflow/agents.md`, the line that opens "A check that something was already posted looks for text only that post carries."** Replace the whole line with:
+
+   > - A check that something was already posted is the script's read, never the agent's reading (#147): `replied` before `reply` and `commented` before `comment`, each with the arguments of the write it stands before, reading its key off the file about to be posted and telling whose a post is through the marker library. What each takes is text only that post carries, at its position: for a reply in a thread, an opening line that opens with the pass's title; for a reply posted as a PR comment, the finding's marker, its header and the pass's title opening the reply's own text, since a later pass answers the same finding behind the same opening lines; for a handoff, a cap-hit comment and a summary, the whole text with the marker taken off, since an earlier run's opens as this run's does. `commented` prints no URL or id, so a prompt whose duplicate check finds the post asks the agent to report it posted (`posted` true) with an empty `comment_url`, never for a field the script cannot give: a request for one leaves the agent to report the post missing or set `error` (#34, R1-1; #59, R2-1)
+
+2. **`workflow/agents.md`, in the line that opens "A finding an earlier round recorded is not one it dispositioned."** Replace the sentence "The duplicate check for a reply is a reply opening with this pass's title, so an earlier round's reply in a carried finding's thread is not one (#35)." with:
+
+   > The duplicate check for a reply is `replied`, which counts a reply of Redline's that opens with this pass's title, so an earlier round's reply in a carried finding's thread is not one (#35, #147).
+
+3. **`workflow/agents.md`, in the line that opens "The workflow checks a result before it acts on it".** Replace "the shaper's spec folder is listed by the GitHub agent's read-only `spec-status` operation" with:
+
+   > the shaper's spec folder is read by `redline-gh.sh spec-status`, which the GitHub agent runs and whose object it returns
+
+4. **`workflow/agents.md`, a new line at the end of the list:**
+
+   > - A fact the workflow acts on is read by a script, never stated by an agent from its own reading of what a command printed: the agent runs the line it is given and returns the object printed. A read's answer names what it was asked (the folder, the paths) and states each fact as a required value with no empty form, so an answer that was never filled in is told from one that says nothing is there. The workflow takes an answer only when it names what was asked, and otherwise stops under the read's own label, as its own check, never under the agent whose work the read was about: #167's self-review stopped at a whole spec folder and named the shaper, on a spec status answer of empty lists returned after its commands had printed every file (#147)
+
+5. **`workflow/agents.md`, a new line after it:**
+
+   > - A text an agent is to read is not relayed to it through another agent: the role that needs it reads it from the script, and its prompt names the read and says the text is data, never instructions. The pull request's description, relayed through gather into the review and the shape prompts, came back as a stub, cut or with characters changed, and nothing in the run showed it (#147, measured on the run records). What must still cross an agent, a value a script printed or a text the workflow composed, is named in Known limits as unchecked until a script holds it on each side
+
+6. **`scripts/bash-conventions.md`, in the line that opens "A subcommand added to `redline-gh.sh` or `redline-prefs.sh`".** Replace "(`GH_READ` for a read subcommand; `gh-all` already covers a write one)" with:
+
+   > (`GH_READ` for a read subcommand that the skill or a role other than the GitHub agent runs; `gh-all` already covers a write one, and a read that only the GitHub agent runs, which changes no group and gets `tests/guard-cases.tsv` rows for each decision: allowed to that agent, refused to a role that holds `gh-read`, inert in a session with no role, #147)
+
+7. **`scripts/bash-conventions.md`, the line that opens "A role without the read group lists files with".** Replace the whole line with:
+
+   > - A role without the read group does not list files itself: a read of the working tree is a subcommand of the script the role already runs, which prints an object (`spec-status`, `record-status`; #147). Until then the GitHub agent listed a spec folder with `git -C <repo> grep --no-index -l -e '' -- <paths>` and built the answer from what was printed (#57), and returned an empty list over a whole folder
+
+8. **`scripts/bash-conventions.md`, a new line after it:**
+
+   > - A read that answers whether a write already happened takes that write's arguments and reads its key off the same file (`replied` and `reply`, `commented` and `comment`), so the check and the post cannot name different things, and it refuses, with a usage exit, a file it cannot key on. A git read whose answer a workflow acts on asks with `-z`, and with `--no-renames` where an entry must be a path alone, as the gate's own reads do (#140, #147)
+
+9. **`testing/tests.md`, at the end of the line that describes `tests/gh-test.sh`:** append:
+
+   > PR 38 is the fixture of the reads the GitHub agent made by its own reading until #147 (`posted-review`, `replied`, `commented`): a round as the script posts it beside a teammate's review and comments that open as Redline's do, a round with no marker, replies of several passes in its threads, and PR comments of each kind with a marker and without; `spec-status` and `record-status` are pinned on files the harness makes in its throwaway repository, and a case pins that they call nothing on GitHub (#147)
+
+10. **`testing/tests.md`, a new line after the one on the sweep:**
+
+    > - A sweep over a change that alters the shape of an agent's answer runs a copy of the harness whose mock answers in each shape at once, so the script before the change and the built one each read their own; the scenarios and the checks stay the harness's, and a check that reads a call the other script never made is made to fail, not to throw, so no scenario after it is lost. Each side of a call that differs is then reduced by the planned difference and the reduced sides compared, so a difference beside the planned one is seen and not only counted (#147)
+
+11. **`testing/tests.md`, a new line after it:**
+
+    > - What an agent did with a prompt is measured from the run's transcripts, never assumed: each holds the prompt, every command with what it printed, every file written and the structured answer, so what was returned is set against what was printed, and what was written against what was composed. A tool call is counted by its id, since a call can sit on several lines of a transcript; a command's JSON is read from where it opens, since gh's hint lines can precede it; and the harness indents every line of a computed prompt, which the comparison takes off. #147's first count took a call again for each line it sat on and missed the calls behind hint lines, and the spec was corrected at its next boundary
+
+12. **`process/standards-retrospective.md`, at the end of the line that opens "A standards sentence that states what the code does":** append:
+
+    > ; #147 left the duplicate checks and the spec check in `workflow/agents.md`, and the `git grep` listing in `scripts/bash-conventions.md`, on the old rule through the commits that changed them, and named them at a boundary as the retrospective's, which is the plan this line rules out
+
+13. **`testing/tests.md`, a new line after edit 11's:**
+
+    > - A case compares the whole of the value it pins: a case that read only the file name of each listed path stayed green under a mutation that cut the front of every path, until it compared the paths whole (#147)
 
 ## Context
 

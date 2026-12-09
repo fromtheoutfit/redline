@@ -135,7 +135,7 @@ One entry a touched plugin file; each task's commit carries its own edits.
 
 ## As built
 
-Commits: Task 1 `8acca70`; Task 2 `77f0e99`; Task 3 `820a345`; Task 4 `51f4701`; Task 5 `0a4372c`; Task 6 `93221f0`; Task 7, this record with the cases the mutations asked for, the upgrading section and the Known limits item.
+Commits: Task 1 `8acca70`; Task 2 `77f0e99`; Task 3 `820a345`; Task 4 `51f4701`; Task 5 `0a4372c`; Task 6 `93221f0`; Task 7 `287b353`, the as-built record with the cases the mutations asked for, the upgrading section and the Known limits item; Task 8, the standards edits in a commit of their own and this record of the gate.
 
 Where the build differs from the plan above is listed under Decisions in `shape.md`, "Build defaults". The subcommands, the prompts and the stops are as planned.
 
@@ -193,7 +193,15 @@ Nothing differed, so the build did not stop, and `docs/upgrading.md` has its sec
 
 ### The harnesses
 
-`tests/gh-test.sh` 527 passed; `node tests/loop-test.mjs` 2,426 passed; `tests/guard-test.sh` 631 passed. CI's shellcheck line is clean. The gate is Task 8.
+`tests/gh-test.sh` 527 passed; `node tests/loop-test.mjs` 2,426 passed; `tests/guard-test.sh` 631 passed. CI's shellcheck line is clean.
+
+### The gate (Task 8)
+
+- `.claude/redline/checks.sh --baseline` at `287b353`: PASS, each of its checks exit 0 (syntax, hooks, shellcheck, validate, guard, loop, prefs, gate, setup, gh, background). Run again after the standards edits, with the same result.
+- Docs: the entries below, each with its commit.
+- Version: 0.6.2 in the manifest, the marketplace entry and `REDLINE_VERSION`; the setup test's version cases pass.
+- Standards retrospective: thirteen edits in four files, approved by @michaelfromtheoutfit on 2026-12-09 and applied in their own commit (`shape.md`, "Standards retrospective").
+- Spec folder: this file and `shape.md` say what was built; the differences from the shaped plan are under Decisions in `shape.md`, "Build defaults".
 
 ### Docs (gate step 10)
 
@@ -201,6 +209,6 @@ Nothing differed, so the build did not stop, and `docs/upgrading.md` has its sec
 - `workflows/redline-loop.js`: `docs/running.md`, "Rounds" (the review and the shape read the description, `93221f0`; the spec check, `51f4701`), "When the run finishes" (the record read, `0a4372c`), the rules the GitHub agent follows and "What each reader takes" (`77f0e99`, `820a345`).
 - `agents/redline-github.md`, `agents/redline-reviewer.md`: `docs/running.md`, the same sections and commits.
 - `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`: no reader-facing change; the version is the release's.
-- `README.md`, "Known limits": the item on the agent's own check came out in `77f0e99` and `820a345`; the item for the drafted issue goes in with Task 7's commit.
-- `docs/upgrading.md`, "The GitHub agent's own reads (0.6.2, #147)": Task 7's commit.
+- `README.md`, "Known limits": the item on the agent's own check came out in `77f0e99` and `820a345`; the item for the drafted issue went in with `287b353`.
+- `docs/upgrading.md`, "The GitHub agent's own reads (0.6.2, #147)": `287b353`.
 - `docs/guard.md`: unchanged; no group changed.
