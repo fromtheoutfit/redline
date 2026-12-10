@@ -130,9 +130,12 @@
 #                                  the untracked, changed and deleted files git status lists
 #                                  under them, each a path from the repository's root. They are
 #                                  read with -z, so a name git would print in quotes is listed as
-#                                  it is, and nothing is cut out of a line by its shape. A path
-#                                  that holds nothing uncommitted, or is not there, gives no
-#                                  file. Exit 2 when git fails
+#                                  it is, and nothing is cut out of a line by its shape. A
+#                                  deletion already staged (a git rm, or the old name of a staged
+#                                  git mv) is not listed: git add cannot name a path neither the
+#                                  index nor the tree holds, and a commit takes it as staged
+#                                  (#168, R2-2). A path that holds nothing uncommitted, or is not
+#                                  there, gives no file. Exit 2 when git fails
 #   prior-findings <n>             every finding Redline's posted rounds list, with its disposition,
 #                                  for the next run's known-finding check (#35): [{id, round,
 #                                  review_id, category, severity, confidence, file, line, title,
@@ -1500,11 +1503,14 @@ case "$cmd" in
         # letters, a space and the path, with no quoting; --no-renames keeps a moved file as a
         # deletion and an addition, so no entry is followed by a source field. The paths are
         # echoed, so an answer that was not filled in is no answer.
+        # An entry whose letters are "D " is a deletion already staged (a git rm, or a moved
+        # file's old name): it is left out, since git add cannot name a path neither the index
+        # nor the tree holds, and the record commit takes it as staged (#168, R2-2).
         # The temp file is made in one folder the EXIT trap removes.
         scratch="$(mktemp -d "${TMPDIR:-/tmp}/redline-gh.XXXXXX")"
         trap 'rm -rf "$scratch"' EXIT
         git status --porcelain=v1 -z --untracked-files=all --no-renames -- "$@" > "$scratch/status" || exit 2
-        jq -Rs -c '([0] | implode) as $nul | {paths: $ARGS.positional, files: (split($nul) | map(select(length > 3) | .[3:]))}' "$scratch/status" --args "$@"
+        jq -Rs -c '([0] | implode) as $nul | {paths: $ARGS.positional, files: (split($nul) | map(select(length > 3 and .[0:2] != "D ") | .[3:]))}' "$scratch/status" --args "$@"
         ;;
 
     -h|--help|help)

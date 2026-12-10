@@ -1760,7 +1760,7 @@ rm -rf agent-os
 echo "# record-status: the run record's files that no commit holds (#147)"
 RD="agent-os/specs/2026-12-09-0708-38-review-round-1/redline"; RD2="agent-os/specs/2026-12-09-0708-38-review-round-2/redline"
 mkdir -p "$RD" "$RD2" other
-echo one > "$RD/round-1-review.json"; echo two > "$RD/round-1-findings.json"; echo gone > "$RD/old.md"; echo keep > other/kept.txt
+echo one > "$RD/round-1-review.json"; echo two > "$RD/round-1-findings.json"; echo gone > "$RD/old.md"; echo cut > "$RD/cut.md"; echo cached > "$RD/uncached.md"; echo keep > other/kept.txt
 hgit add -- "$RD" other; hgit -c user.name=t -c user.email=t@example.com commit -q -m "record fixture"
 echo changed >> "$RD/round-1-findings.json"; rm "$RD/old.md"; echo new > "$RD/handoff.md"; echo stray > other/stray.txt
 QUOTED="$RD"$'/round-1-reply "R1-1" \303\251.md'; echo quoted > "$QUOTED"
@@ -1771,8 +1771,9 @@ is "record-status: a name git would print in quotes is listed as it is, whole" "
 is "record-status: every file is a path from the repository's root, with no status letters before it" "$(jq -c --arg rd "$RD/" '[.files[] | startswith($rd)] | all' <<<"$out")" "true"
 is "record-status: a path that holds nothing uncommitted, or that is not there, gives no file: exit 0" "$(gh record-status "$RD2/" agent-os/none/ | jq -c .) $(gh record-status "$RD2/" >/dev/null; echo $?)" "{\"paths\":[\"$RD2/\",\"agent-os/none/\"],\"files\":[]} 0"
 is "record-status: one path that is a file is listed when no commit holds it" "$(gh record-status "$RD/handoff.md" | jq -c .files)" "[\"$RD/handoff.md\"]"
-hgit mv "$RD/round-1-review.json" "$RD/round-1-review-moved.json"; echo late > "$RD2/handoff.md"
-is "record-status: a file moved and staged is listed under its old name and its new one, each a whole path" "$(gh record-status "$RD/" | jq -c '[.files[] | select(test("/round-1-review[^/]*$"))] | sort')" "[\"$RD/round-1-review-moved.json\",\"$RD/round-1-review.json\"]"
+hgit mv "$RD/round-1-review.json" "$RD/round-1-review-moved.json"; hgit rm -q "$RD/cut.md"; hgit rm -q --cached "$RD/uncached.md"; echo late > "$RD2/handoff.md"
+is "record-status: a file moved and staged is listed under its new name only: its old name is a deletion already staged, which no git add can name and the commit takes as staged (#168, R2-2)" "$(gh record-status "$RD/" | jq -c '[.files[] | select(test("/round-1-review[^/]*$"))] | sort')" "[\"$RD/round-1-review-moved.json\"]"
+is "record-status: a file removed with git rm is not listed, one taken out of the index with git rm --cached and still in the tree is listed once, as untracked, and a deletion not yet staged still is (#168, R2-2)" "$(gh record-status "$RD/" | jq -c '[.files[] | split("/") | last | select(. == "cut.md" or . == "uncached.md" or . == "old.md")] | sort')" '["old.md","uncached.md"]'
 is "record-status: a file in a folder no commit holds is listed itself, not its folder" "$(gh record-status "$RD2/" | jq -c .files)" "[\"$RD2/handoff.md\"]"
 is "record-status: it calls nothing on GitHub" "$(: > "$PAGES/api.log"; gh record-status "$RD/" >/dev/null; wc -l < "$PAGES/api.log" | tr -d ' ')" "0"
 rm -rf agent-os other
