@@ -535,12 +535,17 @@ redline:redline-implementer	deny	Edit	REPO/.claude/redline/checks.json
 redline:redline-reviewer	allow	Bash	cat .claude/redline/checks.json
 -	allow	Bash	PLUGIN/scripts/redline-setup.sh version REPO/.claude/redline/checks.sh
 
-# Step 14: Finish commits the run record. The GitHub agent lists the record's uncommitted files
-# with git status, stages them by name (agent-os/specs/ only, its write prefix), commits with the
-# redline: prefix and pushes. Read-only git is all it gains for reading: no file tools.
+# Step 14: Finish commits the run record. Since #147 the record's uncommitted files are read by
+# redline-gh.sh record-status (its rows are with the #147 rows above); the GitHub agent stages
+# them by name (agent-os/specs/ only, its write prefix), commits with the redline: prefix and
+# pushes. The git status row below pins the role's git-read allowance, which the record commit's
+# resume check still runs to see whether an earlier attempt committed (#168, R2-3). Read-only
+# git is all it gains for reading: no file tools.
 redline:redline-github	allow	Bash	git -C REPO/ status --porcelain --untracked-files=all -- agent-os/specs/2026-10-20-1600-42-review-round-1/redline/ agent-os/specs/2026-10-20-1600-42-review-round-2/redline/
-# #57: the spec check runs two git grep lines as the GitHub role, which has git-read and no read group: git grep
-# --no-index lists untracked spec files and tests the Decisions heading; plain grep stays refused for the role.
+# #57: until #147 the spec check ran two git grep lines as the GitHub role, which has git-read and no read group: git
+# grep --no-index listed untracked spec files and tested the Decisions heading. Since #147 it runs redline-gh.sh
+# spec-status (its rows are with the #147 rows above) and no prompt runs git grep, so the two rows below pin the role's
+# git-read allowance alone; plain grep stays refused for the role (#168, R2-3).
 redline:redline-github	allow	Bash	git -C REPO/ grep --no-index -l -e '' -- agent-os/specs/2026-11-02-0744-57-review-round-1/plan.md agent-os/specs/2026-11-02-0744-57-review-round-1/shape.md agent-os/specs/2026-11-02-0744-57-review-round-1/standards.md agent-os/specs/2026-11-02-0744-57-review-round-1/references.md
 redline:redline-github	allow	Bash	git -C REPO/ grep --no-index -l -e '^## Decisions' -- agent-os/specs/2026-11-02-0744-57-review-round-1/shape.md
 redline:redline-github	deny	Bash	grep -l '^## Decisions' REPO/agent-os/specs/2026-11-02-0744-57-review-round-1/shape.md	not on the github's allowlist
