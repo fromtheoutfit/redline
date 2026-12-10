@@ -128,6 +128,12 @@ Decided by: redline
 
 Decided by: redline
 
+### As built: the loop harness's red count is read from its FAIL lines
+
+The gate keeps the tail of a failed harness's output, and the loop harness prints its summary line before its FAIL lines, so Task 6's red run kept the three FAIL lines and not the summary. The plan runs the harnesses only through `checks.sh`, so the count is recorded as the three FAIL lines the gate kept, and each green count as its exit, since the gate keeps no output of a passing harness. The build itself follows the plan as written (`plan.md`, As built).
+
+Decided by: redline
+
 ## Declined
 
 None.

@@ -536,3 +536,51 @@ Steps 10, 11, 12 and 13 stay as written:
   Any deviation is recorded under Decisions in `shape.md`. Its files:
   - `agent-os/specs/2026-12-09-1128-168-review-round-2/plan.md`
   - `agent-os/specs/2026-12-09-1128-168-review-round-2/shape.md`
+
+---
+
+## As built
+
+Built on `66ef0fd`, in the commits below. Every change is the plan's text; no task needed a file the plan did not name, and nothing was blocked. The one deviation is in the evidence, not the build (see "Deviation" below, and `shape.md`, Decisions).
+
+### Commits
+
+| Task | Finding | Commit | Message |
+|---|---|---|---|
+| 1 | — | `c462497` | `redline: save review round 2 spec for PR #168 (#147)` |
+| 2 | R2-1 | `eadba8f` | `redline: R2-1 name commented's exit for a reply with no pass title in its header (#147)` |
+| 3 | R2-2 | `a595b39` | `redline: R2-2 leave a deletion already staged out of record-status, since no git add can name it (#147)` |
+| 4 | R2-3 | `0d9fe88` | `redline: R2-3 say the spec check and the record listing are redline-gh.sh reads in the guard table's comments (#147)` |
+| 5 | R2-4 | `42028f1` | `redline: R2-4 list the spec check's no-answer stop wherever its stops are listed (#147)` |
+| 6 | R2-5 | `088712b` | `redline: R2-5 stage a record name that is not plain as one shell word, and leave out one no word can carry (#147)` |
+| 7, step 12 | — | `1b58bf8` | `redline: record the round 2 review lessons in the standards (#147)` |
+| 7, step 13 | — | this commit | `redline: record the as-built state of review round 2 for PR #168 (#147)` |
+
+The standards commit carries both approved edits as drafted (`scripts/bash-conventions.md` line 31, `scripts/guard.md` line 15), each read back in its whole line. Both are lessons; neither finishes a finding, so its message names none.
+
+### Proof greps, as they printed
+
+- **Task 2:** `none of them, or as a reply posted as a`: `scripts/redline-gh.sh:1`, `docs/scripts.md:1`. `PR comment whose fourth line opens with no pass`: `scripts/redline-gh.sh:2`, `docs/scripts.md:1`.
+- **Task 3:** `select(length > 3 and .[0:2] != "D ")`: `1`. `is a deletion already staged (a git rm, or a moved`: `1`. `deletion already staged (a git rm, or the old name of a staged`: `scripts/redline-gh.sh:1`, `docs/scripts.md:1`. `listed under its old name and its new one`: `0`. `a file removed with git rm is not listed`: `1`.
+- **Task 4:** `until #147 the spec check ran two git grep lines`: `1`. `Since #147 the record`: `1`. `agent lists the record`: `0`. `the spec check runs two git grep lines`: `0`. `git grep was refused` (loop test): `0`. `redline-gh.sh spec-status was refused`: `2`.
+- **Task 5:** `spec-status operation lists`: `workflows/redline-loop.js:0`, `tests/loop-test.mjs:0`. `An answer that does not name the folder asked about, or`: `1`. `its stop for an answer`: `1`. `needs a failed or unanswered status call`: `1`. `stop carries no ownCheck`: `0`. `own check, with ownCheck (#168, R2-4)`: `1`.
+- **Task 6:** `const shellWord = (path)`: `1`. `files.map(shellWord)`: `1`. `running the line exactly as given`: `1`. `status.files.map((path) => path.trim())`: `0`. `one add line cannot carry`: `1`. `names that are not plain`: `1`. `#168, R2-5: record-status lists a name whole`: `1`. `which that one line cannot carry`: `1`. The lines Task 6 added to `tests/loop-test.mjs` hold no byte above 0x7f (`git diff -U0` searched), and the regex and the helper hold `\x00-\x1f\x7f` and `'\\''` as typed text.
+
+### Red and green
+
+- **Task 3, gh harness.** Red: `527 passed, 2 failed`, the harness's own summary line. The two red cases were the changed case (it listed `round-1-review.json`, the old name, beside the new one) and the new one (it listed `["cut.md","old.md","uncached.md","uncached.md"]`). Every other `record-status` case passed (the neighbours: the listing of an untracked, a changed and a deleted file, the quoted name, the whole paths, a path with nothing uncommitted, one path that is a file, a folder no commit holds). Green: gh exit 0; the gate keeps no output of a passing harness, so the count is the red run's total, 529, with none failed.
+- **Task 6, loop harness.** Red: exit 1, with the three new checks failing: the add line was unquoted and trimmed, `a$b.md` was staged with no warning, and Step 1 lacked the new sentence. The summary line is not in what the gate kept (see "Deviation"). The neighbours, `record: stages the listed files by name`, `record: stages only the record, never a file outside it` and `record: the stray file is a warning`, are not among the failures on either run. Green: loop exit 0.
+- **Task 6, guard harness.** The three rows passed on the red run and on the green one (guard exit 0 on both), as the plan says pins whose outcome already holds must; the `allow` row came out allowed, so no guard change was needed and nothing was blocked.
+- **Tasks 4 and 5** ran the gate green after their changes (Task 4 before its commit; Task 5's comments under Task 6's red run, where every harness but the loop's three new checks passed).
+
+### The final gate run
+
+After the standards commit: `ok: true`, exit 0. `syntax`, `hooks`, `shellcheck`, `validate`, `guard`, `loop`, `prefs`, `gate`, `setup`, `gh` and `background` each exit 0. `git.unexpected_files` and `git.uncommitted` are empty. The gate's JSON keeps no count for a passing harness, so the guard, loop and gh counts it can give are their exits.
+
+### Deviation
+
+- The plan asks for the red and green counts of each harness Tasks 3 and 6 moved, a red count being the harness's own summary line. The gate keeps the tail of a failed harness's output: the gh harness's summary line was in it, but the loop harness prints its summary before its FAIL lines, and Task 6's three long FAIL lines (each with a whole prompt) pushed it out. Plan's "Running the plan" says the harnesses run only through `checks.sh`, so the loop harness was not run on its own to read the line. The red loop count is read from the FAIL lines the gate kept (three, the first cut at its start), and the green counts are the exits. Recorded under Decisions in `shape.md`.
+
+### Version
+
+`0.6.2` in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` and `REDLINE_VERSION`, unchanged.
