@@ -1939,12 +1939,14 @@ function samePrefix(name, first, second, n) {
 }
 
 // ---------------------------------------------------------------------------
-// 14. The spec check (#57) and the relayed line (#60). After the shaper, the GitHub agent's
-//     read-only spec-status operation lists the spec folder's four files and greps shape.md for
-//     its Decisions heading; a missing plan.md, shape.md or Decisions section, an ask without a
-//     judgment call, or a call for a finding not sorted ask, is a shape-stage error with
-//     resumeFrom the shaper's label, and no judgment call reaches the person. The check's own
-//     failure names the status label, so a resume reruns the check. RUN_LINE names the two lines
+// 14. The spec check (#57) and the relayed line (#60). After the shaper, the GitHub agent runs
+//     redline-gh.sh spec-status <folder> and returns the object it prints, whether the folder
+//     holds its four files and its Decisions heading (#147); a missing plan.md, shape.md or
+//     Decisions section, an ask without a judgment call, or a call for a finding not sorted ask,
+//     is a shape-stage error with resumeFrom the shaper's label, and no judgment call reaches the
+//     person. The check's own failure names the status label, so a resume reruns the check, and
+//     so does an answer that names another folder or holds a fact neither true nor false, as the
+//     workflow's own check, with ownCheck (#168, R2-4). RUN_LINE names the two lines
 //     the harness may relay (the script never sees the relayed line itself, so the second layer
 //     is what the test can pin), and a decision's choice text reaches only the agents that apply it.
 // ---------------------------------------------------------------------------

@@ -4461,12 +4461,15 @@ function checkDrafts(shaped, shaperLabel, decided = []) {
 
 // The spec check (#57): the shaper's JSON can be valid while the folder behind it is not (PR #54
 // round 2: a halted shaper returned every finding as an ask with no shape.md, and the person was
-// handed eight placeholder calls). The GitHub agent's read-only spec-status operation lists the
-// four files and the Decisions heading, and the script decides. A missing plan.md, shape.md or
+// handed eight placeholder calls). The GitHub agent runs redline-gh.sh spec-status <folder> and
+// returns the object it prints (#147), and the workflow decides. A missing plan.md, shape.md or
 // Decisions section is a shape-stage error that names the shaper, so a resume reruns it with the
 // sentence resumeLine gives that step (#117); it carries no ownCheck, since a file can be missing
 // because a Write was refused, which a person fixes (#116). The check's own failure keeps its own
-// label, so a resume reruns the check. A missing standards.md or references.md is a warning.
+// label, so a resume reruns the check. An answer that does not name the folder asked about, or
+// whose facts are not all true or false, stops under that label too, as the workflow's own check
+// (checkError, so ownCheck), and a resume reads again with nothing fixed by hand (#147; #168,
+// R2-4). A missing standards.md or references.md is a warning.
 async function checkSpec(pass, specFolder, shaperLabel, suffix) {
   const status = await run('shape', specStatusPrompt(pass, specFolder), {
     agentType: 'redline:redline-github', ...modelOpts('github'), label: `spec status ${pass.tag}${suffix}`, phase: 'Shape', schema: SPEC_STATUS_SCHEMA,
@@ -4965,18 +4968,20 @@ async function checker(flag, snapshot, octane, label, prefix) {
 // finding (the reshape prompt asks for every finding, as the shape prompt does), then the checks
 // of the result, forceAskRules among them, each finding's files read one way (#114, R4-4), and
 // the round's dispositions. The spec check runs before the checks of the result (#120, R1-3): its
-// stop carries no ownCheck, since a file can be missing because a Write was refused, which a
-// person fixes, so an attempt that both left a file out and returned a result a check refuses
-// stops there and the skill says to fix the cause first. Until R1-3 the result checks ran first,
+// stop for a missing file carries no ownCheck, since a file can be missing because a Write was
+// refused, which a person fixes, so an attempt that both left a file out and returned a result a
+// check refuses stops there and the skill says to fix the cause first; its stop for an answer
+// that names nothing asked carries it (#147; #168, R2-4). Until R1-3 the result checks ran first,
 // and such an attempt was marked as needing no hand fix. The check of the folder, though,
 // sees a refused Write only where it leaves a file missing, as at a round's first shape: at a
 // reshape the four files are already on disk, so a reshape whose Writes were all refused passes
 // it, and a check of its result or the hold after it still sets ownCheck (#120, R2-5, deferred:
 // telling a refused Write from a rerun that rightly changed no file needs a check of its own).
 // The order costs a relaunch in one case. The spec-status call's own failure keeps that call's
-// label (checkSpec, #57), so its resume replays the shaper's result unchanged, and a result one
-// of the checks below refuses then stops the relaunch again, at the shaper, with nothing to fix
-// by hand. It needs a failed status call and a refused result in one attempt, the checks after
+// label (checkSpec, #57), and so does an answer of it that names nothing asked (#147; #168,
+// R2-4), so its resume replays the shaper's result unchanged, and a result one of the checks
+// below refuses then stops the relaunch again, at the shaper, with nothing to fix by hand. It
+// needs a failed or unanswered status call and a refused result in one attempt, the checks after
 // the spec check had it before R1-3, and giving the status failure the shaper's label would
 // undo #57's rule that the check's own failure reruns the check, so it is accepted (#120, R3-6).
 // Every check after the spec check names the shaper's label itself, since lastLabel would name
