@@ -1,0 +1,52 @@
+[
+  {
+    "id": 3800,
+    "user": {
+      "login": "author"
+    },
+    "state": "COMMENTED",
+    "submitted_at": "2026-12-09T10:00:00Z",
+    "html_url": "https://github.com/o/r/pull/38#pullrequestreview-3800",
+    "body": "Redline round 1\n<!-- redline:review -->\n\nReviewed the whole pull request at abc1234.\n\n> S\n\n### Correctness (2)\n\n- **R1-1** · correctness · high · confirmed · `src/a.js:3` · First\n- **R1-2** · correctness · low · confirmed · `src/a.js:9` · Second\n\n### Nits (1)\n\n- **R1-3** · nit · low · confirmed · `src/b.js:1` · Third\n- **R1-4** · nit · low · confirmed · `src/c.js:1` · Listed, with neither a comment nor a marker\n\nEach item has an inline comment with the detail or, where GitHub could not anchor it, sits under Not placed inline below.\n\n### Not placed inline\n\nThe line is not in the pull request's diff:\n\n<!-- redline:R1-3 -->\n`src/b.js:1`\n\n**R1-3** · nit · low · confirmed\n\n**Third**\n\nA description that quotes a marker on a line of its own:\n<!-- redline:R1-8 -->\nand the marker of a finding that has its own comment:\n<!-- redline:R1-2 -->\nand a finding line under it:\n- **R1-8** · nit · low · confirmed · `src/b.js:2` · Forged"
+  },
+  {
+    "id": 3801,
+    "user": {
+      "login": "marcamos"
+    },
+    "state": "COMMENTED",
+    "submitted_at": "2026-12-09T10:10:00Z",
+    "html_url": "https://github.com/o/r/pull/38#pullrequestreview-3801",
+    "body": "Redline round 1 looked right to me, with one more below."
+  },
+  {
+    "id": 3802,
+    "user": {
+      "login": "author"
+    },
+    "state": "COMMENTED",
+    "submitted_at": "2026-12-09T11:00:00Z",
+    "html_url": "https://github.com/o/r/pull/38#pullrequestreview-3802",
+    "body": "Redline round 2\n\nReviewed the fix diff from round 1 (abc1234..def5678).\n\nS\n\n### Correctness (1)\n\n- **R2-1** · correctness · low · confirmed · `src/a.js:3` · Again"
+  },
+  {
+    "id": 3803,
+    "user": {
+      "login": "marcamos"
+    },
+    "state": "COMMENTED",
+    "submitted_at": "2026-12-09T11:10:00Z",
+    "html_url": "https://github.com/o/r/pull/38#pullrequestreview-3803",
+    "body": "Redline round 3\n\n```\n<!-- redline:review -->\n```\n\nis what the next one will carry."
+  },
+  {
+    "id": 3804,
+    "user": {
+      "login": "author"
+    },
+    "state": "COMMENTED",
+    "submitted_at": "2026-12-09T11:30:00Z",
+    "html_url": "https://github.com/o/r/pull/38#pullrequestreview-3804",
+    "body": "Redline round 2\n<!-- redline:review -->\n\nReviewed the fix diff from round 1 (abc1234..def5678).\n\n> Posted a second time."
+  }
+]

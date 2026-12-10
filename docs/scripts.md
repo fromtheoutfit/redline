@@ -6,7 +6,7 @@ Every script starts `set -euo pipefail`, writes progress to stderr and exits 2 o
 
 ## `redline-gh.sh`
 
-The only door to GitHub. The reviewer, the shaper and the plan approver run its read subcommands (the guard group `gh-read`); the GitHub agent runs every subcommand (`gh-all`); `/redline:redline` runs `pr`, `files`, `login`, `last-round` and `prior-findings` in its precheck. `tests/gh-test.sh` pins the read subcommands, `post-review`, `reply`, `comment`, `resolve-threads` and `defer` against a fake `gh` that serves `tests/gh-fixtures/`; for `post-review` the fake takes PR 20's review or refuses it with the 422 bodies GitHub gave the #96 measurement, so the cases pin every review the script sends after a refusal. `defer` is the one subcommand that opens an issue (#95): it files a deferred finding's drafted issue from a file, keeps a record of what it filed beside the draft, and is safe to repeat. Every review, reply, comment and issue it posts carries one hidden line that only this script writes, `<!-- redline:<kind> -->`, directly under the workflow's opening line (#146): the header's second paragraph says which first line opens which kind, and a file that opens with none of them is posted as written, with one line on stderr.
+The only door to GitHub. The reviewer, the shaper and the plan approver run its read subcommands (the guard group `gh-read`); the GitHub agent runs every subcommand (`gh-all`), and a read that it alone runs (`posted-review`, `replied`, `commented`, `spec-status`, `record-status`) is in no other group; `/redline:redline` runs `pr`, `files`, `login`, `last-round` and `prior-findings` in its precheck. `tests/gh-test.sh` pins the read subcommands, `post-review`, `reply`, `comment`, `resolve-threads` and `defer` against a fake `gh` that serves `tests/gh-fixtures/`; for `post-review` the fake takes PR 20's review or refuses it with the 422 bodies GitHub gave the #96 measurement, so the cases pin every review the script sends after a refusal. `defer` is the one subcommand that opens an issue (#95): it files a deferred finding's drafted issue from a file, keeps a record of what it filed beside the draft, and is safe to repeat. Every review, reply, comment and issue it posts carries one hidden line that only this script writes, `<!-- redline:<kind> -->`, directly under the workflow's opening line (#146): the header's second paragraph says which first line opens which kind, and a file that opens with none of them is posted as written, with one line on stderr.
 
 ```text
 #
@@ -78,6 +78,74 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #   last-round <n>                 the highest round among the reviews that are Redline's, as
 #                                  has-review tells one, as a JSON number, 0 when none; exit 2
 #                                  on a gh error
+#   posted-review <n> <round>      the round's review as post-review printed it, for a post that
+#                                  has-review skipped (#147): {review_id, html_url, comments:
+#                                  [{id, finding, path, line, side, body}], moved: [{id}]}. The
+#                                  review is the one that is Redline's, as has-review tells one,
+#                                  whose first line is the round (the oldest, should two be). Its
+#                                  comments are its own root inline comments that open
+#                                  **R<round>-<k>** · , by GitHub's review id, so a teammate's
+#                                  comment that opens the same way, in a review of theirs or as a
+#                                  reply in a thread, is not one; finding is the id a body opens
+#                                  with, and a line that opens the same way later in a body names
+#                                  nothing. moved lists each finding the body lists, as
+#                                  prior-findings reads its lines, that has no such comment and
+#                                  whose marker sits below "### Not placed inline"; a marker
+#                                  quoted there for an id the body does not list is free text.
+#                                  Exit 1, with one line on stderr, when the pull request holds
+#                                  no such review; 2 on a gh error
+#   replied <n> <comment-id> <file>
+#                                  whether the pass already replied in the thread of an inline
+#                                  comment (#147): {comment, id}, id being the newest reply under
+#                                  the comment that is Redline's, as prior-findings tells one,
+#                                  and whose first line opens with the title <file>'s first line
+#                                  opens with ("Redline round <n>:" or "Redline human review
+#                                  <n>:", followed by a space or the line's end), 0 when none.
+#                                  The arguments are reply's, so the read and the post name the
+#                                  same thread and the same file. A later line that opens that
+#                                  way, a teammate's reply that opens that way and another pass's
+#                                  reply are not one. Exit 2 on a gh error, or when the file
+#                                  opens with no pass's title
+#   commented <n> <file>           whether <file> is already posted as a PR comment (#147):
+#                                  {posted: true|false}. The kind is read off the file's opening,
+#                                  as comment reads it, and only a comment that carries that
+#                                  kind's marker at its position counts (#146). A reply posted as
+#                                  a PR comment is one with the file's first line (the finding's
+#                                  marker), its second (the header) and, opening its fourth, the
+#                                  pass's title the file's fourth line opens with, whatever the
+#                                  text after it; a later pass's reply to the same finding has
+#                                  another title. A handoff, a cap-hit comment and a summary are
+#                                  one whose text is the file's, the marker taken off, each line
+#                                  read without the carriage return GitHub's line ends leave on
+#                                  it, and the line ends at the end aside: an earlier run's
+#                                  handoff opens as this run's does. A comment with no marker, a
+#                                  teammate's included, is never one. Exit 2 on a gh error, or
+#                                  when the file opens as none of them, or as a reply posted as a
+#                                  PR comment whose fourth line opens with no pass's title
+#   spec-status <folder>          what a round's spec folder holds, read from the working tree (no
+#                                  GitHub call; #57, #147): {folder, plan, shape, decisions,
+#                                  standards, references}. folder is the argument as given, so
+#                                  the workflow can tell an answer to its question from one that
+#                                  was never filled in; plan, shape, standards and references
+#                                  are true when the folder holds a file of that name with the
+#                                  .md ending that is not empty, and decisions when a line of
+#                                  its shape.md starts "## Decisions". A file of the same name in
+#                                  a folder under it is not the folder's. A relative folder is
+#                                  read from the repository's root. Exit 0 whatever it finds: a
+#                                  false is the answer
+#   record-status <path>...       the files under the given paths that no commit holds, read from
+#                                  the working tree (no GitHub call; #147): {paths, files}. paths
+#                                  are the arguments as given, so the workflow can tell an answer
+#                                  to its question from one that was never filled in; files are
+#                                  the untracked, changed and deleted files git status lists
+#                                  under them, each a path from the repository's root. They are
+#                                  read with -z, so a name git would print in quotes is listed as
+#                                  it is, and nothing is cut out of a line by its shape. A
+#                                  deletion already staged (a git rm, or the old name of a staged
+#                                  git mv) is not listed: git add cannot name a path neither the
+#                                  index nor the tree holds, and a commit takes it as staged
+#                                  (#168, R2-2). A path that holds nothing uncommitted, or is not
+#                                  there, gives no file. Exit 2 when git fails
 #   prior-findings <n>             every finding Redline's posted rounds list, with its disposition,
 #                                  for the next run's known-finding check (#35): [{id, round,
 #                                  review_id, category, severity, confidence, file, line, title,
@@ -222,7 +290,9 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  after `place` (a comment GitHub could not anchor would fail the
 #                                  whole post with a 422 that names no line), the body with
 #                                  <!-- redline:review --> on its second line (#146); prints
-#                                  {review_id, html_url, comments:[{id,path,line,side,body}], moved}.
+#                                  {review_id, html_url, comments:[{id,finding,path,line,side,body}],
+#                                  moved}, finding being the id each comment's body opens with, so
+#                                  no reader maps a comment to its finding (#147).
 #                                  A refused post posts nothing, and two refusals are answered
 #                                  with a different review, never the same one again (#96). A
 #                                  refusal is a 422 by the status in GitHub's body or, when the

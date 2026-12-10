@@ -123,6 +123,10 @@ redline:redline-checker	deny	Bash	git status
 redline:redline-checker	deny	Bash	cat /tmp/s.json
 redline:redline-checker	deny	Bash	/somewhere/else/checks.sh /tmp/s.json
 redline:redline-checker	deny	Bash	PLUGIN/scripts/redline-gh.sh pr 42
+# pr (#147): the reviewer and the shaper read the pull request's title and description themselves, since no prompt carries
+# them; pr is a gh-read subcommand, so both may. The checker's row above must not change.
+redline:redline-reviewer	allow	Bash	PLUGIN/scripts/redline-gh.sh pr 42
+redline:redline-shaper	allow	Bash	PLUGIN/scripts/redline-gh.sh pr 42
 redline:redline-github	allow	Bash	PLUGIN/scripts/redline-gh.sh post-review 42 agent-os/specs/x/redline/round-1.json
 redline:redline-github	allow	Bash	PLUGIN/scripts/redline-gh.sh has-review 42 1
 redline:redline-github	allow	Bash	git push
@@ -150,6 +154,25 @@ redline:redline-github	allow	Bash	PLUGIN/scripts/redline-gh.sh last-round 42
 redline:redline-reviewer	allow	Bash	PLUGIN/scripts/redline-gh.sh last-round 42
 redline:redline-standards-approver	deny	Bash	PLUGIN/scripts/redline-gh.sh last-round 42
 redline:redline-checker	deny	Bash	PLUGIN/scripts/redline-gh.sh last-round 42
+# The GitHub agent's own reads (#147): read subcommands that role alone runs, so gh-all covers them and they are in no other
+# group. Each is allowed to the GitHub agent, refused to a role that holds gh-read, and inert in a session with no role, where
+# the permission prompt decides. No guard change added them; the last-round rows above must not change.
+redline:redline-github	allow	Bash	PLUGIN/scripts/redline-gh.sh posted-review 42 1
+redline:redline-reviewer	deny	Bash	PLUGIN/scripts/redline-gh.sh posted-review 42 1
+redline:redline-shaper	deny	Bash	PLUGIN/scripts/redline-gh.sh posted-review 42 1
+-	inert	Bash	PLUGIN/scripts/redline-gh.sh posted-review 42 1
+redline:redline-github	allow	Bash	PLUGIN/scripts/redline-gh.sh replied 42 901 REPO/agent-os/specs/x/redline/round-1-reply-R1-1.md
+redline:redline-reviewer	deny	Bash	PLUGIN/scripts/redline-gh.sh replied 42 901 REPO/agent-os/specs/x/redline/round-1-reply-R1-1.md
+-	inert	Bash	PLUGIN/scripts/redline-gh.sh replied 42 901 REPO/agent-os/specs/x/redline/round-1-reply-R1-1.md
+redline:redline-github	allow	Bash	PLUGIN/scripts/redline-gh.sh commented 42 REPO/agent-os/specs/x/redline/handoff.md
+redline:redline-reviewer	deny	Bash	PLUGIN/scripts/redline-gh.sh commented 42 REPO/agent-os/specs/x/redline/handoff.md
+-	inert	Bash	PLUGIN/scripts/redline-gh.sh commented 42 REPO/agent-os/specs/x/redline/handoff.md
+redline:redline-github	allow	Bash	PLUGIN/scripts/redline-gh.sh spec-status agent-os/specs/2026-10-19-1329-42-review-round-1
+redline:redline-shaper	deny	Bash	PLUGIN/scripts/redline-gh.sh spec-status agent-os/specs/2026-10-19-1329-42-review-round-1
+-	inert	Bash	PLUGIN/scripts/redline-gh.sh spec-status agent-os/specs/2026-10-19-1329-42-review-round-1
+redline:redline-github	allow	Bash	PLUGIN/scripts/redline-gh.sh record-status agent-os/specs/2026-10-19-1329-42-review-round-1/redline/ agent-os/specs/x/redline/snapshot-start.json
+redline:redline-implementer	deny	Bash	PLUGIN/scripts/redline-gh.sh record-status agent-os/specs/2026-10-19-1329-42-review-round-1/redline/ agent-os/specs/x/redline/snapshot-start.json
+-	inert	Bash	PLUGIN/scripts/redline-gh.sh record-status agent-os/specs/2026-10-19-1329-42-review-round-1/redline/ agent-os/specs/x/redline/snapshot-start.json
 # prior-findings (#35): a read subcommand beside last-round, run by the skill at launch; the roles with gh-read may run it, the rest may not.
 redline:redline-reviewer	allow	Bash	PLUGIN/scripts/redline-gh.sh prior-findings 42
 redline:redline-github	allow	Bash	PLUGIN/scripts/redline-gh.sh prior-findings 42
@@ -512,12 +535,17 @@ redline:redline-implementer	deny	Edit	REPO/.claude/redline/checks.json
 redline:redline-reviewer	allow	Bash	cat .claude/redline/checks.json
 -	allow	Bash	PLUGIN/scripts/redline-setup.sh version REPO/.claude/redline/checks.sh
 
-# Step 14: Finish commits the run record. The GitHub agent lists the record's uncommitted files
-# with git status, stages them by name (agent-os/specs/ only, its write prefix), commits with the
-# redline: prefix and pushes. Read-only git is all it gains for reading: no file tools.
+# Step 14: Finish commits the run record. Since #147 the record's uncommitted files are read by
+# redline-gh.sh record-status (its rows are with the #147 rows above); the GitHub agent stages
+# them by name (agent-os/specs/ only, its write prefix), commits with the redline: prefix and
+# pushes. The git status row below pins the role's git-read allowance, which the record commit's
+# resume check still runs to see whether an earlier attempt committed (#168, R2-3). Read-only
+# git is all it gains for reading: no file tools.
 redline:redline-github	allow	Bash	git -C REPO/ status --porcelain --untracked-files=all -- agent-os/specs/2026-10-20-1600-42-review-round-1/redline/ agent-os/specs/2026-10-20-1600-42-review-round-2/redline/
-# #57: the spec check runs two git grep lines as the GitHub role, which has git-read and no read group: git grep
-# --no-index lists untracked spec files and tests the Decisions heading; plain grep stays refused for the role.
+# #57: until #147 the spec check ran two git grep lines as the GitHub role, which has git-read and no read group: git
+# grep --no-index listed untracked spec files and tested the Decisions heading. Since #147 it runs redline-gh.sh
+# spec-status (its rows are with the #147 rows above) and no prompt runs git grep, so the two rows below pin the role's
+# git-read allowance alone; plain grep stays refused for the role (#168, R2-3).
 redline:redline-github	allow	Bash	git -C REPO/ grep --no-index -l -e '' -- agent-os/specs/2026-11-02-0744-57-review-round-1/plan.md agent-os/specs/2026-11-02-0744-57-review-round-1/shape.md agent-os/specs/2026-11-02-0744-57-review-round-1/standards.md agent-os/specs/2026-11-02-0744-57-review-round-1/references.md
 redline:redline-github	allow	Bash	git -C REPO/ grep --no-index -l -e '^## Decisions' -- agent-os/specs/2026-11-02-0744-57-review-round-1/shape.md
 redline:redline-github	deny	Bash	grep -l '^## Decisions' REPO/agent-os/specs/2026-11-02-0744-57-review-round-1/shape.md	not on the github's allowlist
@@ -537,6 +565,13 @@ redline:redline-github	deny	Bash	git -C REPO/ reset --hard HEAD~1
 redline:redline-github	deny	Bash	git -C REPO/ stash
 redline:redline-github	deny	Bash	cat REPO/agent-os/specs/x/plan.md
 redline:redline-github	deny	Bash	git -C REPO/ add -- .claude/redline.local.json
+# #168, R2-5: record-status lists a name whole (git status -z), so the record commit's add line carries a name that is
+# not plain in single quotes, one operand under agent-os/specs/; the same name unquoted splits, and a part falls outside
+# the role's write prefix. A $ in a path to stage is refused even quoted, so the workflow leaves such a name out with a
+# warning. The guard is unchanged: these rows pin its decisions.
+redline:redline-github	allow	Bash	git -C REPO/ add -- 'agent-os/specs/2026-10-20-1600-42-review-round-1/redline/round-1-reply "R1-1" x.md' agent-os/specs/2026-10-20-1600-42-review-round-2/redline/handoff.md
+redline:redline-github	deny	Bash	git -C REPO/ add -- agent-os/specs/2026-10-20-1600-42-review-round-1/redline/round-1-reply "R1-1" x.md agent-os/specs/2026-10-20-1600-42-review-round-2/redline/handoff.md	outside this role's write prefixes
+redline:redline-github	deny	Bash	git -C REPO/ add -- 'agent-os/specs/2026-10-20-1600-42-review-round-1/redline/a$b.md'
 
 # #40: a gate longer than the Bash tool's foreground cap runs through the plugin's
 # scripts/redline-background.sh: start (in the background), then wait, for the two roles that run

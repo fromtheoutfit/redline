@@ -68,6 +68,74 @@
 #   last-round <n>                 the highest round among the reviews that are Redline's, as
 #                                  has-review tells one, as a JSON number, 0 when none; exit 2
 #                                  on a gh error
+#   posted-review <n> <round>      the round's review as post-review printed it, for a post that
+#                                  has-review skipped (#147): {review_id, html_url, comments:
+#                                  [{id, finding, path, line, side, body}], moved: [{id}]}. The
+#                                  review is the one that is Redline's, as has-review tells one,
+#                                  whose first line is the round (the oldest, should two be). Its
+#                                  comments are its own root inline comments that open
+#                                  **R<round>-<k>** · , by GitHub's review id, so a teammate's
+#                                  comment that opens the same way, in a review of theirs or as a
+#                                  reply in a thread, is not one; finding is the id a body opens
+#                                  with, and a line that opens the same way later in a body names
+#                                  nothing. moved lists each finding the body lists, as
+#                                  prior-findings reads its lines, that has no such comment and
+#                                  whose marker sits below "### Not placed inline"; a marker
+#                                  quoted there for an id the body does not list is free text.
+#                                  Exit 1, with one line on stderr, when the pull request holds
+#                                  no such review; 2 on a gh error
+#   replied <n> <comment-id> <file>
+#                                  whether the pass already replied in the thread of an inline
+#                                  comment (#147): {comment, id}, id being the newest reply under
+#                                  the comment that is Redline's, as prior-findings tells one,
+#                                  and whose first line opens with the title <file>'s first line
+#                                  opens with ("Redline round <n>:" or "Redline human review
+#                                  <n>:", followed by a space or the line's end), 0 when none.
+#                                  The arguments are reply's, so the read and the post name the
+#                                  same thread and the same file. A later line that opens that
+#                                  way, a teammate's reply that opens that way and another pass's
+#                                  reply are not one. Exit 2 on a gh error, or when the file
+#                                  opens with no pass's title
+#   commented <n> <file>           whether <file> is already posted as a PR comment (#147):
+#                                  {posted: true|false}. The kind is read off the file's opening,
+#                                  as comment reads it, and only a comment that carries that
+#                                  kind's marker at its position counts (#146). A reply posted as
+#                                  a PR comment is one with the file's first line (the finding's
+#                                  marker), its second (the header) and, opening its fourth, the
+#                                  pass's title the file's fourth line opens with, whatever the
+#                                  text after it; a later pass's reply to the same finding has
+#                                  another title. A handoff, a cap-hit comment and a summary are
+#                                  one whose text is the file's, the marker taken off, each line
+#                                  read without the carriage return GitHub's line ends leave on
+#                                  it, and the line ends at the end aside: an earlier run's
+#                                  handoff opens as this run's does. A comment with no marker, a
+#                                  teammate's included, is never one. Exit 2 on a gh error, or
+#                                  when the file opens as none of them, or as a reply posted as a
+#                                  PR comment whose fourth line opens with no pass's title
+#   spec-status <folder>          what a round's spec folder holds, read from the working tree (no
+#                                  GitHub call; #57, #147): {folder, plan, shape, decisions,
+#                                  standards, references}. folder is the argument as given, so
+#                                  the workflow can tell an answer to its question from one that
+#                                  was never filled in; plan, shape, standards and references
+#                                  are true when the folder holds a file of that name with the
+#                                  .md ending that is not empty, and decisions when a line of
+#                                  its shape.md starts "## Decisions". A file of the same name in
+#                                  a folder under it is not the folder's. A relative folder is
+#                                  read from the repository's root. Exit 0 whatever it finds: a
+#                                  false is the answer
+#   record-status <path>...       the files under the given paths that no commit holds, read from
+#                                  the working tree (no GitHub call; #147): {paths, files}. paths
+#                                  are the arguments as given, so the workflow can tell an answer
+#                                  to its question from one that was never filled in; files are
+#                                  the untracked, changed and deleted files git status lists
+#                                  under them, each a path from the repository's root. They are
+#                                  read with -z, so a name git would print in quotes is listed as
+#                                  it is, and nothing is cut out of a line by its shape. A
+#                                  deletion already staged (a git rm, or the old name of a staged
+#                                  git mv) is not listed: git add cannot name a path neither the
+#                                  index nor the tree holds, and a commit takes it as staged
+#                                  (#168, R2-2). A path that holds nothing uncommitted, or is not
+#                                  there, gives no file. Exit 2 when git fails
 #   prior-findings <n>             every finding Redline's posted rounds list, with its disposition,
 #                                  for the next run's known-finding check (#35): [{id, round,
 #                                  review_id, category, severity, confidence, file, line, title,
@@ -212,7 +280,9 @@
 #                                  after `place` (a comment GitHub could not anchor would fail the
 #                                  whole post with a 422 that names no line), the body with
 #                                  <!-- redline:review --> on its second line (#146); prints
-#                                  {review_id, html_url, comments:[{id,path,line,side,body}], moved}.
+#                                  {review_id, html_url, comments:[{id,finding,path,line,side,body}],
+#                                  moved}, finding being the id each comment's body opens with, so
+#                                  no reader maps a comment to its finding (#147).
 #                                  A refused post posts nothing, and two refusals are answered
 #                                  with a different review, never the same one again (#96). A
 #                                  refusal is a 422 by the status in GitHub's body or, when the
@@ -385,6 +455,42 @@ def whole_issue:
     ((.body // "") | split("\n") | map(bare)) as $l
     | any($l[]; test("^- \\*\\*Why it is not fixed in #[0-9]+:\\*\\* ")) and any($l[]; startswith("- **Proposed fix:** "));
 def redline_issue: ((.body // "") | marked) == "issue" or whole_issue;
+# The finding an inline comment is (#147): the id its body opens with, where the workflow writes
+# it (commentBody), or "". It is the capture place reads a moved comment's id by. A line that
+# opens the same way later in a body names nothing.
+def finding_id: ((. // "") | capture("^\\*\\*(?<id>R[0-9]+-[0-9]+)\\*\\*") | .id) // "";
+# The pass a reply's line opens with, colon included (#147): "Redline round <n>:" or "Redline
+# human review <n>:", followed by a space or the line's end, as opening("reply") reads a reply's
+# first line; null for any other line. The line is given bare.
+def pass_title: [capture("^(?<t>Redline (round|human review) [0-9]+:)( |$)") | .t] | first;
+JQ
+
+# The lines of a review body (#88), shared by the two subcommands that read a round's findings
+# off one: prior-findings, and posted-review (#147). jq, put after the marker library.
+read -r -d '' LINES <<'JQ' || true
+# The lines of a review body by where the workflow writes them (reviewBody in the workflow;
+# #88): `listed` are the lines after the first heading and above the first "### Not
+# placed inline" after it, where the finding lists are, and `moved` the lines below
+# that one, where place puts each moved comment behind its marker. A summary posted
+# from 0.5.2 on has no line listed, whatever it reads: until 0.6.1 it is one line,
+# before the first heading or, when it opens "### ", that heading itself, so the
+# lists are read from the line after it (#167, R3-1), and from 0.6.1 a blockquote
+# whose every line begins with ">" (#152). One posted before 0.5.2 can hold a heading
+# line, and its lines after that one are listed (#144, R2-2).
+def body_lines: ((.body // "") | split("\n") | map(sub("\r$"; ""))) as $l
+    | ($l | map(startswith("### ")) | index(true)) as $from
+    | if $from == null then {listed: [], moved: []} else
+        ([range($from + 1; $l | length) | select($l[.] == "### Not placed inline")] | first) as $cut
+        | {listed: $l[$from + 1:($cut // ($l | length))], moved: (if $cut == null then [] else $l[$cut + 1:] end)}
+      end;
+# The finding lines among them, whatever heading they sit under. The path is in one
+# backtick each side, or in the longer run the workflow writes for one that holds a
+# backtick, with a space each side when it begins or ends with one. The two spaces are
+# taken off only together: the value ends in its line number, so a span that ends in a
+# space was padded at both ends, and the leading space of a path is kept (#144, R2-3).
+def finding_lines: [.[]
+    | capture("^- \\*\\*(?<id>R[0-9]+-[0-9]+)\\*\\* · (?<category>correctness|nit) · (?<severity>high|medium|low) · (?<confidence>confirmed|unconfirmed|likely|unsure) · (?<run>`+)(?<span>.+?)\\k<run> · (?<tail>.*)$")
+    | . + (.span | if startswith(" ") and endswith(" ") then .[1:-1] else . end | capture("^(?<file>.+):(?<line>[0-9]+)$"))];
 JQ
 
 usage() { sed -n '2,/^$/p' "$0" >&2; exit 2; }
@@ -852,6 +958,106 @@ case "$cmd" in
         jq 'max // 0' <<<"$rounds"
         ;;
 
+    posted-review)
+        [[ $# -eq 2 ]] || usage
+        need_int "$1" "pr number"
+        need_int "$2" "round"
+        # The round's review as post-review printed it (#147), for a post that has-review skipped:
+        # the review is Redline's as has-review tells one (#146), its comments are its own root
+        # inline comments, by GitHub's review id, each with the finding its body opens with, and
+        # a moved finding is one the body lists that has no such comment and whose marker sits
+        # below "### Not placed inline", as prior-findings reads one (#88). Nothing is taken by
+        # its shape from another review, a reply or a later line.
+        # The temp files are made in one folder the EXIT trap removes, so an interrupt while the
+        # lists are read leaves none behind (#157, R1-4).
+        scratch="$(mktemp -d "${TMPDIR:-/tmp}/redline-gh.XXXXXX")"
+        trap 'rm -rf "$scratch"' EXIT
+        TMPDIR="$scratch"
+        reviews_file="$(mktemp "${TMPDIR:-/tmp}/redline-gh.XXXXXX")"
+        comments_file="$(mktemp "${TMPDIR:-/tmp}/redline-gh.XXXXXX")"
+        gh api --paginate --slurp "repos/{owner}/{repo}/pulls/$1/reviews" | jq '[.[][]]' > "$reviews_file" || exit 2
+        gh api --paginate --slurp "repos/{owner}/{repo}/pulls/$1/comments" | jq '[.[][]]' > "$comments_file" || exit 2
+        posted="$(jq -n --slurpfile reviews "$reviews_file" --slurpfile comments "$comments_file" --argjson round "$2" "$MARKS$LINES"'
+            $comments[0] as $all
+            | ([$reviews[0][] | select(redline_review($all) and review_round == $round)] | sort_by(.id) | first) as $r
+            | if $r == null then empty else
+                ($r | body_lines) as $b
+                | [$all[] | select(.in_reply_to_id == null and .pull_request_review_id == $r.id and ((.body // "") | test("^\\*\\*R\($round)-[0-9]+\\*\\* · ")))] as $own
+                | {review_id: $r.id, html_url: ($r.html_url // ""),
+                   comments: ($own | map({id, finding: (.body | finding_id), path, line, side, body})),
+                   moved: [($b.listed | finding_lines)[] | .id as $id
+                           | select(($own | any(.body | startswith("**" + $id + "** · "))) | not)
+                           | select($b.moved | index("<!-- redline:" + $id + " -->") != null)
+                           | {id: $id}]}
+              end')" || exit 2
+        if [[ -z "$posted" ]]; then
+            echo "redline-gh.sh: no Redline round $2 review on pull request $1" >&2
+            exit 1
+        fi
+        printf '%s\n' "$posted"
+        ;;
+
+    replied)
+        [[ $# -eq 3 ]] || usage
+        need_int "$1" "pr number"
+        need_int "$2" "comment id"
+        need_file "$3" "reply file"
+        # Whether the pass already replied in the thread (#147): a reply under the comment that is
+        # Redline's, as prior-findings tells one (#146), and whose first line opens with the title
+        # the file's first line opens with. The title is read from the file, as reply reads the
+        # kind from it, so nothing is named twice. A line that opens that way later in a reply, a
+        # teammate's reply that opens that way and another pass's reply are not one.
+        title="$(jq -Rrs "$MARKS"'(split("\n")[0] // "" | bare | pass_title) // ""' "$3")"
+        if [[ -z "$title" ]]; then
+            echo "redline-gh.sh: $3 opens with no pass's title (Redline round <n>: or Redline human review <n>:); nothing to look for" >&2
+            exit 2
+        fi
+        comments="$(gh api --paginate --slurp "repos/{owner}/{repo}/pulls/$1/comments")" || exit 2
+        jq -c --argjson comment "$2" --arg title "$title" "$MARKS"'
+            [.[][] | select(.in_reply_to_id == $comment and redline_reply)
+             | select(((.body // "") | split("\n")[0] // "" | bare | pass_title) == $title)
+             | .id] | {comment: $comment, id: (max // 0)}' <<<"$comments"
+        ;;
+
+    commented)
+        [[ $# -eq 2 ]] || usage
+        need_int "$1" "pr number"
+        need_file "$2" "comment file"
+        # Whether the file is already posted as a PR comment (#147). The kind is read off the
+        # file's opening, as comment reads it, and only a comment that carries that kind's marker
+        # at its position counts (#146): a run reads back only what it posted, and a run never
+        # crosses a version. A reply posted as a PR comment is told by its own lines at their
+        # positions, the finding's marker, its header and the pass's title opening the fourth,
+        # whatever the text after it; the title is needed because a later pass answers the same
+        # finding behind the same two lines. A handoff, a cap-hit comment and a summary are told
+        # by their whole text, the marker taken off, each line read without the carriage return
+        # GitHub's line ends leave on it, and the line ends at the end aside: an earlier run's
+        # handoff opens as this run's does, and a comment saved in GitHub's web editor keeps a
+        # carriage return on every line (#168, R1-1).
+        kind="$(jq -Rrs "$MARKS"'(split("\n")) as $l | ($l | opening("comment")) as $kind
+            | if $kind == "body-reply" and ((($l[3] // "") | bare | pass_title) == null) then "untitled" else ($kind // "") end' "$2")"
+        case "$kind" in
+            "")
+                echo "redline-gh.sh: $2 opens as none of the comments Redline posts; nothing to look for" >&2
+                exit 2
+                ;;
+            untitled)
+                echo "redline-gh.sh: $2 is a reply posted as a PR comment whose fourth line opens with no pass's title; nothing to look for" >&2
+                exit 2
+                ;;
+        esac
+        comments="$(gh api --paginate --slurp "repos/{owner}/{repo}/issues/$1/comments")" || exit 2
+        jq -c --rawfile file "$2" --arg kind "$kind" "$MARKS"'
+            def ends: if endswith("\n") or endswith("\r") then .[:-1] | ends else . end;
+            ($file | split("\n") | map(bare)) as $f
+            | [.[][] | (.body // "") as $body | select(($body | marked) == $kind)
+               | select(if $kind == "body-reply"
+                        then ($body | split("\n") | map(bare)) as $l
+                            | $l[0] == $f[0] and $l[1] == $f[1] and (($l[3] // "") | pass_title) == ($f[3] | pass_title)
+                        else ($body | unmarked([$kind]) | ends | split("\n") | map(bare)) == ($file | ends | split("\n") | map(bare)) end)]
+            | {posted: (length > 0)}' <<<"$comments"
+        ;;
+
     prior-findings)
         [[ $# -eq 1 ]] || usage
         need_int "$1" "pr number"
@@ -863,30 +1069,7 @@ case "$cmd" in
         gh api --paginate --slurp "repos/{owner}/{repo}/pulls/$1/reviews" | jq '[.[][]]' > "$reviews_file" || exit 2
         gh api --paginate --slurp "repos/{owner}/{repo}/pulls/$1/comments" | jq '[.[][]]' > "$comments_file" || exit 2
         gh api --paginate --slurp "repos/{owner}/{repo}/issues/$1/comments" | jq '[.[][]]' > "$issues_file" || exit 2
-        jq -n --slurpfile reviews "$reviews_file" --slurpfile comments "$comments_file" --slurpfile issues "$issues_file" "$MARKS"'
-            # The lines of a review body by where the workflow writes them (reviewBody in the workflow;
-            # #88): `listed` are the lines after the first heading and above the first "### Not
-            # placed inline" after it, where the finding lists are, and `moved` the lines below
-            # that one, where place puts each moved comment behind its marker. A summary posted
-            # from 0.5.2 on has no line listed, whatever it reads: until 0.6.1 it is one line,
-            # before the first heading or, when it opens "### ", that heading itself, so the
-            # lists are read from the line after it (#167, R3-1), and from 0.6.1 a blockquote
-            # whose every line begins with ">" (#152). One posted before 0.5.2 can hold a heading
-            # line, and its lines after that one are listed (#144, R2-2).
-            def body_lines: ((.body // "") | split("\n") | map(sub("\r$"; ""))) as $l
-                | ($l | map(startswith("### ")) | index(true)) as $from
-                | if $from == null then {listed: [], moved: []} else
-                    ([range($from + 1; $l | length) | select($l[.] == "### Not placed inline")] | first) as $cut
-                    | {listed: $l[$from + 1:($cut // ($l | length))], moved: (if $cut == null then [] else $l[$cut + 1:] end)}
-                  end;
-            # The finding lines among them, whatever heading they sit under. The path is in one
-            # backtick each side, or in the longer run the workflow writes for one that holds a
-            # backtick, with a space each side when it begins or ends with one. The two spaces are
-            # taken off only together: the value ends in its line number, so a span that ends in a
-            # space was padded at both ends, and the leading space of a path is kept (#144, R2-3).
-            def finding_lines: [.[]
-                | capture("^- \\*\\*(?<id>R[0-9]+-[0-9]+)\\*\\* · (?<category>correctness|nit) · (?<severity>high|medium|low) · (?<confidence>confirmed|unconfirmed|likely|unsure) · (?<run>`+)(?<span>.+?)\\k<run> · (?<tail>.*)$")
-                | . + (.span | if startswith(" ") and endswith(" ") then .[1:-1] else . end | capture("^(?<file>.+):(?<line>[0-9]+)$"))];
+        jq -n --slurpfile reviews "$reviews_file" --slurpfile comments "$comments_file" --slurpfile issues "$issues_file" "$MARKS$LINES"'
             # The disposition a reply states, by the fixed wording replyBody in the workflow writes.
             # A decline opens "declined:" and a space or the end of the line (#93); a reply that only
             # mentions one is decided. The
@@ -1106,7 +1289,7 @@ case "$cmd" in
         # The reviews/{id}/comments endpoint omits `line`; the PR comments list has it. Slurp the
         # pages and filter once: --paginate --jq filters each page on its own and prints one array
         # per page, which jq --argjson rejects once the PR has more than one page of comments.
-        comments="$(gh api --paginate --slurp "repos/{owner}/{repo}/pulls/$1/comments" | jq --argjson id "$review_id" '[.[][] | select(.pull_request_review_id == $id) | {id, path, line, side, body}]')"
+        comments="$(gh api --paginate --slurp "repos/{owner}/{repo}/pulls/$1/comments" | jq --argjson id "$review_id" "$MARKS"'[.[][] | select(.pull_request_review_id == $id) | {id, finding: (.body | finding_id), path, line, side, body}]')"
         jq -n --argjson review "$review" --argjson comments "$comments" --argjson moved "$(jq '.moved' <<<"$placed")" \
             '{review_id: $review.id, html_url: $review.html_url, comments: $comments, moved: $moved}'
         ;;
@@ -1294,6 +1477,40 @@ case "$cmd" in
             resolved="$(jq --argjson cid "$cid" --arg tid "$tid" '. + [{id: $cid, thread: $tid}]' <<<"$resolved")"
         done <<<"$(jq -r '.resolve[] | "\(.id)\t\(.thread)"' <<<"$plan")"
         jq -n --argjson resolved "$resolved" --argjson skipped "$(jq '.skipped' <<<"$plan")" '{resolved: $resolved, skipped: $skipped}'
+        ;;
+
+    spec-status)
+        [[ $# -eq 1 ]] || usage
+        # The spec check's read (#57), made here since #147: until then the GitHub agent ran two
+        # git grep lines and built two lists from what they printed, and an agent that printed
+        # four files returned an empty list. Each fact is a true or false of its own, and the
+        # folder is echoed, so an answer that was not filled in is no answer. A file counts when
+        # it holds a line, as git grep -e '' listed it; the heading is a line that starts with
+        # it, as the second grep read it.
+        folder="$1"
+        present() { if [[ -f "$folder/$1" && -s "$folder/$1" ]]; then echo true; else echo false; fi; }
+        decisions=false
+        if [[ "$(present shape.md)" == true ]] && grep -q -e '^## Decisions' -- "$folder/shape.md"; then decisions=true; fi
+        jq -cn --arg folder "$folder" --argjson plan "$(present plan.md)" --argjson shape "$(present shape.md)" --argjson decisions "$decisions" \
+            --argjson standards "$(present standards.md)" --argjson references "$(present references.md)" \
+            '{folder: $folder, plan: $plan, shape: $shape, decisions: $decisions, standards: $standards, references: $references}'
+        ;;
+
+    record-status)
+        [[ $# -ge 1 ]] || usage
+        # Finish's read of the run record (#147): until then the GitHub agent ran git status and
+        # cut the path out of each line it printed. An entry of git status -z is two status
+        # letters, a space and the path, with no quoting; --no-renames keeps a moved file as a
+        # deletion and an addition, so no entry is followed by a source field. The paths are
+        # echoed, so an answer that was not filled in is no answer.
+        # An entry whose letters are "D " is a deletion already staged (a git rm, or a moved
+        # file's old name): it is left out, since git add cannot name a path neither the index
+        # nor the tree holds, and the record commit takes it as staged (#168, R2-2).
+        # The temp file is made in one folder the EXIT trap removes.
+        scratch="$(mktemp -d "${TMPDIR:-/tmp}/redline-gh.XXXXXX")"
+        trap 'rm -rf "$scratch"' EXIT
+        git status --porcelain=v1 -z --untracked-files=all --no-renames -- "$@" > "$scratch/status" || exit 2
+        jq -Rs -c '([0] | implode) as $nul | {paths: $ARGS.positional, files: (split($nul) | map(select(length > 3 and .[0:2] != "D ") | .[3:]))}' "$scratch/status" --args "$@"
         ;;
 
     -h|--help|help)
