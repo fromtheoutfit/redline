@@ -565,6 +565,13 @@ redline:redline-github	deny	Bash	git -C REPO/ reset --hard HEAD~1
 redline:redline-github	deny	Bash	git -C REPO/ stash
 redline:redline-github	deny	Bash	cat REPO/agent-os/specs/x/plan.md
 redline:redline-github	deny	Bash	git -C REPO/ add -- .claude/redline.local.json
+# #168, R2-5: record-status lists a name whole (git status -z), so the record commit's add line carries a name that is
+# not plain in single quotes, one operand under agent-os/specs/; the same name unquoted splits, and a part falls outside
+# the role's write prefix. A $ in a path to stage is refused even quoted, so the workflow leaves such a name out with a
+# warning. The guard is unchanged: these rows pin its decisions.
+redline:redline-github	allow	Bash	git -C REPO/ add -- 'agent-os/specs/2026-10-20-1600-42-review-round-1/redline/round-1-reply "R1-1" x.md' agent-os/specs/2026-10-20-1600-42-review-round-2/redline/handoff.md
+redline:redline-github	deny	Bash	git -C REPO/ add -- agent-os/specs/2026-10-20-1600-42-review-round-1/redline/round-1-reply "R1-1" x.md agent-os/specs/2026-10-20-1600-42-review-round-2/redline/handoff.md	outside this role's write prefixes
+redline:redline-github	deny	Bash	git -C REPO/ add -- 'agent-os/specs/2026-10-20-1600-42-review-round-1/redline/a$b.md'
 
 # #40: a gate longer than the Bash tool's foreground cap runs through the plugin's
 # scripts/redline-background.sh: start (in the background), then wait, for the two roles that run

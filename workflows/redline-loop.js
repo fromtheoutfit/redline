@@ -3282,6 +3282,12 @@ It prints one object: the folder it read and, each as true or false, whether tha
 Return only the JSON your instructions specify, with operation "spec-status".`
 }
 
+// A path as the one shell word it is, in a line an agent runs as given (#168, R2-5): a name of
+// plain characters as it is, any other in single quotes, a single quote in it written '\''.
+// record-status reads git status -z, so a name holding a space or a quote reaches the record
+// commit whole, where an unquoted line would split it.
+const shellWord = (path) => (/^[A-Za-z0-9_@%+=:,.\/-]+$/.test(path) ? path : `'${path.replace(/'/g, "'\\''")}'`)
+
 function recordCommitPrompt(files, message) {
   const step3 = push
     ? `Step 3. Push: run \`git -C ${repoRoot} push origin ${headRef}\` once and set pushed true. If it is rejected, set error to git's message.`
@@ -3292,9 +3298,9 @@ Operation: record-commit. PR #${pr}, head branch ${headRef}. push: ${push}.
 
 These files are the run's record that no commit holds yet (the reviews, findings, snapshots, replies and the closing comment, under the spec folders). Commit them so the run leaves a clean tree.
 
-Step 1. Stage them by name, in one command, these paths and no others:
+Step 1. Stage them by name, in one command, these paths and no others, running the line exactly as given (a name that is not plain is in single quotes, so the shell reads it as one path):
 
-git -C ${repoRoot} add -- ${files.join(' ')}
+git -C ${repoRoot} add -- ${files.map(shellWord).join(' ')}
 
 Step 2. Commit with exactly this command, then run \`git -C ${repoRoot} rev-parse HEAD\` and set sha to the full SHA it prints and committed true:
 
@@ -6492,13 +6498,23 @@ async function commitRecord() {
   if (!namesAsked(named, asked) || !Array.isArray(status.files)) {
     throw checkError('finish', `record files returned no answer for the run record: ${!namesAsked(named, asked) ? `it names the paths ${JSON.stringify(named)}, not the ones asked about (${asked.join(' ')})` : 'its files are no list'}`)
   }
-  const listed = unique(status.files.map((path) => path.trim()).filter((path) => path !== ''))
+  // Each name is taken as record-status prints it, read with -z, so it is never trimmed: an empty
+  // entry is dropped, and a name that ends in a space is that name (#168, R2-5).
+  const listed = unique(status.files.filter((path) => path.trim() !== ''))
   const inRecord = (path) => path === start || folders.some((folder) => path.startsWith(folder))
   const outside = listed.filter((path) => !inRecord(path))
   if (outside.length) {
     warnings.push(`record: git status listed ${outside.join(', ')}, outside the run record; not staged`)
   }
-  const files = listed.filter(inRecord)
+  // The record commit stages by name in one line the agent runs as given, each name one shell
+  // word (shellWord). A name holding a $, a backtick or a control character cannot be one there:
+  // the guard refuses a $ or a backtick in a path to stage, and a line break ends the line. Such
+  // a name is left out with a warning, as a file outside the record is (#168, R2-5).
+  const uncarried = listed.filter((path) => inRecord(path) && /[$`\x00-\x1f\x7f]/.test(path))
+  if (uncarried.length) {
+    warnings.push(`record: ${uncarried.map((path) => JSON.stringify(path)).join(', ')} holds a $, a backtick or a control character, which the record commit's one add line cannot carry; not staged`)
+  }
+  const files = listed.filter((path) => inRecord(path) && !uncarried.includes(path))
   if (!files.length) {
     log('record: every record file is already committed')
     return { committed: false, sha: '', pushed: false, files: [] }

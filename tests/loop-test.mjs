@@ -877,6 +877,16 @@ function samePrefix(name, first, second, n) {
   const stray = pick(run.calls, 'record commit').prompt
   check('record: stages only the record, never a file outside it', stray.includes(`add -- ${folder1}round-1-reply-R1-1.md\n`) && !stray.includes('app/x.php'), stray)
   check('record: the stray file is a warning', run.res.warnings.some((w) => w.includes('app/x.php') && w.includes('not staged')), run.res.warnings)
+  // A record file whose name is not plain (#168, R2-5): record-status lists it whole, read with
+  // -z, so the add line carries it as one shell word, untrimmed; a name no word can carry past
+  // the guard (a $, a backtick, a control character) is left out with a warning, as a file
+  // outside the record is.
+  run = await go('record: names that are not plain', baseArgs, { ...scenario, recordFiles: [`${folder1}note x.md`, `${folder1}round-1-reply "R1-1" ${String.fromCharCode(0xe9)}.md`, `${folder1}it's.md`, `${folder1}trailing.md `, folder1 + 'a$b.md', `${folder2}handoff.md`] })
+  const odd = (pick(run.calls, 'record commit') || { prompt: '' }).prompt
+  const oddRecord = run.res.recordCommit || {}
+  check('record: a name that is not plain is staged as one shell word, in single quotes, untrimmed, and a plain one as it is (#168, R2-5)', odd.includes(`git -C /r add -- '${folder1}note x.md' '${folder1}round-1-reply "R1-1" ${String.fromCharCode(0xe9)}.md' '${folder1}it'\\''s.md' '${folder1}trailing.md ' ${folder2}handoff.md\n`), odd)
+  check('record: a name holding a $ is left out of the add line with a warning, and the rest is committed (#168, R2-5)', !odd.includes('a$b.md') && (run.res.warnings || []).some((w) => w.includes('a$b.md') && w.includes('not staged')) && oddRecord.committed === true && (oddRecord.files || []).length === 5, [run.res.warnings, oddRecord])
+  check('record: the commit prompt says to run the add line exactly as given (#168, R2-5)', odd.includes('running the line exactly as given (a name that is not plain is in single quotes'), odd)
 
   run = await go('record: dry run commits locally', { ...baseArgs, postToGitHub: false }, scenario)
   const dry = pick(run.calls, 'record commit').prompt
