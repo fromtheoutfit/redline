@@ -134,8 +134,11 @@
 #                                  deletion already staged (a git rm, or the old name of a staged
 #                                  git mv) is not listed: git add cannot name a path neither the
 #                                  index nor the tree holds, and a commit takes it as staged
-#                                  (#168, R2-2). A path that holds nothing uncommitted, or is not
-#                                  there, gives no file. Exit 2 when git fails
+#                                  (#168, R2-2). A name that is not valid UTF-8 is listed with
+#                                  U+FFFD in place of each byte jq cannot read, so it names no
+#                                  file; the record commit leaves it out (#168, R3-1). A path
+#                                  that holds nothing uncommitted, or is not there, gives no
+#                                  file. Exit 2 when git fails
 #   prior-findings <n>             every finding Redline's posted rounds list, with its disposition,
 #                                  for the next run's known-finding check (#35): [{id, round,
 #                                  review_id, category, severity, confidence, file, line, title,
@@ -1506,6 +1509,9 @@ case "$cmd" in
         # An entry whose letters are "D " is a deletion already staged (a git rm, or a moved
         # file's old name): it is left out, since git add cannot name a path neither the index
         # nor the tree holds, and the record commit takes it as staged (#168, R2-2).
+        # A name that is not valid UTF-8 comes back with U+FFFD in place of each byte jq -R
+        # cannot read, since JSON holds no such byte, so the name listed is no file's: the
+        # workflow leaves it out of the record commit with a warning (#168, R3-1).
         # The temp file is made in one folder the EXIT trap removes.
         scratch="$(mktemp -d "${TMPDIR:-/tmp}/redline-gh.XXXXXX")"
         trap 'rm -rf "$scratch"' EXIT

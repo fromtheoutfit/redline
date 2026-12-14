@@ -144,8 +144,11 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  deletion already staged (a git rm, or the old name of a staged
 #                                  git mv) is not listed: git add cannot name a path neither the
 #                                  index nor the tree holds, and a commit takes it as staged
-#                                  (#168, R2-2). A path that holds nothing uncommitted, or is not
-#                                  there, gives no file. Exit 2 when git fails
+#                                  (#168, R2-2). A name that is not valid UTF-8 is listed with
+#                                  U+FFFD in place of each byte jq cannot read, so it names no
+#                                  file; the record commit leaves it out (#168, R3-1). A path
+#                                  that holds nothing uncommitted, or is not there, gives no
+#                                  file. Exit 2 when git fails
 #   prior-findings <n>             every finding Redline's posted rounds list, with its disposition,
 #                                  for the next run's known-finding check (#35): [{id, round,
 #                                  review_id, category, severity, confidence, file, line, title,

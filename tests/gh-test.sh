@@ -1776,6 +1776,20 @@ is "record-status: a file moved and staged is listed under its new name only: it
 is "record-status: a file removed with git rm is not listed, one taken out of the index with git rm --cached and still in the tree is listed once, as untracked, and a deletion not yet staged still is (#168, R2-2)" "$(gh record-status "$RD/" | jq -c '[.files[] | split("/") | last | select(. == "cut.md" or . == "uncached.md" or . == "old.md")] | sort')" '["old.md","uncached.md"]'
 is "record-status: a file in a folder no commit holds is listed itself, not its folder" "$(gh record-status "$RD2/" | jq -c .files)" "[\"$RD2/handoff.md\"]"
 is "record-status: it calls nothing on GitHub" "$(: > "$PAGES/api.log"; gh record-status "$RD/" >/dev/null; wc -l < "$PAGES/api.log" | tr -d ' ')" "0"
+# A name that is not valid UTF-8 (#168, R3-1). No APFS volume holds one, so git is scripted for
+# this one call: first on PATH, it answers the script's rev-parse with the working directory and
+# its status with one entry whose name holds the Latin-1 byte 0xE9 and one plain entry.
+mkdir -p "$WORK/latin1-git"
+cat > "$WORK/latin1-git/git" <<'SH'
+#!/bin/sh
+case "$1" in
+    rev-parse) pwd ;;
+    status) printf '?? agent-os/specs/x/redline/caf\351.md\000?? agent-os/specs/x/redline/plain.md\000' ;;
+    *) exit 2 ;;
+esac
+SH
+chmod +x "$WORK/latin1-git/git"
+is "record-status: a name that is not valid UTF-8 is listed with U+FFFD (65533) in place of the byte, so it names no file, and the workflow leaves it out of the record commit (#168, R3-1)" "$(PATH="$WORK/latin1-git:$PATH" gh record-status agent-os/specs/x/redline/ | jq -c '[.files[] | explode | map(if . > 127 then "<\(.)>" else ([.] | implode) end) | join("")]')" '["agent-os/specs/x/redline/caf<65533>.md","agent-os/specs/x/redline/plain.md"]'
 rm -rf agent-os other
 
 echo "# usage"

@@ -887,6 +887,16 @@ function samePrefix(name, first, second, n) {
   check('record: a name that is not plain is staged as one shell word, in single quotes, untrimmed, and a plain one as it is (#168, R2-5)', odd.includes(`git -C /r add -- '${folder1}note x.md' '${folder1}round-1-reply "R1-1" ${String.fromCharCode(0xe9)}.md' '${folder1}it'\\''s.md' '${folder1}trailing.md ' ${folder2}handoff.md\n`), odd)
   check('record: a name holding a $ is left out of the add line with a warning, and the rest is committed (#168, R2-5)', !odd.includes('a$b.md') && (run.res.warnings || []).some((w) => w.includes('a$b.md') && w.includes('not staged')) && oddRecord.committed === true && (oddRecord.files || []).length === 5, [run.res.warnings, oddRecord])
   check('record: the commit prompt says to run the add line exactly as given (#168, R2-5)', odd.includes('running the line exactly as given (a name that is not plain is in single quotes'), odd)
+  // A record file whose name is not valid UTF-8 (#168, R3-1): record-status reads git's names as
+  // UTF-8, so each byte it cannot read comes back as U+FFFD, a name no file has, and git add would
+  // stop the commit on it. It is left out with a warning and the rest is committed; a name that
+  // holds a valid non-ASCII character is staged as before.
+  const fffd = String.fromCharCode(0xfffd)
+  const acute = String.fromCharCode(0xe9)
+  run = await go('record: a name that is not valid UTF-8', baseArgs, { ...scenario, recordFiles: [`${folder1}caf${fffd}.md`, `${folder1}caf${acute}.md`, `${folder2}handoff.md`] })
+  const lossy = (pick(run.calls, 'record commit') || { prompt: '' }).prompt
+  const lossyRecord = run.res.recordCommit || {}
+  check('record: a name holding U+FFFD is left out of the add line with a warning, a valid non-ASCII name is staged, and the rest is committed (#168, R3-1)', !lossy.includes(fffd) && lossy.includes(`git -C /r add -- '${folder1}caf${acute}.md' ${folder2}handoff.md\n`) && (run.res.warnings || []).some((w) => w.includes(`caf${fffd}.md`) && w.includes('U+FFFD') && w.includes('not staged')) && lossyRecord.committed === true && (lossyRecord.files || []).length === 2, [run.res.warnings, lossyRecord, lossy.slice(-400)])
 
   run = await go('record: dry run commits locally', { ...baseArgs, postToGitHub: false }, scenario)
   const dry = pick(run.calls, 'record commit').prompt

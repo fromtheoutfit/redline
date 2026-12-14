@@ -6514,7 +6514,16 @@ async function commitRecord() {
   if (uncarried.length) {
     warnings.push(`record: ${uncarried.map((path) => JSON.stringify(path)).join(', ')} holds a $, a backtick or a control character, which the record commit's one add line cannot carry; not staged`)
   }
-  const files = listed.filter((path) => inRecord(path) && !uncarried.includes(path))
+  // A name holding U+FFFD names no file: record-status reads git's names as UTF-8 (jq -R), and
+  // each byte that is not UTF-8 comes back as U+FFFD in every form measured (a lone Latin-1
+  // byte, a cut or overlong sequence, an encoded surrogate), so git add would find no file of
+  // that name and stop the commit. Such a name is left out with a warning too, and so is one
+  // that really holds U+FFFD, since the two read alike (#168, R3-1).
+  const unreadable = listed.filter((path) => inRecord(path) && !uncarried.includes(path) && path.includes(String.fromCharCode(0xfffd)))
+  if (unreadable.length) {
+    warnings.push(`record: ${unreadable.map((path) => JSON.stringify(path)).join(', ')} holds U+FFFD, which record-status reads in place of a byte that is not UTF-8, so it names no file git add can stage; not staged`)
+  }
+  const files = listed.filter((path) => inRecord(path) && !uncarried.includes(path) && !unreadable.includes(path))
   if (!files.length) {
     log('record: every record file is already committed')
     return { committed: false, sha: '', pushed: false, files: [] }
