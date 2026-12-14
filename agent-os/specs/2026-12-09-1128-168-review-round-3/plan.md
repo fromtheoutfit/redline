@@ -341,3 +341,43 @@ Steps 10, 11, 12 and 13 stay as written:
   Any deviation is recorded under Decisions in `shape.md`. Its files:
   - `agent-os/specs/2026-12-09-1128-168-review-round-3/plan.md`
   - `agent-os/specs/2026-12-09-1128-168-review-round-3/shape.md`
+
+## As built
+
+Built on `83f2213`, in the commits below. Every change is the plan's text; no task needed a file the plan did not name, nothing was blocked, and there is no deviation, so `shape.md` gains no Decision.
+
+### Commits
+
+| Task | Finding | Commit | Message |
+|---|---|---|---|
+| 1 | — | `61ed81d` | `redline: save review round 3 spec for PR #168 (#147)` |
+| 2 | R3-1 | `898644a` | `redline: R3-1 leave a record name holding U+FFFD out of the record commit, since it names no file (#147)` |
+| 3 | R3-2 | `932c7fa` | `redline: R3-2 give the human review pass's shape prompt the description's data clause, from one constant (#147)` |
+| 4 | R3-3 (deferred) | `cf13e86` | `redline: R3-3 name the record commit's stop on a deleted name holding a pattern character, and pin the guard's refusal (#147)` |
+| 5, step 12 | — | `0aaef4c` | `redline: record the round 3 review lessons in the standards (#147)` |
+| 5, step 13 | — | this commit | `redline: record the as-built state of review round 3 for PR #168 (#147)` |
+
+The standards commit carries the three approved edits as drafted (`scripts/bash-conventions.md` line 33, `workflow/agents.md` line 60, `scripts/guard.md` line 15), each read back in its whole line: every parenthesis it opens closes, and each line still ends without a full stop, as every bullet of those files does. Edit 3 names R3-3 as deferred, which is its outcome in this run's dispositions. The typed `split("\u0000")` text of `bash-conventions.md` line 33 is unchanged (the word diff shows only the appended clause). All three are lessons; none finishes a finding, so the message names none.
+
+Task 2's header lines were found by their text: at `83f2213` the three quoted lines are 136-138 of `scripts/redline-gh.sh` and 146-148 of `docs/scripts.md`, one above the plan's numbers, and they are the lines the plan quotes.
+
+### Proof greps, as they printed
+
+- **Task 2:** `path.includes(String.fromCharCode(0xfffd))`: `1`. `holds U+FFFD, which record-status reads in place of a byte`: `1`. `record: a name holding U+FFFD is left out`: `1`. `caf<65533>.md`: `1`. `comes back with U+FFFD in place of each byte jq -R`: `1`. `A name that is not valid UTF-8 is listed with`: `scripts/redline-gh.sh:1`, `docs/scripts.md:1`. `So is a name that is not valid UTF-8`: `1`. `is pinned through a scripted`: `1`. Bytes above 0x7f: `workflows/redline-loop.js` `50`, `tests/loop-test.mjs` `1094`, `tests/gh-test.sh` `681`, `scripts/redline-gh.sh` `78`, `docs/scripts.md` `42`, `docs/running.md` `32`, each the count at `83f2213`. The gh case's byte is the typed octal escape (`grep -c -F 'caf\351.md\000'` printed `1`).
+- **Task 3:** `const SHAPE_DESCRIPTION = `: `1`. `SHAPE_DESCRIPTION}`: `2`. `const description = `: `0`. `(the body field).`: `1`. `does (#168, R3-2)`: `1`. Bytes above 0x7f: `workflows/redline-loop.js` `50`, `tests/loop-test.mjs` `1094`.
+- **Task 4:** `#168, R3-3 (deferred)`: `1`. `redline/a[1].md`: `1`. `One name the line carries is still refused`: `1`. Bytes above 0x7f in `docs/running.md`: `32`. The row's five fields are separated by real tabs (`cat -t` shows `^I`).
+
+### Red and green
+
+- **Task 2, loop harness.** Red: `2440 checks passed, 1 failed`, the harness's own summary line, kept by the gate. The one red check was the new one: the record commit's files held `caf<U+FFFD>.md` beside the accented `caf<U+00E9>.md` and `handoff.md`, the add line carried it, and no warning named it. The neighbours, `record: names that are not plain`'s three checks (#168, R2-5) and `record: stages the listed files by name`, were not among the failures. Green: loop exit 0; the gate keeps no output of a passing harness, so the count is the red run's total, 2441, with none failed.
+- **Task 2, gh harness.** The new case is a pin of the read (see "Pins"): gh exit 0 on the red run and on the green one, with the case in the harness both times, as the plan says it must. Its outcome held, so nothing was blocked.
+- **Task 3, loop harness.** Red: `2441 checks passed, 1 failed`, the harness's own summary line. The one red check was the new one: the human pass's prompt held ``PR description: read it with `/p/scripts/redline-gh.sh pr 114` (the body field).`` and no data clause. The neighbours, `table C: the shape prompt holds no description, and names the read with its data clause (#147)` and `human: the shape prompt names the pass, the reviewer, the ids and the rules`, were not among the failures. Green: loop exit 0, so 2442 with none failed.
+- **Task 4, guard harness.** The row is a pin of the guard as it stands: guard exit 0 on the run after the row was added (before its commit) and on the final run, so the quoted missing name came out `deny` with a reason holding `name the file` both times, and R2-5's rows above it passed as before. Nothing was blocked.
+
+### The final gate run
+
+After the standards commit: `ok: true`, exit 0. `syntax`, `hooks`, `shellcheck`, `validate`, `guard`, `loop`, `prefs`, `gate`, `setup`, `gh` and `background` each exit 0. `git.unexpected_files` and `git.uncommitted` are empty, and the formatter touched nothing. The gate's JSON keeps no count for a passing harness, so the counts it can give are their exits.
+
+### Version
+
+`0.6.2` in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` and `REDLINE_VERSION`, unchanged.
