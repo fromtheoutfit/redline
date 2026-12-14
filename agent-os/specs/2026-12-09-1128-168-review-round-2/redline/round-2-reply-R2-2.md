@@ -1,0 +1,1 @@
+Redline round 2: fixed in a595b39 (redline: R2-2 leave a deletion already staged out of record-status, since no git add can name it (#147)). · decided by: redline
