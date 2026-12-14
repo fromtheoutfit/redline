@@ -572,6 +572,11 @@ redline:redline-github	deny	Bash	git -C REPO/ add -- .claude/redline.local.json
 redline:redline-github	allow	Bash	git -C REPO/ add -- 'agent-os/specs/2026-10-20-1600-42-review-round-1/redline/round-1-reply "R1-1" x.md' agent-os/specs/2026-10-20-1600-42-review-round-2/redline/handoff.md
 redline:redline-github	deny	Bash	git -C REPO/ add -- agent-os/specs/2026-10-20-1600-42-review-round-1/redline/round-1-reply "R1-1" x.md agent-os/specs/2026-10-20-1600-42-review-round-2/redline/handoff.md	outside this role's write prefixes
 redline:redline-github	deny	Bash	git -C REPO/ add -- 'agent-os/specs/2026-10-20-1600-42-review-round-1/redline/a$b.md'
+# #168, R3-3 (deferred): a record file deleted from the tree and not yet staged is listed by record-status, and the
+# record commit's add line carries its name in single quotes. The guard checks an operand holding *, ?, [ or { as a
+# literal path only when a file of that name exists (#54, R2-4), so a deleted one is refused, quoted or not, and the
+# commit stops. The guard is unchanged: this row pins its decision, beside R2-5's allowed quoted name above.
+redline:redline-github	deny	Bash	git -C REPO/ add -- 'agent-os/specs/2026-10-20-1600-42-review-round-1/redline/a[1].md' agent-os/specs/2026-10-20-1600-42-review-round-2/redline/handoff.md	name the file
 
 # #40: a gate longer than the Bash tool's foreground cap runs through the plugin's
 # scripts/redline-background.sh: start (in the background), then wait, for the two roles that run
