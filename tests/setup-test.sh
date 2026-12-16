@@ -6,7 +6,9 @@
 # template version line, and the plugin's own manifest, marketplace entry and workflow constant (one semver version, #16, #135). Runs
 # on the fixtures under tests/setup-fixtures/ (and two of tests/gate-fixtures/), copied into a
 # throwaway directory under the system temp directory. The last cases regenerate this checkout's own
-# .claude/redline/checks.sh from its committed .claude/redline/checks.json and compare.
+# .claude/redline/checks.sh from its committed .claude/redline/checks.json and compare, and run this
+# checkout's guard harness, which no harness of its own covers, over a case file named by a relative
+# path, one that is not there and one that holds no row (PR #168's round 4 by hand).
 #
 #   tests/setup-test.sh
 
@@ -1558,6 +1560,23 @@ WV="$(sed -n "s/^const REDLINE_VERSION = '\([^']*\)'\$/\1/p" "$PLUGIN/workflows/
 [[ "$WV" == "$PV" ]] && ok "the workflow's REDLINE_VERSION is the same version (#135)" || bad "the workflow's REDLINE_VERSION is the same version (#135)" "workflow '${WV}', manifest $PV"
 [[ "$(grep -c "^const REDLINE_VERSION = " "$PLUGIN/workflows/redline-loop.js")" == 1 ]] && ok "the workflow declares REDLINE_VERSION once (#135)" || bad "the workflow declares REDLINE_VERSION once (#135)" "$(grep -c "^const REDLINE_VERSION = " "$PLUGIN/workflows/redline-loop.js") declarations"
 [[ "$(jq -r '.plugins[0].name' "$PLUGIN/.claude-plugin/marketplace.json")" == "$(jq -r .name "$PLUGIN/.claude-plugin/plugin.json")" ]] && ok "the marketplace entry's name is the manifest's name" || bad "the marketplace entry's name is the manifest's name" "$(jq -c '{entry: .plugins[0].name}' "$PLUGIN/.claude-plugin/marketplace.json")"
+
+echo "# this checkout: the guard harness reads the case file it is given, or says it cannot (PR #168's round 4 by hand)"
+# tests/guard-test.sh moves to a repository before it reads the table, so a relative path, or one
+# that is not there, once read as nothing: "0 passed, 0 mismatched", exit 0. The red run the guard
+# standard asks for before a hand-over is a run of new rows alone, named by a path.
+GT="$PLUGIN/tests/guard-test.sh"
+mkdir -p "$WORK/guard-rows"
+# The folder as the harness names it: TMPDIR ends in a slash on macOS, and the harness prints the path it resolved.
+GR="$(cd "$WORK/guard-rows" && pwd)"
+printf '%s\n' '# one row: a session with no role, and a command the guard has no say on' $'-\tinert\tBash\tls -la' > "$GR/one.tsv"
+printf '%s\n' '# a comment and no row' '' > "$GR/none.tsv"
+out="$(cd "$GR" && "$GT" one.tsv 2>&1 >/dev/null)"; code=$?
+[[ "$code" == 0 && "$out" == *"1 passed, 0 mismatched"* ]] && ok "a case file named by a relative path is read from where the harness was started: its row runs" || bad "a case file named by a relative path is read from where the harness was started: its row runs" "exit $code: $(tail -n 2 <<<"$out" | tr '\n' ' ')"
+out="$("$GT" "$GR/missing.tsv" 2>&1)"; code=$?
+[[ "$code" == 2 && "$out" == "guard-test.sh: cannot read the case file $GR/missing.tsv" ]] && ok "a case file that is not there stops the harness: exit 2, one line naming it, no count printed" || bad "a case file that is not there stops the harness: exit 2, one line naming it, no count printed" "exit $code: $(tail -n 2 <<<"$out" | tr '\n' ' ')"
+out="$("$GT" "$GR/none.tsv" 2>&1)"; code=$?
+[[ "$code" == 2 && "$out" == "guard-test.sh: the case file $GR/none.tsv holds no row" ]] && ok "a case file that holds no row stops it the same way, so nothing run is never a pass" || bad "a case file that holds no row stops it the same way, so nothing run is never a pass" "exit $code: $(tail -n 2 <<<"$out" | tr '\n' ' ')"
 
 # A dry run: a missing alias file reads absent and stays missing, never written into the checkout (#63, R1-3).
 expect_json "this checkout's /redline alias is the template (#44)" '.status' "unchanged" command "$PLUGIN" redline --dry-run

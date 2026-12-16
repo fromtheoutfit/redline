@@ -1,0 +1,1 @@
+Redline round 3: fixed in 898644a (redline: R3-1 leave a record name holding U+FFFD out of the record commit, since it names no file (#147)). · decided by: redline

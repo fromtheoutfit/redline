@@ -1,0 +1,1 @@
+Redline round 1: fixed in 95fbd0a (redline: R1-1 compare a Finish comment with its file line by line, each line without its carriage return (#147)). · decided by: redline

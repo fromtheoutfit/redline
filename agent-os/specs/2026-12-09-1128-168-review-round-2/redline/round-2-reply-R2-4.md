@@ -1,0 +1,1 @@
+Redline round 2: fixed in 42028f1 (redline: R2-4 list the spec check's no-answer stop wherever its stops are listed (#147)). · decided by: redline

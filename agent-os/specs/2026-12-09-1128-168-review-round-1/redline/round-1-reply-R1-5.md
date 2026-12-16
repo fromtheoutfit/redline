@@ -1,0 +1,1 @@
+Redline round 1: fixed in 58c6bd6 (redline: R1-5 let the shaper's agent file read the title and the description its prompt names (#147)). · decided by: redline

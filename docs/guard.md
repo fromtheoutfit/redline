@@ -82,7 +82,7 @@ For a Redline role it is a default-deny allowlist, in a table at the top of the 
 # artisan after php (php artisan, php ./artisan, php <repo>/artisan).
 #   checks     the repository's .claude/redline/checks.sh, and the plugin's scripts/redline-background.sh
 #              start | wait, which runs that checks.sh in the background for a long gate (#40)
-#   gh-read    the plugin's scripts/redline-gh.sh pr | diff | pr-comments | issues-search | review-comments | has-review | last-round | prior-findings | files | login | place | human-review | last-human-review | threads
+#   gh-read    the plugin's scripts/redline-gh.sh pr | diff | pr-comments | issues-search | review-comments | has-review | last-round | posted-review | prior-findings | files | login | place | human-review | last-human-review | threads
 #   gh-all     the plugin's scripts/redline-gh.sh, every subcommand
 #   git-read   read-only git alone (status, log, rev-parse, ...), without the file tools of read
 #   git-add    git add <paths>  (never -A, --all, -u, ., *)
@@ -150,7 +150,7 @@ Beyond the table, the guard refuses, for every role:
 
 ## Reading `tests/guard-cases.tsv`
 
-`tests/guard-test.sh` feeds every row of `tests/guard-cases.tsv` to the guard as the hook input Claude Code would send and prints the decisions as a table, marking mismatches; it exits 1 on any. Every change to the guard adds or changes a row in the same commit, beside a row for the neighbouring decision that must not change, and a bug fix lands red before green: the new rows alone go through `tests/guard-test.sh <file>` for the red run, which takes seconds, and the whole table for the green one.
+`tests/guard-test.sh` feeds every row of `tests/guard-cases.tsv` to the guard as the hook input Claude Code would send and prints the decisions as a table, marking mismatches; it exits 1 on any, and 2, with one line and no count, when the case file cannot be read or holds no row, so nothing run is never a pass. Every change to the guard adds or changes a row in the same commit, beside a row for the neighbouring decision that must not change, and a bug fix lands red before green: the new rows alone go through `tests/guard-test.sh <file>` for the red run, which takes seconds, and the whole table for the green one.
 
 A row is four tab-separated columns, with an optional fifth:
 
@@ -159,7 +159,7 @@ A row is four tab-separated columns, with an optional fifth:
 | `agent_type` | what Claude Code puts in the hook input: `redline:redline-<role>` for the plugin's agents, `redline-<role>` for a copy installed into `.claude/agents/`, anything else for another agent, `-` for none (the main session) |
 | expected | `allow` (exit 0 with a `permissionDecision` of `allow`), `deny` (exit 2 with a reason on stderr) or `inert` (exit 0 with no output: not a Redline role) |
 | tool | `Bash`, `Write`, `Edit`, `MultiEdit` or `NotebookEdit` |
-| command or path | the Bash command, or the tool's `file_path`; `REPO/` is the repository root, `PLUGIN/` the plugin root, `ASK/` the ask-rules fixture, and `\n` is expanded |
+| command or path | the Bash command, or the tool's `file_path`; `REPO/` is the repository root, `PLUGIN/` the plugin root, `ASK/` the ask-rules fixture, `PAST_PIPE` lines of read-only git that the harness writes in, more than a pipe holds, and `\n` is expanded |
 | reason (optional) | text the deny reason must contain; a row with one mismatches when the guard denies for another reason |
 
 A directive line switches the hook's working directory for the rows after it: `# @cwd REPO` (the default) sends them from the repository the test runs in; `# @cwd PLUGIN` from the plugin's own checkout, where the repository and the plugin are the same path (Redline reviewing itself); `# @cwd ASKRULES` and `# @cwd ASKRULESBAD` from two fixture repositories the harness prepares on every run under `~/.cache/redline/` (a rules file with a paths, an any-depth and a prose rule, a symlink into a match, a `checks.json` declaring one gate variable, two files whose names hold a bracket, two sed scripts; and a malformed list); `# @cwd MANIFEST`, `# @cwd MANIFESTOTHER` and `# @cwd MANIFESTBAD` from three more it prepares there, each holding the guard, the hook registration and one ordinary script, with a manifest that names `redline`, names another plugin, or is not JSON (#66). A main-session row (`-`) expects `allow` for the plugin's scripts by real path, the repository's `checks.sh` and read-only git, and `inert` for everything else, never `deny`.
@@ -171,7 +171,7 @@ Run it from a repository that uses Redline; from the plugin's own checkout, or o
 <plugin>/tests/guard-test.sh my-new-rows.tsv
 ```
 
-About 60 ms a row; this repository's whole baseline, the guard table included (389 rows then), took 78 seconds on 2026-10-26. Set `REDLINE_GUARD_LOG=<file>` in the environment Claude Code starts from to log every decision, inert ones included: `agent_type`, decision, reason, command or path, one line each.
+A relative path, as in the second line, is read from the directory you run it in. About 60 ms a row; this repository's whole baseline, the guard table included (389 rows then), took 78 seconds on 2026-10-26. Set `REDLINE_GUARD_LOG=<file>` in the environment Claude Code starts from to log every decision, inert ones included: `agent_type`, decision, reason, command or path, one line each.
 
 ## Self-hosted: Redline reviewing itself
 

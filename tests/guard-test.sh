@@ -3,7 +3,9 @@
 # Regression table for redline-guard.sh. Reads guard-cases.tsv (agent_type, expected, tool,
 # command-or-path; see the comment at its top), feeds each case to the guard as the hook input
 # Claude Code would send, and prints a markdown table of decisions, marking mismatches. Exit 1
-# when any case mismatches.
+# when any case mismatches. Exit 2, with one line on stderr and no count, when the case file
+# cannot be read or holds no row: nothing run is never a pass. A relative path is read from the
+# directory the harness is started in.
 #
 #   allow   exit 0 with a PreToolUse permissionDecision of "allow"
 #   deny    exit 2 with a reason on stderr
@@ -39,6 +41,14 @@
 # reviewed by a copy of Redline loaded from elsewhere, as a cached release reviews one), names
 # another plugin, or is not JSON.
 #
+# `PAST_PIPE` in a row's command is replaced by lines of read-only git, `git log -1 --format=%H`, more
+# of them than a pipe holds on Linux or macOS (64 KiB), several times over. The guard's fast path once
+# read the command through a pipe into `grep -q` under pipefail, and for a command of that size left
+# a call it approves inert (shellcheck 0.12.0, SC2337; PR #168 round 4 by hand); only a command past a
+# pipe's size shows that every time. The lines are written inside the `jq` call that builds the hook
+# input, never passed as an argument: Linux takes no single argument over 128 KiB. The table printed
+# shows the row as written.
+#
 # An optional fifth column is text the deny reason must contain; a row with one mismatches when
 # the guard denies for another reason.
 
@@ -46,6 +56,19 @@ set -uo pipefail
 PLUGIN="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GUARD="$PLUGIN/scripts/redline-guard.sh"
 CASES="${1:-$PLUGIN/tests/guard-cases.tsv}"
+# The table is read after the harness has moved to the repository (below), so a relative path is
+# made absolute here, from where the harness was started. A table that cannot be read, or that
+# holds no row, stops the run: it once read as "0 passed, 0 mismatched" and exit 0, so a red run
+# of new rows alone could pass with nothing run (PR #168's round 4 by hand; tests/setup-test.sh).
+if [[ ! -f "$CASES" || ! -r "$CASES" ]]; then
+    echo "guard-test.sh: cannot read the case file $CASES" >&2
+    exit 2
+fi
+CASES="$(cd "$(dirname "$CASES")" && pwd)/$(basename "$CASES")"
+if ! awk -F'\t' '$1 != "" && $1 !~ /^#/ { found = 1; exit } END { exit !found }' "$CASES"; then
+    echo "guard-test.sh: the case file $CASES holds no row" >&2
+    exit 2
+fi
 CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/redline"
 REPO="$(git rev-parse --show-toplevel 2>/dev/null || true)"
 if [[ -z "$REPO" || "$(cd "$REPO" && pwd -P)" == "$(cd "$PLUGIN" && pwd -P)" ]]; then
@@ -131,7 +154,8 @@ while IFS=$'\t' read -r agent expect tool cmd want; do
     cmd="${cmd//ASK\//$ASK/}"
     cmd="$(printf '%b' "${cmd//REPO\//$REPO/}")"
     json="$(jq -cn --arg cwd "$cwd" --arg agent "$agent" --arg t "$tool" --arg c "$cmd" '
-        {tool_name: $t, cwd: $cwd}
+        ($c | sub("PAST_PIPE"; [range(0; 12000) | "git log -1 --format=%H"] | join("\n"))) as $c
+        | {tool_name: $t, cwd: $cwd}
         + (if $agent == "-" then {} else {agent_type: $agent} end)
         + (if $t == "Bash" then {tool_input: {command: $c}} else {tool_input: {file_path: $c}} end)')"
     out="$(printf '%s' "$json" | env -u REDLINE_GUARD_LOG CLAUDE_PLUGIN_ROOT="$PLUGIN" "$GUARD" 2>"$err")"

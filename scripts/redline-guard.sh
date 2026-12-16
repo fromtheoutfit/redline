@@ -49,7 +49,8 @@ if [[ "$agent_type" != "?" && ! "$agent_type" =~ $redline_role ]]; then
     # that a script of the same name anywhere would match (#50). Everything else is inert here.
     tool_name="$(jq -r '.tool_name // ""' <<<"$input" 2>/dev/null)" || tool_name=""
     main_shape='redline-(gh|prefs|gate|setup)\.sh|checks\.sh|(^|[^A-Za-z0-9_./-])git[[:space:]]'
-    if [[ "$tool_name" == "Bash" ]] && jq -r '.tool_input.command // ""' <<<"$input" 2>/dev/null | grep -Eq "$main_shape"; then
+    command="$(jq -r '.tool_input.command // ""' <<<"$input" 2>/dev/null)" || command=""
+    if [[ "$tool_name" == "Bash" ]] && grep -Eq "$main_shape" <<<"$command"; then
         export REDLINE_GUARD_MAIN=1
     else
         if [[ -n "${REDLINE_GUARD_LOG:-}" ]]; then
@@ -75,7 +76,7 @@ export REDLINE_GUARD_PLUGIN_ROOT
 # artisan after php (php artisan, php ./artisan, php <repo>/artisan).
 #   checks     the repository's .claude/redline/checks.sh, and the plugin's scripts/redline-background.sh
 #              start | wait, which runs that checks.sh in the background for a long gate (#40)
-#   gh-read    the plugin's scripts/redline-gh.sh pr | diff | pr-comments | issues-search | review-comments | has-review | last-round | prior-findings | files | login | place | human-review | last-human-review | threads
+#   gh-read    the plugin's scripts/redline-gh.sh pr | diff | pr-comments | issues-search | review-comments | has-review | last-round | posted-review | prior-findings | files | login | place | human-review | last-human-review | threads
 #   gh-all     the plugin's scripts/redline-gh.sh, every subcommand
 #   git-read   read-only git alone (status, log, rev-parse, ...), without the file tools of read
 #   git-add    git add <paths>  (never -A, --all, -u, ., *)
@@ -756,7 +757,7 @@ COMPOSER_BUILD = {"check", "fix", "lint", "test", "test:octane", "test:explain",
                   "validate", "show", "--version"}
 VENDOR_BIN = {"pint", "phpstan", "rector", "pest"}
 BACKGROUND = {"start", "wait"}
-GH_READ = {"pr", "diff", "pr-comments", "issues-search", "review-comments", "has-review", "last-round", "prior-findings", "files", "login", "place", "human-review", "last-human-review", "threads"}
+GH_READ = {"pr", "diff", "pr-comments", "issues-search", "review-comments", "has-review", "last-round", "posted-review", "prior-findings", "files", "login", "place", "human-review", "last-human-review", "threads"}
 ATTRIBUTION = re.compile(r"co-authored-by|generated with|claude|anthropic|🤖", re.IGNORECASE)
 # The path spellings a commit may name without tripping the attribution filter.
 PATH_SPELLINGS = re.compile(r"\.claude/|CLAUDE\.md")
