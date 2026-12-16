@@ -291,7 +291,7 @@ The GitHub agent posts through `redline-gh.sh` ([scripts.md](scripts.md)), and f
   - `human-review`: the answers marker on the last line of a reply that is Redline's, empty lines after it aside.
   - `defer`: an issue that is Redline's and whose last line, empty lines aside, is the draft's last line.
 
-  - `replied`: the first line of a reply in the comment's thread that is Redline's, which opens with the pass's title the file's first line opens with (`Redline round N:` or `Redline human review N:`). A later line that opens that way, a teammate's reply that opens that way and another pass's reply are not one.
+  - `replied`: the first line of a reply in the comment's thread that carries the reply's marker, which opens with the pass's title the file's first line opens with (`Redline round N:` or `Redline human review N:`). A later line that opens that way and another pass's reply are not one, and a reply with no marker never is, a teammate's that is written as Redline's included (#168, R4-2).
   - `commented`: a PR comment that carries its kind's marker. A reply posted as a PR comment is told by its first line (the finding's marker), its second (the header) and the pass's title opening its fourth, whatever the text after it; a handoff, a cap-hit comment and a summary by their whole text, the marker taken off, since an earlier run's handoff opens as this run's does.
 
   `replied` and `commented` are how the GitHub agent learns that a reply or a comment is already posted; it reads nothing for itself (#147).

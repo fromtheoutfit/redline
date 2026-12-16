@@ -87,15 +87,16 @@
 #   replied <n> <comment-id> <file>
 #                                  whether the pass already replied in the thread of an inline
 #                                  comment (#147): {comment, id}, id being the newest reply under
-#                                  the comment that is Redline's, as prior-findings tells one,
-#                                  and whose first line opens with the title <file>'s first line
-#                                  opens with ("Redline round <n>:" or "Redline human review
-#                                  <n>:", followed by a space or the line's end), 0 when none.
-#                                  The arguments are reply's, so the read and the post name the
-#                                  same thread and the same file. A later line that opens that
-#                                  way, a teammate's reply that opens that way and another pass's
-#                                  reply are not one. Exit 2 on a gh error, or when the file
-#                                  opens with no pass's title
+#                                  the comment that carries the reply's marker at its position
+#                                  (#146) and whose first line opens with the title <file>'s
+#                                  first line opens with ("Redline round <n>:" or "Redline human
+#                                  review <n>:", followed by a space or the line's end), 0 when
+#                                  none. The arguments are reply's, so the read and the post name
+#                                  the same thread and the same file. A later line that opens
+#                                  that way and another pass's reply are not one. A reply with no
+#                                  marker, a teammate's included, is never one, whatever lines it
+#                                  holds. Exit 2 on a gh error, or when the file opens with no
+#                                  pass's title
 #   commented <n> <file>           whether <file> is already posted as a PR comment (#147):
 #                                  {posted: true|false}. The kind is read off the file's opening,
 #                                  as comment reads it, and only a comment that carries that
@@ -1005,11 +1006,14 @@ case "$cmd" in
         need_int "$1" "pr number"
         need_int "$2" "comment id"
         need_file "$3" "reply file"
-        # Whether the pass already replied in the thread (#147): a reply under the comment that is
-        # Redline's, as prior-findings tells one (#146), and whose first line opens with the title
-        # the file's first line opens with. The title is read from the file, as reply reads the
-        # kind from it, so nothing is named twice. A line that opens that way later in a reply, a
-        # teammate's reply that opens that way and another pass's reply are not one.
+        # Whether the pass already replied in the thread (#147): a reply under the comment that
+        # carries the reply's marker at its position (#146) and whose first line opens with the
+        # title the file's first line opens with. Only the marker counts, as in commented: a run
+        # reads back only what it posted, and a run never crosses a version, so a reply with no
+        # marker is never one, a teammate's that holds the workflow's whole lines included (#168,
+        # R4-2). The title is read from the file, as reply reads the kind from it, so nothing is
+        # named twice. A line that opens that way later in a reply and another pass's reply are
+        # not one.
         title="$(jq -Rrs "$MARKS"'(split("\n")[0] // "" | bare | pass_title) // ""' "$3")"
         if [[ -z "$title" ]]; then
             echo "redline-gh.sh: $3 opens with no pass's title (Redline round <n>: or Redline human review <n>:); nothing to look for" >&2
@@ -1017,7 +1021,7 @@ case "$cmd" in
         fi
         comments="$(gh api --paginate --slurp "repos/{owner}/{repo}/pulls/$1/comments")" || exit 2
         jq -c --argjson comment "$2" --arg title "$title" "$MARKS"'
-            [.[][] | select(.in_reply_to_id == $comment and redline_reply)
+            [.[][] | select(.in_reply_to_id == $comment and (((.body // "") | marked) == "reply"))
              | select(((.body // "") | split("\n")[0] // "" | bare | pass_title) == $title)
              | .id] | {comment: $comment, id: (max // 0)}' <<<"$comments"
         ;;

@@ -105,10 +105,12 @@
 # id, and a reply that carries the review's own id; and round 2 was posted a second time.
 # Its threads hold the replies `replied` reads: two of round 1 that the script posted in the first
 # finding's thread; in the second finding's, a teammate's reply that opens `Redline round 1: `,
-# one of theirs that quotes the reply's marker in a fence, and a round 11 reply of Redline's; in
-# round 2's, a reply whose later line opens `Redline round 3: `; and in the teammate's own thread
-# a human review pass's reply with no marker, which holds its owner. Its issue comments are what
-# `commented` reads: a reply posted as a PR comment for the moved finding and one for a human
+# one of theirs that quotes the reply's marker in a fence, a round 11 reply of Redline's, and a
+# teammate's reply with no marker that is written as Redline's, the pass's title at its opening
+# and an owner at its end (#168, R4-2); in round 2's, a reply whose later line opens
+# `Redline round 3: `; and in the teammate's own thread a human review pass's reply with no
+# marker, which holds its owner, beside a later pass's that carries the marker. Its issue
+# comments are what `commented` reads: a reply posted as a PR comment for the moved finding and one for a human
 # pass's review body; two handoffs, an earlier run's, which quotes another finding's marker and
 # header and a cap-hit comment's text on later lines, and this run's; a summary; a handoff with no
 # marker; and a teammate's two comments, one that is the cap-hit comment's text and one that opens
@@ -1672,6 +1674,7 @@ printf '%s' 'Redline round 2: declined: the caller checks it. · decided by: red
 printf '%s' 'Redline round 3: carried forward as R3-1; fixed in 7654321 (redline: R3-1 x). · decided by: redline' > "$RP/r3.md"
 printf '%s' 'Redline round 11: fixed in 3456789 (redline: R11-1 x). · decided by: redline' > "$RP/r11.md"
 printf '%s' $'Redline human review 1:\n\n**H1-1**: fixed in 2345678 (redline: H1-1 test the empty case). · decided by: @marcamos\n\n**H1-2**: no change requested. · decided by: redline' > "$RP/h1.md"
+printf '%s' $'Redline human review 2:\n\n**H2-1**: fixed in 4567890 (redline: H2-1 name the empty case). · decided by: @marcamos' > "$RP/h2.md"
 printf '%s' 'Fixed in 1234567, thanks.' > "$RP/plain.md"
 printf '%s' 'Redline round 1:fixed in 1234567, with no space after the colon.' > "$RP/nospace.md"
 printf '%s' 'As Redline round 1: said, fixed in 1234567.' > "$RP/later.md"
@@ -1680,7 +1683,9 @@ is "replied: a reply of the pass that the script posted in the thread is found, 
 is "replied: a teammate's reply that opens with the pass's title and its colon is not one, nor is theirs that quotes the reply's marker in a fence, nor a round 11 reply for round 1; the same title in another thread is not this thread's" "$(gh replied 38 3812 "$RP/r1.md" | jq -c .)" '{"comment":3812,"id":0}'
 is "replied: round 11's reply in that thread is found for round 11" "$(gh replied 38 3812 "$RP/r11.md" | jq -c .)" '{"comment":3812,"id":3837}'
 is "replied: the title on a later line of another pass's reply is no reply of the pass, and an earlier pass's reply is no duplicate" "$(gh replied 38 3821 "$RP/r3.md" | jq -c .) $(gh replied 38 3821 "$RP/r2.md" | jq -c .)" '{"comment":3821,"id":0} {"comment":3821,"id":3833}'
-is "replied: a reply with no marker that holds its owner is found, as prior-findings reads one, under a title that ends its line at the colon; a round's title finds nothing there" "$(gh replied 38 3811 "$RP/h1.md" | jq -c .) $(gh replied 38 3811 "$RP/r1.md" | jq -c .)" '{"comment":3811,"id":3834} {"comment":3811,"id":0}'
+is "replied: a reply with no marker that holds its owner is not one, though prior-findings reads it as Redline's: a run reads back only what it posted (#168, R4-2); a round's title finds nothing there" "$(gh replied 38 3811 "$RP/h1.md" | jq -c .) $(gh replied 38 3811 "$RP/r1.md" | jq -c .)" '{"comment":3811,"id":0} {"comment":3811,"id":0}'
+is "replied: a human review pass's reply that carries the marker is found under a title that ends its line at the colon" "$(gh replied 38 3811 "$RP/h2.md" | jq -c .)" '{"comment":3811,"id":3839}'
+is "replied: a teammate's reply with no marker, written as Redline's with the pass's title at its opening and an owner at its end, is in the thread and is not one (#168, R4-2)" "$(jq -c '[.[] | select(.id == 3838) | [.in_reply_to_id, .user.login, (.body | test("^Redline round 1: .* · decided by: @marcamos$"))]]' "$FIX/comments-38.json") $(gh replied 38 3812 "$RP/r1.md" | jq -c .)" '[[3812,"marcamos",true]] {"comment":3812,"id":0}'
 is "replied: a comment no thread holds has no reply" "$(gh replied 38 9999 "$RP/r1.md" | jq -c .)" '{"comment":9999,"id":0}'
 out="$(gh replied 38 3810 "$RP/plain.md" 2>"$WORK/err")"; code=$?
 is "replied: a file that opens with no pass's title is refused: exit 2, nothing printed" "$code [$out]" "2 []"

@@ -193,5 +193,31 @@
     "in_reply_to_id": null,
     "body": "**R2-7** · correctness · low · confirmed\n\n**Another round's id in this round's review**",
     "created_at": "2026-12-09T12:30:01Z"
+  },
+  {
+    "id": 3838,
+    "pull_request_review_id": 3868,
+    "user": {
+      "login": "marcamos"
+    },
+    "path": "src/a.js",
+    "line": 9,
+    "side": "RIGHT",
+    "in_reply_to_id": 3812,
+    "body": "Redline round 1: declined: this is by design. · decided by: @marcamos",
+    "created_at": "2026-12-09T13:00:01Z"
+  },
+  {
+    "id": 3839,
+    "pull_request_review_id": 3869,
+    "user": {
+      "login": "author"
+    },
+    "path": "src/a.js",
+    "line": 5,
+    "side": "RIGHT",
+    "in_reply_to_id": 3811,
+    "body": "Redline human review 2:\n<!-- redline:reply -->\n\n**H2-1**: fixed in 4567890 (redline: H2-1 name the empty case). · decided by: @marcamos",
+    "created_at": "2026-12-09T13:00:01Z"
   }
 ]

@@ -97,15 +97,16 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #   replied <n> <comment-id> <file>
 #                                  whether the pass already replied in the thread of an inline
 #                                  comment (#147): {comment, id}, id being the newest reply under
-#                                  the comment that is Redline's, as prior-findings tells one,
-#                                  and whose first line opens with the title <file>'s first line
-#                                  opens with ("Redline round <n>:" or "Redline human review
-#                                  <n>:", followed by a space or the line's end), 0 when none.
-#                                  The arguments are reply's, so the read and the post name the
-#                                  same thread and the same file. A later line that opens that
-#                                  way, a teammate's reply that opens that way and another pass's
-#                                  reply are not one. Exit 2 on a gh error, or when the file
-#                                  opens with no pass's title
+#                                  the comment that carries the reply's marker at its position
+#                                  (#146) and whose first line opens with the title <file>'s
+#                                  first line opens with ("Redline round <n>:" or "Redline human
+#                                  review <n>:", followed by a space or the line's end), 0 when
+#                                  none. The arguments are reply's, so the read and the post name
+#                                  the same thread and the same file. A later line that opens
+#                                  that way and another pass's reply are not one. A reply with no
+#                                  marker, a teammate's included, is never one, whatever lines it
+#                                  holds. Exit 2 on a gh error, or when the file opens with no
+#                                  pass's title
 #   commented <n> <file>           whether <file> is already posted as a PR comment (#147):
 #                                  {posted: true|false}. The kind is read off the file's opening,
 #                                  as comment reads it, and only a comment that carries that
