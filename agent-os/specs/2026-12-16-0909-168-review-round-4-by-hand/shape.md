@@ -17,7 +17,7 @@ Out of scope: `has-review` and the other readers of #146's whole-line test, whic
 
 ## Decisions
 
-Decisions 1 to 11 are the brief's, as given. Decisions 12 to 14 are answers given while shaping, on 2026-12-16. Decisions 15 to 17 follow from the standards and the measurements.
+Decisions 1 to 11 are the brief's, as given. Decisions 12 to 14 are answers given while shaping, on 2026-12-16. Decisions 15 to 17 follow from the standards and the measurements. Decision 18 is an answer given during the build.
 
 1. **R4-2 is fixed as proposed:** `replied` counts a reply by its marker alone, as `commented` does. Before planning, this file holds a table of every subcommand this pull request added and how each tells whose a post is, measured by running it over a teammate's post with no marker written as Redline's; a second one that counts such a post is fixed the same way. (Table 1.)
 2. **R4-1 by measurement:** `posted-review` is run over an outdated comment, and the choice between the two proposed fixes is put to the person with what each changes. (Decision 12.)
@@ -37,7 +37,9 @@ Decisions 1 to 11 are the brief's, as given. Decisions 12 to 14 are answers give
 16. **A row for the race needs a command past a pipe's size, so the harness writes it.** `PAST_PIPE` in a row of `tests/guard-cases.tsv` is expanded by `tests/guard-test.sh`, inside the `jq` call that builds the hook input, to lines of read-only git. A literal row of that size would be several times the table. Linux limits one command-line argument to 128 KiB, and the expansion happens inside `jq`, so no argument holds the long command.
 17. **No workflow file, prompt or agent file changes.** Each fix is in the script, the skill, the docs or a test. The sweep of decision 7 is run all the same, and its expected result is no difference.
 
-Decided by: @michaelfromtheoutfit (1 to 14), and by this spec from the standards and the measurements (15 to 17), approved with the plan on 2026-12-16.
+18. **The guard harness's vacuous pass is fixed here.** Found at Stop A: `tests/guard-test.sh <file>` with a relative path, or with a path that is not there, ran nothing, printed `0 passed, 0 mismatched` and exited 0, because the harness moves to a repository before it reads the table. `docs/guard.md` shows the relative form. The gate passes no path and was never affected; the red run `scripts/guard.md` asks for before a hand-over was. No open issue covered it. Put to the person with a draft as the recommendation; the person chose the fix. The path is resolved from where the harness is started, and a file it cannot read, or one with no row, exits 2 with one line. `tests/setup-test.sh` holds the cases, since the guard harness has no harness of its own.
+
+Decided by: @michaelfromtheoutfit (1 to 14, and 18), and by this spec from the standards and the measurements (15 to 17), approved with the plan on 2026-12-16.
 
 ### Deviations as built
 
@@ -51,6 +53,8 @@ Each was named at its task's boundary. None changes a decision above.
 6. **The skill does not name `review-comments`** (Task 6). The plan's wording for step 3 named it ("never from `review-comments`") and its check asked that the step no longer name it; the skill says "never map one yourself, from another read or by how a body opens", and the check holds for the whole file.
 7. **`docs/upgrading.md` says what to do about a round posted before 0.5.3** (Task 6): a revise pass over it stops at launch, and a full run still reads it and carries forward each finding with no reply. The plan had the stop and not the pointer.
 8. **`README.md`'s sentence on the reads a run makes of its own posts** was written in Task 3 for `replied` and `commented`, and Task 4 added `posted-review` to it.
+9. **A task the plan did not have: the guard harness** (decision 18), `858b809`. The person committed the first part of this record with it.
+10. **Two copies of a list were left behind by Tasks 3 and 4.** The whole lines that tell a post with no marker are listed in the README, `docs/running.md` and `scripts/bash-conventions.md`. Only the README's copy was given the sentence that `posted-review`, `replied` and `commented` take the marker alone, so the other two stated the old rule for every read from `87bbe08` until `04a688c`. The sentence sweep did not find them, since the list names none of the three reads; the retrospective's reading did.
 
 ## How the tables were measured
 
@@ -187,10 +191,10 @@ This replaces the comment the #147 spec drafted for #158 (its `shape.md`, "For y
 
 In the order they come:
 
-1. Each task's commit, at its boundary.
-2. **Stop A**, in Task 2: `git apply agent-os/specs/2026-12-16-0909-168-review-round-4-by-hand/guard/stop-a-guard.patch`.
-3. **Stop B**, in Task 6: `git apply agent-os/specs/2026-12-16-0909-168-review-round-4-by-hand/guard/stop-b-guard.patch`.
-4. The push.
+1. Each task's commit, at its boundary. Done, through `063f219` and the commit that holds this line.
+2. **Stop A**, in Task 2: `git apply agent-os/specs/2026-12-16-0909-168-review-round-4-by-hand/guard/stop-a-guard.patch`. Done.
+3. **Stop B**, in Task 6: `git apply agent-os/specs/2026-12-16-0909-168-review-round-4-by-hand/guard/stop-b-guard.patch`. Done.
+4. The push. The branch's commits after `755edc1` are local only.
 5. `Closes #169` in the pull request's description, which is also stale for rounds 1 to 4.
 6. The two replies, from the drafts in `redline/`, and the threads.
 7. The comment for #158, above, in place of the one the #147 spec drafted for it (#158 holds no comment on 2026-12-16).
@@ -198,7 +202,32 @@ In the order they come:
 
 ## Standards retrospective
 
-Recorded by Task 8.
+Read on 2026-12-16 against every decision above, every deviation and every check that went red for a reason worth keeping. Put to the person, who approved each of the proposed lines. The edits are `063f219`, a commit of their own.
+
+**Landed in `063f219`:**
+
+- `scripts/guard.md`, the by-hand hand-over: a stop is steps in order (the command that applies the patch, a word to send back, the spec's check of the checkout, then the commit), and a commit amended to take the edit has its message read again. From deviations 1 and 2.
+- `workflow/agents.md`, the duplicate-check item: a read added to those a run makes of its own posts is run over a teammate's unmarked post in each whole-line form before its plan, and takes the marker alone. From decisions 1 and 13 and Table 1.
+- `scripts/bash-conventions.md`, a new line: a field a read prints is never null where the schema takes a value, and an object more than one subcommand prints is built by one definition. From decisions 12 and 14 and Table 2.
+- `scripts/bash-conventions.md`, the shellcheck line: no pipe feeds `grep -q` under pipefail; a newer shellcheck is run over every file the gate checks, each new finding listed, before one is fixed by rewriting. From decision 3 and Table 3.
+- `scripts/bash-conventions.md`, the line on a subcommand's group: a read that gains a second caller joins `GH_READ` in that change, its pinned rows rewritten as a named exception. From decision 4.
+
+**Already in a standard, or put there by a task's own commit:**
+
+- Decision 5, the guard and the hook are a person's: `scripts/guard.md`. Decision 15, the patch file and the rows file: the same line.
+- Decision 6, earlier cases stay unedited and an exception is named: `testing/tests.md` has it for a pair of pins (#164); the three exceptions here are named in this file and in their commits.
+- Decision 7 and decision 17, the sweep run whole under each script: `testing/tests.md`.
+- Decision 8, the version kept on purpose: `process/release.md`.
+- Decision 10, no count in a standard, an agent file or the docs: `process/standards-retrospective.md`.
+- Decision 16, the `PAST_PIPE` token: `testing/tests.md`, in `7865f98`.
+- Decision 18, the harness and a case file it cannot read: `testing/tests.md`, in `858b809`.
+- How `replied` and `posted-review` tell a post: `workflow/agents.md` in `87bbe08`, `testing/tests.md` in `88a0466`, `scripts/bash-conventions.md` in `04a688c`.
+- R4-1's cause, a treatment written out in two places: `workflow/agents.md`, "a copy is a list kept in two places" (#127, R5-3).
+- Deviation 10, a list kept in more than one place is checked in every copy: `process/docs-gate.md` says so already; it was not followed, and nothing is added.
+
+**Nothing to record:** decisions 2, 9 and 11 are this round's own; deviations 3 to 8 are wordings and one fixture choice.
+
+No pattern was used that is not in `agent-os/standards/`.
 
 ## Context
 

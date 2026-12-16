@@ -168,7 +168,7 @@ No file under `templates/`, `workflows/`, `agents/`, `hooks/` or `.claude-plugin
 
 ## As built
 
-Built on 2026-12-16, on `755edc1`. The person made every commit. Head as built: `ccd3aa7`. A line number below is at `755edc1`.
+Built on 2026-12-16, on `755edc1`. The person made every commit. The tasks of the plan end at `ccd3aa7`; three commits the plan did not have follow it, the last being `063f219`. A line number below is at `755edc1`.
 
 | Task | Commit | Subject |
 |---|---|---|
@@ -178,6 +178,11 @@ Built on 2026-12-16, on `755edc1`. The person made every commit. Head as built: 
 | 4 | `88a0466` | Read only marked reviews in posted-review |
 | 5 | `d2b7df2` | Print posted line for outdated review comments |
 | 6 | `ccd3aa7` | Map revise-skill comments by posted-review |
+| added: the guard harness (decision 18) | `858b809` | Stop guard harness when no case row can run |
+| added: sentences Tasks 3 and 4 missed | `04a688c` | Document marker-only reads of a run's own posts |
+| 8, the standards retrospective | `063f219` | Record PR #168 round 4 lessons in standards |
+
+`858b809` also holds the first part of this record (the tables, the sweeps and the two reply drafts), which the person committed with it. The rest of the record is in the commit after `063f219`.
 
 ### Red, then green, task by task
 
@@ -188,6 +193,8 @@ Built on 2026-12-16, on `755edc1`. The person made every commit. Head as built: 
 | 4 | The fixtures alone: 532 passed, 0 failed, so no earlier case reads them. With the cases in: 531 passed, 5 failed (exception 2 and the four new cases). | 536 passed, 0 failed. |
 | 5 | 535 passed, 3 failed: the unedited case that pins round 1's comment lines, which got null for comment 3812, and the two new cases. | 538 passed, 0 failed. |
 | 6 | The rows file alone against the guard as it stood: 2 passed, 4 mismatched. The whole table in the checkout: 639 passed, 4 mismatched. Loop harness on a scratch copy holding the head's skill, README and docs: the two new checks fail. | Stand-in copy with the patch: 643 passed, 0 mismatched. The checkout after the person's edit: 643 passed, 0 mismatched. Loop harness: 2444 passed, 0 failed. |
+
+| added: the guard harness | `tests/setup-test.sh` with the three new cases and the harness as it stood: 683 passed, 3 failed. For a relative path, a file that is not there and a file with no row, the guard harness printed `0 passed, 0 mismatched` and exited 0. | 686 passed, 0 failed. The whole guard table: 643 passed, 0 mismatched. `guard/stop-b-rows.tsv` by a relative path, which ran nothing before: 6 passed, 0 mismatched. |
 
 Before each boundary where a `.sh` file changed, shellcheck 0.12.0 and 0.11.0 reported nothing over the gate's files.
 
@@ -226,7 +233,22 @@ Each tracked file outside the spec folders and the fixtures was read with its li
 | The line a posted comment prints | `scripts/redline-gh.sh`, both header entries and the definition's comment; `docs/scripts.md`, both quotes | fixed (Task 5) |
 | | `scripts/redline-gh.sh`, `human-review`'s header entry | holds: the rule the fix copies |
 
-One sentence was changed that the plan did not list, the paragraph on a skipped post in `docs/running.md`; it was named at Task 4's boundary. No other row is outside what the tasks named.
+| The whole lines that tell a post with no marker, a list kept in more than one place | `README.md`, Known limits | fixed (Tasks 3 and 4) |
+| | `docs/running.md`, "A post with no marker"; `agent-os/standards/scripts/bash-conventions.md`, the marker rule | fixed late, in `04a688c` |
+| | `docs/upgrading.md`, "0.5.3 on what an older release posted" | holds: it says what 0.5.3 changed, and the 0.6.2 section says what the newer reads take |
+
+Two sentences were outside what the tasks named. The paragraph on a skipped post in `docs/running.md` was changed in Task 4 and named at its boundary. The list of whole lines was not found by this sweep at all: it names neither `replied` nor `posted-review`, so no pattern above matched it, and only the README's copy had been given the sentence that the run's own reads take the marker alone. The retrospective's reading of the standards found the other two copies, and `04a688c` fixed them. `process/docs-gate.md` already says a list kept in more than one place is checked in every copy whenever one is written.
+
+### The Verification Gate (Task 8)
+
+- **Steps 1 to 9.** `.claude/redline/checks.sh --baseline` exits 0 with each of its eleven checks at exit 0, at `858b809` (243 seconds) and again at `063f219` (193 seconds). The harnesses' own lines at the built head: guard 643 passed, 0 mismatched; loop 2444 checks passed, 0 failed; prefs 254 passed, 0 failed; gate 117 passed, 0 failed; setup 686 passed, 0 failed; gh 538 passed, 0 failed; background 39 passed, 0 failed.
+- **shellcheck 0.12.0**, the release CI's macOS job poured, over the gate's 14 files: nothing. That is what was red on `755edc1`.
+- **The gate stamp.** `scripts/redline-gate.sh check .` exits 0, `match`. No backticked text of the gate changed.
+- **Step 10, Docs.** Each entry of the table above names a section the task's commit updated: `7865f98` (the fast path: no reader-facing change, and `docs/guard.md` gained the `PAST_PIPE` token of the harness), `87bbe08`, `88a0466`, `d2b7df2` (`scripts/redline-gh.sh`), `ccd3aa7` (the skill, and the guard's read list). `858b809` changed no file under the plugin's folders; its harness change is in `docs/guard.md`.
+- **Step 11, Version.** `0.6.2` in `.claude-plugin/plugin.json`, the marketplace entry and `REDLINE_VERSION`, kept on purpose (decision 8); `scripts/redline-setup.sh version .` exits 0.
+- **Step 12, the standards retrospective.** In `shape.md`; its edits are `063f219`.
+- **Step 13.** This section and `shape.md`, "Deviations as built".
+- **Against `755edc1`:** no file under `templates/`, `hooks/`, `workflows/`, `agents/` or `.claude-plugin/` differs, and `scripts/redline-guard.sh` differs by the person's two edits alone.
 
 ### Differences from the plan
 
