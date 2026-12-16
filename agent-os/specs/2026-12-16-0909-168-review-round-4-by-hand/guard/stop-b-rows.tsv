@@ -1,0 +1,10 @@
+# posted-review (#169): the revise skill runs it at launch, in a session with no role, to map a round's inline comments to its findings by
+# GitHub's review id, so it is in GH_READ beside has-review: a role that holds gh-read and a session with no role may run it, a role without
+# gh-read may not. Until PR #168's round 4 by hand the first three rows read deny, deny and inert, as the reads the GitHub agent alone runs
+# still do above; those rows and the GitHub agent's own must not change.
+redline:redline-reviewer	allow	Bash	PLUGIN/scripts/redline-gh.sh posted-review 42 1
+redline:redline-shaper	allow	Bash	PLUGIN/scripts/redline-gh.sh posted-review 42 1
+-	allow	Bash	PLUGIN/scripts/redline-gh.sh posted-review 42 1
+redline:redline-plan-approver	allow	Bash	PLUGIN/scripts/redline-gh.sh posted-review 42 1
+redline:redline-standards-approver	deny	Bash	PLUGIN/scripts/redline-gh.sh posted-review 42 1
+redline:redline-checker	deny	Bash	PLUGIN/scripts/redline-gh.sh posted-review 42 1
