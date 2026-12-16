@@ -49,7 +49,8 @@ if [[ "$agent_type" != "?" && ! "$agent_type" =~ $redline_role ]]; then
     # that a script of the same name anywhere would match (#50). Everything else is inert here.
     tool_name="$(jq -r '.tool_name // ""' <<<"$input" 2>/dev/null)" || tool_name=""
     main_shape='redline-(gh|prefs|gate|setup)\.sh|checks\.sh|(^|[^A-Za-z0-9_./-])git[[:space:]]'
-    if [[ "$tool_name" == "Bash" ]] && jq -r '.tool_input.command // ""' <<<"$input" 2>/dev/null | grep -Eq "$main_shape"; then
+    command="$(jq -r '.tool_input.command // ""' <<<"$input" 2>/dev/null)" || command=""
+    if [[ "$tool_name" == "Bash" ]] && grep -Eq "$main_shape" <<<"$command"; then
         export REDLINE_GUARD_MAIN=1
     else
         if [[ -n "${REDLINE_GUARD_LOG:-}" ]]; then

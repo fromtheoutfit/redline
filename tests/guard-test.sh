@@ -39,6 +39,14 @@
 # reviewed by a copy of Redline loaded from elsewhere, as a cached release reviews one), names
 # another plugin, or is not JSON.
 #
+# `PAST_PIPE` in a row's command is replaced by lines of read-only git, `git log -1 --format=%H`, more
+# of them than a pipe holds on Linux or macOS (64 KiB), several times over. The guard's fast path once
+# read the command through a pipe into `grep -q` under pipefail, and for a command of that size left
+# a call it approves inert (shellcheck 0.12.0, SC2337; PR #168 round 4 by hand); only a command past a
+# pipe's size shows that every time. The lines are written inside the `jq` call that builds the hook
+# input, never passed as an argument: Linux takes no single argument over 128 KiB. The table printed
+# shows the row as written.
+#
 # An optional fifth column is text the deny reason must contain; a row with one mismatches when
 # the guard denies for another reason.
 
@@ -131,7 +139,8 @@ while IFS=$'\t' read -r agent expect tool cmd want; do
     cmd="${cmd//ASK\//$ASK/}"
     cmd="$(printf '%b' "${cmd//REPO\//$REPO/}")"
     json="$(jq -cn --arg cwd "$cwd" --arg agent "$agent" --arg t "$tool" --arg c "$cmd" '
-        {tool_name: $t, cwd: $cwd}
+        ($c | sub("PAST_PIPE"; [range(0; 12000) | "git log -1 --format=%H"] | join("\n"))) as $c
+        | {tool_name: $t, cwd: $cwd}
         + (if $agent == "-" then {} else {agent_type: $agent} end)
         + (if $t == "Bash" then {tool_input: {command: $c}} else {tool_input: {file_path: $c}} end)')"
     out="$(printf '%s' "$json" | env -u REDLINE_GUARD_LOG CLAUDE_PLUGIN_ROOT="$PLUGIN" "$GUARD" 2>"$err")"

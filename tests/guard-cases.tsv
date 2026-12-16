@@ -797,3 +797,14 @@ redline:redline-implementer	deny	Write	app/x.php	reason must be one non-empty li
 # @cwd ASKRULESCREND
 redline:redline-implementer	allow	Write	app/x.php
 # @cwd REPO
+# The fast path's read of the command (PR #168 round 4 by hand; shellcheck 0.12.0, SC2337). A session with no role whose command the guard
+# approves is approved whatever the command's size. PAST_PIPE is lines of read-only git, more of them than a pipe holds, which the harness
+# writes in. Until this row the fast path piped the command from jq into grep -q under pipefail: past a pipe's size grep's exit on the first
+# matching line killed jq, the pipeline failed, and the call was left inert, to the permission prompt.
+-	allow	Bash	git status\nPAST_PIPE
+# The neighbours that must not change: a role's call never takes the fast path and is decided by the table at any size; one line the guard
+# does not approve leaves the whole call to the prompt, at that size and at a short one; and a short command of the same shape is approved.
+redline:redline-reviewer	allow	Bash	git status\nPAST_PIPE
+-	inert	Bash	git status\nPAST_PIPE\nrm -rf x
+-	allow	Bash	git status\ngit log -1 --format=%H
+-	inert	Bash	git status\nrm -rf x
