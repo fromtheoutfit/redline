@@ -150,7 +150,7 @@ Beyond the table, the guard refuses, for every role:
 
 ## Reading `tests/guard-cases.tsv`
 
-`tests/guard-test.sh` feeds every row of `tests/guard-cases.tsv` to the guard as the hook input Claude Code would send and prints the decisions as a table, marking mismatches; it exits 1 on any. Every change to the guard adds or changes a row in the same commit, beside a row for the neighbouring decision that must not change, and a bug fix lands red before green: the new rows alone go through `tests/guard-test.sh <file>` for the red run, which takes seconds, and the whole table for the green one.
+`tests/guard-test.sh` feeds every row of `tests/guard-cases.tsv` to the guard as the hook input Claude Code would send and prints the decisions as a table, marking mismatches; it exits 1 on any, and 2, with one line and no count, when the case file cannot be read or holds no row, so nothing run is never a pass. Every change to the guard adds or changes a row in the same commit, beside a row for the neighbouring decision that must not change, and a bug fix lands red before green: the new rows alone go through `tests/guard-test.sh <file>` for the red run, which takes seconds, and the whole table for the green one.
 
 A row is four tab-separated columns, with an optional fifth:
 
@@ -171,7 +171,7 @@ Run it from a repository that uses Redline; from the plugin's own checkout, or o
 <plugin>/tests/guard-test.sh my-new-rows.tsv
 ```
 
-About 60 ms a row; this repository's whole baseline, the guard table included (389 rows then), took 78 seconds on 2026-10-26. Set `REDLINE_GUARD_LOG=<file>` in the environment Claude Code starts from to log every decision, inert ones included: `agent_type`, decision, reason, command or path, one line each.
+A relative path, as in the second line, is read from the directory you run it in. About 60 ms a row; this repository's whole baseline, the guard table included (389 rows then), took 78 seconds on 2026-10-26. Set `REDLINE_GUARD_LOG=<file>` in the environment Claude Code starts from to log every decision, inert ones included: `agent_type`, decision, reason, command or path, one line each.
 
 ## Self-hosted: Redline reviewing itself
 

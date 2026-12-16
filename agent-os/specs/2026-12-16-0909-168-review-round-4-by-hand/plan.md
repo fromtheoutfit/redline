@@ -168,4 +168,66 @@ No file under `templates/`, `workflows/`, `agents/`, `hooks/` or `.claude-plugin
 
 ## As built
 
-Recorded by Task 7.
+Built on 2026-12-16, on `755edc1`. The person made every commit. Head as built: `ccd3aa7`. A line number below is at `755edc1`.
+
+| Task | Commit | Subject |
+|---|---|---|
+| 1 | `966f9cd` | Save spec for PR #168 round 4 by hand (#147) |
+| 2 | `7865f98` | Pin guard fast path on commands past a pipe's size |
+| 3 | `87bbe08` | Count only marked replies in redline-gh replied |
+| 4 | `88a0466` | Read only marked reviews in posted-review |
+| 5 | `d2b7df2` | Print posted line for outdated review comments |
+| 6 | `ccd3aa7` | Map revise-skill comments by posted-review |
+
+### Red, then green, task by task
+
+| Task | Red | Green |
+|---|---|---|
+| 2 | The rows file alone against the guard as it stood: 4 passed, 1 mismatched (the `PAST_PIPE` row expects allow and read inert). The whole table in the checkout: 639 passed, 1 mismatched. | Stand-in copy with the patch and the rows: 640 passed, 0 mismatched. The checkout after the person's edit: 640 passed, 0 mismatched. |
+| 3 | The two fixture replies alone: 529 passed, 1 failed, the unedited case at `tests/gh-test.sh:1680`. With the cases in: 529 passed, 3 failed (that case, exception 1, the new R4-2 case). | 532 passed, 0 failed. |
+| 4 | The fixtures alone: 532 passed, 0 failed, so no earlier case reads them. With the cases in: 531 passed, 5 failed (exception 2 and the four new cases). | 536 passed, 0 failed. |
+| 5 | 535 passed, 3 failed: the unedited case that pins round 1's comment lines, which got null for comment 3812, and the two new cases. | 538 passed, 0 failed. |
+| 6 | The rows file alone against the guard as it stood: 2 passed, 4 mismatched. The whole table in the checkout: 639 passed, 4 mismatched. Loop harness on a scratch copy holding the head's skill, README and docs: the two new checks fail. | Stand-in copy with the patch: 643 passed, 0 mismatched. The checkout after the person's edit: 643 passed, 0 mismatched. Loop harness: 2444 passed, 0 failed. |
+
+Before each boundary where a `.sh` file changed, shellcheck 0.12.0 and 0.11.0 reported nothing over the gate's files.
+
+### The tables, run again at `ccd3aa7`
+
+- **Table 1.** The same hand-made pages, served to the script as built. `replied` over the teammate's unmarked reply: `{"comment":101,"id":0}`. `posted-review` over the teammate's reviews of rounds 5, 6 and 7: exit 1 each, with the script's line, while `has-review` exits 0 for each. Round 9, the unmarked copy beside Redline's marked review: review 250 and its own comment 251. `commented`: `{"posted":false}` for each of the four. Each cell matches the table's last column.
+- **Table 2.** `posted-review` over round 1 prints comment 102 with `"line":9`. `post-review`, with the fake `gh` serving its first comment back outdated, prints `[9001,"R1-1","src/small.js",10]`; that run is now a case of the gh harness.
+- **Table 3.** Over the gate's 14 files: 0.12.0 and 0.11.0 each report nothing at warning severity and 302 lines at style severity, the same lines. No pipe in those files feeds `grep -q`.
+- **The race.** The checkout's guard, 100 runs a size, one script at a time: allowed 100 of 100 at each of the nine sizes from 10 bytes to 473,573 bytes. No run was inert and none came back as anything else.
+
+### The sweep of the prompts (decision 7)
+
+The loop harness as built, its read of the workflow pointed at a file, was run whole under `755edc1`'s `workflows/redline-loop.js` and under the file as built: 944 runs and 15,715 calls each, 2444 checks passed under both. No call differs in its label, agent, prompt, options or schema, and no result differs. The two workflow files are the same bytes, and the record also matches the one made before the plan under the head's harness. `git diff 755edc1 -- workflows/ agents/ templates/ hooks/ .claude-plugin/` is empty.
+
+### The sweep of the sentences (decision 7)
+
+Each tracked file outside the spec folders and the fixtures was read with its lines joined and cut into sentences, and each sentence holding the words of one of these facts was read. `fixed` is a sentence a task changed; `holds` is one read and left.
+
+| Fact | Where | Found |
+|---|---|---|
+| How `replied` tells a reply | `scripts/redline-gh.sh`, its header entry and the comment above its jq; `docs/scripts.md`, the quote | fixed (Task 3) |
+| | `docs/running.md`, "What each reader takes"; `README.md`, Known limits, "A post with no marker"; `agent-os/standards/workflow/agents.md`, the duplicate-check item and the carried-finding item | fixed (Task 3) |
+| | `agents/redline-github.md`, reply; the workflow's push-and-reply prompt ("`replied` does not count it") | holds: each says what `replied` answers, not how it tells whose a reply is |
+| | `scripts/redline-gh.sh`, the marker library's comment on `redline_reply` | holds: `prior-findings`, `human-review` and `last-human-review` still call it |
+| How `posted-review` tells a review | `scripts/redline-gh.sh`, its header entry, its comment and its exit 1 line; `docs/scripts.md`, the quote | fixed (Task 4) |
+| | `docs/running.md`, "What each reader takes" and the paragraph on a skipped post; `docs/upgrading.md`, the 0.6.2 section; `README.md`, the same Known limits sentence; `agent-os/standards/testing/tests.md`, the PR 38 fixture | fixed (Task 4) |
+| | The workflow's post prompt and `agents/redline-github.md`, post-review ("1: no such review after all") | holds |
+| The revise skill's mapping | `skills/redline-revise/SKILL.md`, step 3 | fixed (Task 6) |
+| | `README.md`, the Known limits item `4c5404a` added | removed (Task 6) |
+| | `docs/upgrading.md`, a paragraph on what a release before 0.6.2 does; `agent-os/standards/workflow/agents.md`, the class item's last clause | fixed (Task 6) |
+| | `docs/upgrading.md`, the bullet on the GitHub agent's reading before 0.6.2; the workflow's intake of `revise.commentIds` | holds |
+| Who may run `posted-review` | `scripts/redline-guard.sh`, `GH_READ` and the header's `gh-read` line | the person's edit (Stop B) |
+| | `docs/guard.md`, the quote of that line; `docs/scripts.md`, its opening paragraph; `tests/guard-cases.tsv`, the group's comment | fixed (Task 6) |
+| | `docs/guard.md`, the role table; `agent-os/standards/scripts/bash-conventions.md`, the rule on a subcommand's group | holds |
+| | `agents/redline-reviewer.md` and `agents/redline-shaper.md`, the read subcommands each is told to run | holds: neither is told to run `posted-review`, and the guard now lets a role with `gh-read` run it |
+| The line a posted comment prints | `scripts/redline-gh.sh`, both header entries and the definition's comment; `docs/scripts.md`, both quotes | fixed (Task 5) |
+| | `scripts/redline-gh.sh`, `human-review`'s header entry | holds: the rule the fix copies |
+
+One sentence was changed that the plan did not list, the paragraph on a skipped post in `docs/running.md`; it was named at Task 4's boundary. No other row is outside what the tasks named.
+
+### Differences from the plan
+
+Each is recorded under "Deviations as built" in `shape.md`.

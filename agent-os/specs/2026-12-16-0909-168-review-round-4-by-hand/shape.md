@@ -41,7 +41,16 @@ Decided by: @michaelfromtheoutfit (1 to 14), and by this spec from the standards
 
 ### Deviations as built
 
-Recorded by Task 7.
+Each was named at its task's boundary. None changes a decision above.
+
+1. **Task 2's commit was first made without the guard edit.** At Stop A the commit went in as `ed27240` with the rows and the harness token only, so that head's guard table was red by one row and shellcheck 0.12.0 still reported SC2337. The person then applied `guard/stop-a-guard.patch` and amended; nothing had been pushed.
+2. **Two commit messages were reworded once the build was done**, at the person's request and by a scripted rebase that changed no file: Task 2's, which still said the guard was unchanged, and Task 6's, which did not name exception 3. The tree at `ccd3aa7` is the tree at the head before the rebase. The ids in `plan.md`, As built, are the ones after it.
+3. **`posted-review`'s exit 1 line** reads `no Redline round <n> review on pull request <pr> carries the review's marker (a round posted before 0.5.3, or written by hand, has none)`. The plan fixed its opening words, which the unedited case still finds, and what it must say; the wording is the build's.
+4. **`docs/running.md` has a sentence the plan did not list** (Task 4), in the paragraph on a skipped post: a round `has-review` takes by its whole lines alone stops the run at the post. The sentence sweep found it.
+5. **The teammate's scope-sentence review has no inline comment in the fixture** (Task 4), so each whole-line form is shown alone. In Table 1's measurement it had one.
+6. **The skill does not name `review-comments`** (Task 6). The plan's wording for step 3 named it ("never from `review-comments`") and its check asked that the step no longer name it; the skill says "never map one yourself, from another read or by how a body opens", and the check holds for the whole file.
+7. **`docs/upgrading.md` says what to do about a round posted before 0.5.3** (Task 6): a revise pass over it stops at launch, and a full run still reads it and carries forward each finding with no reply. The plan had the stop and not the pointer.
+8. **`README.md`'s sentence on the reads a run makes of its own posts** was written in Task 3 for `replied` and `commented`, and Task 4 added `posted-review` to it.
 
 ## How the tables were measured
 
