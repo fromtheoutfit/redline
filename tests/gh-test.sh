@@ -87,14 +87,17 @@
 # and "Line could not be resolved" for one on a path in $PAGES/unresolved.txt or, with
 # GH_FAKE_REFUSE_ALL=1, for every post, each body without its status field with
 # GH_FAKE_NO_STATUS=1, as a host may give it; a post it takes is served back as the pull
-# request's review comments, so the cases pin how many reviews were sent and what each one held.
+# request's review comments, so the cases pin how many reviews were sent and what each one held,
+# its first comment outdated (a null line, the posted one in original_line) with
+# GH_FAKE_OUTDATED=1, as after a push between the post and the read (#168, R4-1).
 # With GH_FAKE_TMP_WATCH=<dir>, a files read, a reviews read or a review-threads query logs to
 # $PAGES/tmp-watch.log how many of the script's temp files sit directly in <dir> while it is in
 # flight, which is what an interrupt then would leave behind (#112, R2-3; #157, R1-4).
 # PR 38 is the fixture of the reads the GitHub agent made by its own reading until #147. Round 1
 # is a review as the script posts it, with two inline comments and one finding moved under Not
 # placed inline, whose description quotes a marker and a finding line of another id; the first
-# inline comment holds a line that opens as the second's does. Beside it: a teammate's review
+# inline comment holds a line that opens as the second's does, and the second is outdated, its
+# line null and the line it was posted on in `original_line` (#168, R4-1). Beside it: a teammate's review
 # that opens with Redline's words and has an inline comment that opens as a finding's does
 # (`**R1-9** · correctness · high · confirmed`), their reply inside a Redline thread that opens
 # `**R1-2** · `, a round 2 with no marker, as a release before 0.5.3 posted it, and a teammate's
@@ -463,7 +466,10 @@ if [[ -n "$method" || -n "$input" ]]; then
     large="$(named "$PAGES/too-large.txt")"
     if [[ -n "$large" ]]; then refuse "Diff entry $large diff is too large"; fi
     if [[ -n "$(named "$PAGES/unresolved.txt")" || "${GH_FAKE_REFUSE_ALL:-0}" == 1 ]]; then refuse "Line could not be resolved"; fi
-    jq '[.comments | to_entries[] | .value + {id: (9001 + .key), pull_request_review_id: 900, in_reply_to_id: null}]' <<<"$payload" > "$PAGES/comments-20.json"
+    # GH_FAKE_OUTDATED=1 serves the post's first comment back outdated, as GitHub gives one whose
+    # line a push took away: a null line, and the line it was posted on in original_line (#168, R4-1).
+    jq --arg outdated "${GH_FAKE_OUTDATED:-0}" '[.comments | to_entries[] | .value + {id: (9001 + .key), pull_request_review_id: 900, in_reply_to_id: null}
+        | if $outdated == "1" and .id == 9001 then . + {original_line: .line, line: null} else . end]' <<<"$payload" > "$PAGES/comments-20.json"
     echo '{"id": 900, "html_url": "https://github.com/o/r/pull/20#pullrequestreview-900"}'
     exit 0
 fi
@@ -790,6 +796,9 @@ is "post-review: a review GitHub takes: exits 0, posted once, nothing on stderr"
 is "post-review: a review GitHub takes: the patch-less files' comments go inline" "$(post_paths 1)" "src/small.js,src/big.js,data/huge.json"
 is "post-review: a review GitHub takes: the output names the review, its comments and the moved one" "$(jq -c '[.review_id, [.comments[].id], [.moved[].id]]' <<<"$out")" '[900,[9001,9002,9003],["R1-4"]]'
 is "post-review: each comment it prints names its finding, read off the start of its body (#147)" "$(jq -c '[.comments[] | [.id, .finding]]' <<<"$out")" '[[9001,"R1-1"],[9002,"R1-2"],[9003,"R1-3"]]'
+fresh_posts
+out="$(GH_FAKE_OUTDATED=1 gh post-review 20 "$WORK/review-20-post.json" 2>/dev/null)"
+is "post-review: a comment GitHub serves back outdated, after a push between the post and the read, is served with a null line and printed with the line it was posted on; every line printed is a number (#168, R4-1)" "$(jq -c '[.[] | select(.id == 9001) | [.line, .original_line]]' "$PAGES/comments-20.json") $(jq -c '[(.comments[0] | [.id, .finding, .path, .line]), (.comments | map(.line | type) | unique)]' <<<"$out")" '[[null,10]] [[9001,"R1-1","src/small.js",10],["number"]]'
 fresh_posts
 jq -n '{body: "Redline round 1", comments: [{path: "src/small.js", line: 10, body: "A note that opens with no finding.\n**R1-7** · nit · low · confirmed, on a later line."}]}' > "$WORK/review-20-note.json"
 is "post-review: a comment whose body holds a finding's id on a later line only names none (#147)" "$(gh post-review 20 "$WORK/review-20-note.json" 2>/dev/null | jq -c '[.comments[] | .finding]')" '[""]'
@@ -1663,6 +1672,7 @@ is "posted-review: nor is a reply that carries the review's id, a comment of the
 is "posted-review: each comment keeps its body, as post-review prints it" "$(jq -c --slurpfile c "$FIX/comments-38.json" '[.comments[].body] == [$c[0][] | select(.id == 3810 or .id == 3812) | .body]' <<<"$out")" "true"
 is "posted-review: the finding moved under Not placed inline is listed by its id; a marker quoted there for an id the body does not list, the marker of a finding that has its own comment, and a listed line with neither a comment nor a marker are not" "$(jq -c '.moved' <<<"$out")" '[{"id":"R1-3"}]'
 is "posted-review: the keys are post-review's" "$(jq -c 'keys' <<<"$out")" '["comments","html_url","moved","review_id"]'
+is "posted-review: an outdated comment, whose line GitHub gives as null, is printed with the line it was posted on; every line printed is a number (#168, R4-1)" "$(jq -c '[.[] | select(.id == 3812) | [.line, .original_line]]' "$FIX/comments-38.json") $(jq -c '[[.comments[] | select(.id == 3812) | .line], (.comments | map(.line | type) | unique)]' <<<"$out")" '[[null,9]] [[9],["number"]]'
 out="$(gh posted-review 38 2 2>"$WORK/err")"; code=$?
 is "posted-review: a round with no marker, as a release before 0.5.3 posted it, is not read, though has-review reads it by its whole lines: of two reviews of the round, the one that carries the marker (#168, round 4)" "$code $(jq -c '[.review_id, [.comments[] | [.id, .finding]], .moved]' <<<"$out") $(gh has-review 38 2; echo $?)" '0 [3804,[],[]] 0'
 out="$(gh posted-review 38 3 2>"$WORK/err")"; code=$?

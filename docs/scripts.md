@@ -91,7 +91,9 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  comment that opens the same way, in a review of theirs or as a
 #                                  reply in a thread, is not one; finding is the id a body opens
 #                                  with, and a line that opens the same way later in a body names
-#                                  nothing. moved lists each finding the body lists, as
+#                                  nothing; a null line (an outdated comment) is original_line,
+#                                  the line the comment was posted on, so line is always a number
+#                                  (#168, R4-1). moved lists each finding the body lists, as
 #                                  prior-findings reads its lines, that has no such comment and
 #                                  whose marker sits below "### Not placed inline"; a marker
 #                                  quoted there for an id the body does not list is free text.
@@ -299,7 +301,10 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #                                  <!-- redline:review --> on its second line (#146); prints
 #                                  {review_id, html_url, comments:[{id,finding,path,line,side,body}],
 #                                  moved}, finding being the id each comment's body opens with, so
-#                                  no reader maps a comment to its finding (#147).
+#                                  no reader maps a comment to its finding (#147). The comments
+#                                  are read back after the post, as posted-review prints them: a
+#                                  null line (a comment a push outdated in between) is
+#                                  original_line, the line it was posted on (#168, R4-1).
 #                                  A refused post posts nothing, and two refusals are answered
 #                                  with a different review, never the same one again (#96). A
 #                                  refusal is a 422 by the status in GitHub's body or, when the

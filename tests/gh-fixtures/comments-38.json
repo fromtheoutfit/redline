@@ -32,7 +32,8 @@
       "login": "author"
     },
     "path": "src/a.js",
-    "line": 9,
+    "line": null,
+    "original_line": 9,
     "side": "RIGHT",
     "in_reply_to_id": null,
     "body": "**R1-2** · correctness · low · confirmed\n\n**Second**\n\nText.",

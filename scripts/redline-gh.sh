@@ -81,7 +81,9 @@
 #                                  comment that opens the same way, in a review of theirs or as a
 #                                  reply in a thread, is not one; finding is the id a body opens
 #                                  with, and a line that opens the same way later in a body names
-#                                  nothing. moved lists each finding the body lists, as
+#                                  nothing; a null line (an outdated comment) is original_line,
+#                                  the line the comment was posted on, so line is always a number
+#                                  (#168, R4-1). moved lists each finding the body lists, as
 #                                  prior-findings reads its lines, that has no such comment and
 #                                  whose marker sits below "### Not placed inline"; a marker
 #                                  quoted there for an id the body does not list is free text.
@@ -289,7 +291,10 @@
 #                                  <!-- redline:review --> on its second line (#146); prints
 #                                  {review_id, html_url, comments:[{id,finding,path,line,side,body}],
 #                                  moved}, finding being the id each comment's body opens with, so
-#                                  no reader maps a comment to its finding (#147).
+#                                  no reader maps a comment to its finding (#147). The comments
+#                                  are read back after the post, as posted-review prints them: a
+#                                  null line (a comment a push outdated in between) is
+#                                  original_line, the line it was posted on (#168, R4-1).
 #                                  A refused post posts nothing, and two refusals are answered
 #                                  with a different review, never the same one again (#96). A
 #                                  refusal is a 422 by the status in GitHub's body or, when the
@@ -466,6 +471,12 @@ def redline_issue: ((.body // "") | marked) == "issue" or whole_issue;
 # it (commentBody), or "". It is the capture place reads a moved comment's id by. A line that
 # opens the same way later in a body names nothing.
 def finding_id: ((. // "") | capture("^\\*\\*(?<id>R[0-9]+-[0-9]+)\\*\\*") | .id) // "";
+# A posted inline comment as post-review and posted-review print one (#147), so the two cannot
+# differ: its id, the finding its body opens with, and where it sits. GitHub gives an outdated
+# comment, one whose line a later push took out of the diff, a null line and keeps the line it
+# was posted on in original_line; that one is printed, as human-review prints it, since the
+# workflow takes a number there and refuses the whole answer for a null (#168, R4-1).
+def posted_comment: {id, finding: (.body | finding_id), path, line: (.line // .original_line), side, body};
 # The pass a reply's line opens with, colon included (#147): "Redline round <n>:" or "Redline
 # human review <n>:", followed by a space or the line's end, as opening("reply") reads a reply's
 # first line; null for any other line. The line is given bare.
@@ -996,7 +1007,7 @@ case "$cmd" in
                 ($r | body_lines) as $b
                 | [$all[] | select(.in_reply_to_id == null and .pull_request_review_id == $r.id and ((.body // "") | test("^\\*\\*R\($round)-[0-9]+\\*\\* · ")))] as $own
                 | {review_id: $r.id, html_url: ($r.html_url // ""),
-                   comments: ($own | map({id, finding: (.body | finding_id), path, line, side, body})),
+                   comments: ($own | map(posted_comment)),
                    moved: [($b.listed | finding_lines)[] | .id as $id
                            | select(($own | any(.body | startswith("**" + $id + "** · "))) | not)
                            | select($b.moved | index("<!-- redline:" + $id + " -->") != null)
@@ -1304,7 +1315,7 @@ case "$cmd" in
         # The reviews/{id}/comments endpoint omits `line`; the PR comments list has it. Slurp the
         # pages and filter once: --paginate --jq filters each page on its own and prints one array
         # per page, which jq --argjson rejects once the PR has more than one page of comments.
-        comments="$(gh api --paginate --slurp "repos/{owner}/{repo}/pulls/$1/comments" | jq --argjson id "$review_id" "$MARKS"'[.[][] | select(.pull_request_review_id == $id) | {id, finding: (.body | finding_id), path, line, side, body}]')"
+        comments="$(gh api --paginate --slurp "repos/{owner}/{repo}/pulls/$1/comments" | jq --argjson id "$review_id" "$MARKS"'[.[][] | select(.pull_request_review_id == $id) | posted_comment]')"
         jq -n --argjson review "$review" --argjson comments "$comments" --argjson moved "$(jq '.moved' <<<"$placed")" \
             '{review_id: $review.id, html_url: $review.html_url, comments: $comments, moved: $moved}'
         ;;
