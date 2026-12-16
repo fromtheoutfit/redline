@@ -2,6 +2,13 @@
 
 One heading per tagged version, newest first, and one line per merged pull request under it, written by the person at tag time from the merged PR titles since the previous tag (see "Releases" in `CONTRIBUTING.md`). Three groups: Features; Fixes; Setup and templates, the changes a rerun of `/redline:setup` carries into a repository (a plugin update alone does not).
 
+## 0.6.2 (2026-12-16)
+
+### Fixes
+
+- #167 A posted text keeps its blocks: a drafted issue's found no longer draws the Where, Why and Proposed fix items into its own list; a one-line text that opens with a fence run is posted as its words, not as an empty code block; a review's summary keeps its lines, behind a quote; a text of several lines after Redline's words, and whatever follows a text that begins a paragraph, starts a paragraph of its own; a link reference or footnote definition in a free text no longer hides its line or links words elsewhere in the comment; and a reply whose first line lost its trailing space is still read as Redline's (#145, #151, #152). `main` carried 0.6.1 after this, and 0.6.1 was never tagged
+- #168 The GitHub agent's own reads are the script's: whether a reply or a Finish comment is already posted, which inline comment is which finding, what a round's spec folder holds and which record files no commit holds are each a read subcommand of `redline-gh.sh`, and an answer that does not name what was asked stops the run under the read's own name; the reviewer and the shaper read the pull request's title and description themselves; the reads a run makes of its own posts take the marker alone; `/redline:redline-revise` maps a round's comments by GitHub's review id, and stops at launch for a round posted before 0.5.3; and the guard reads a long command without a pipe, which shellcheck 0.12.0 reports (#147, #169). `docs/upgrading.md`, "The GitHub agent's own reads (0.6.2, #147)", says what an older release still reads by the agent
+
 ## 0.6.0 (2026-12-07)
 
 ### Fixes
