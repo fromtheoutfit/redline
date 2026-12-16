@@ -156,11 +156,20 @@ redline:redline-standards-approver	deny	Bash	PLUGIN/scripts/redline-gh.sh last-r
 redline:redline-checker	deny	Bash	PLUGIN/scripts/redline-gh.sh last-round 42
 # The GitHub agent's own reads (#147): read subcommands that role alone runs, so gh-all covers them and they are in no other
 # group. Each is allowed to the GitHub agent, refused to a role that holds gh-read, and inert in a session with no role, where
-# the permission prompt decides. No guard change added them; the last-round rows above must not change.
+# the permission prompt decides. No guard change added them; the last-round rows above must not change. posted-review was one
+# of them until #169, whose rows follow the GitHub agent's own for it.
 redline:redline-github	allow	Bash	PLUGIN/scripts/redline-gh.sh posted-review 42 1
-redline:redline-reviewer	deny	Bash	PLUGIN/scripts/redline-gh.sh posted-review 42 1
-redline:redline-shaper	deny	Bash	PLUGIN/scripts/redline-gh.sh posted-review 42 1
--	inert	Bash	PLUGIN/scripts/redline-gh.sh posted-review 42 1
+# posted-review (#169): the revise skill runs it at launch, in a session with no role, to map a round's inline comments to its findings by
+# GitHub's review id, so it is in GH_READ beside has-review: a role that holds gh-read and a session with no role may run it, a role without
+# gh-read may not. Until PR #168's round 4 by hand the first three rows read deny, deny and inert, as the reads the GitHub agent alone runs
+# still do above; those rows and the GitHub agent's own must not change.
+redline:redline-reviewer	allow	Bash	PLUGIN/scripts/redline-gh.sh posted-review 42 1
+redline:redline-shaper	allow	Bash	PLUGIN/scripts/redline-gh.sh posted-review 42 1
+-	allow	Bash	PLUGIN/scripts/redline-gh.sh posted-review 42 1
+redline:redline-plan-approver	allow	Bash	PLUGIN/scripts/redline-gh.sh posted-review 42 1
+redline:redline-standards-approver	deny	Bash	PLUGIN/scripts/redline-gh.sh posted-review 42 1
+redline:redline-checker	deny	Bash	PLUGIN/scripts/redline-gh.sh posted-review 42 1
+# The reads the GitHub agent alone still runs (#147), each decided as the group's comment above says.
 redline:redline-github	allow	Bash	PLUGIN/scripts/redline-gh.sh replied 42 901 REPO/agent-os/specs/x/redline/round-1-reply-R1-1.md
 redline:redline-reviewer	deny	Bash	PLUGIN/scripts/redline-gh.sh replied 42 901 REPO/agent-os/specs/x/redline/round-1-reply-R1-1.md
 -	inert	Bash	PLUGIN/scripts/redline-gh.sh replied 42 901 REPO/agent-os/specs/x/redline/round-1-reply-R1-1.md

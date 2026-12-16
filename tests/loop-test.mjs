@@ -6741,6 +6741,13 @@ function samePrefix(name, first, second, n) {
   // The Known limits item on the agent's own check loses each half as its read is closed.
   check('own reads: the README no longer says the agent checks for a reply it has posted by its own reading, and docs/running.md says the script does', !read('README.md').includes('The GitHub agent\'s own check for a reply it has already posted') && !read('docs', 'running.md').includes('is a model\'s reading of that output') && read('docs', 'running.md').includes('`replied` and `commented`'), 'README.md, Known limits; docs/running.md')
   check('own reads: the README no longer says the agent maps the comments after a post it skipped', !read('README.md').includes('its mapping after a post it skipped as already posted'), 'README.md, Known limits')
+  // The revise skill's step 3 (#169): a round's comments come from posted-review, as a full run's
+  // do after a post it skipped, and the skill maps nothing by how a body opens. The Known limits
+  // item that named the mapping is gone, and what an older release does is in docs/upgrading.md.
+  const reviseSkill = read('skills', 'redline-revise', 'SKILL.md')
+  const reviseRound = ((reviseSkill.split('3. **Thread IDs.**')[1] || '').split('   - **A human review.**')[0]) || ''
+  check('own reads: the revise skill reads a round\'s comments from posted-review, maps nothing itself and stops on a read that fails (#169)', reviseRound.includes('scripts/redline-gh.sh posted-review <pr> <N>`') && reviseRound.includes('each comment\'s `finding` to its `id`') && reviseRound.includes('never map one yourself, from another read or by how a body opens') && reviseRound.includes('or exit 2 stops the launch with its stderr line') && !reviseSkill.includes('review-comments') && !reviseRound.includes('whose body starts with'), reviseRound)
+  check('own reads: the README no longer lists the revise skill\'s mapping under Known limits, and the docs say who runs posted-review and what a release before 0.6.2 does (#169)', !read('README.md').includes('The revise skill maps a round\'s inline comments') && read('docs', 'upgrading.md').includes('**The revise skill\'s mapping (#169).**') && read('docs', 'scripts.md').includes('`/redline:redline-revise` runs `has-review` and `posted-review` for a Redline round'), 'README.md, Known limits; docs/upgrading.md; docs/scripts.md')
 }
 
 check('no prompt of any scenario holds a For the person section or asks for a forThePerson list', forThePerson.length === 0, forThePerson.slice(0, 5))
