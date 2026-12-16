@@ -71,8 +71,11 @@
 #   posted-review <n> <round>      the round's review as post-review printed it, for a post that
 #                                  has-review skipped (#147): {review_id, html_url, comments:
 #                                  [{id, finding, path, line, side, body}], moved: [{id}]}. The
-#                                  review is the one that is Redline's, as has-review tells one,
-#                                  whose first line is the round (the oldest, should two be). Its
+#                                  review is the one that carries the review's marker at its
+#                                  position (#146) and whose first line is the round (the oldest,
+#                                  should two be). A review with no marker, a teammate's or a
+#                                  round posted before 0.5.3, is never one, whatever lines it
+#                                  holds, though has-review takes it for the round. Its
 #                                  comments are its own root inline comments that open
 #                                  **R<round>-<k>** · , by GitHub's review id, so a teammate's
 #                                  comment that opens the same way, in a review of theirs or as a
@@ -967,11 +970,16 @@ case "$cmd" in
         need_int "$1" "pr number"
         need_int "$2" "round"
         # The round's review as post-review printed it (#147), for a post that has-review skipped:
-        # the review is Redline's as has-review tells one (#146), its comments are its own root
-        # inline comments, by GitHub's review id, each with the finding its body opens with, and
-        # a moved finding is one the body lists that has no such comment and whose marker sits
-        # below "### Not placed inline", as prior-findings reads one (#88). Nothing is taken by
-        # its shape from another review, a reply or a later line.
+        # the review carries the review's marker at its position (#146), its comments are its own
+        # root inline comments, by GitHub's review id, each with the finding its body opens with,
+        # and a moved finding is one the body lists that has no such comment and whose marker
+        # sits below "### Not placed inline", as prior-findings reads one (#88). Nothing is taken
+        # by its shape from another review, a reply or a later line. Only the marker tells the
+        # review, as in replied and commented: a run reads back only what it posted, and a run
+        # never crosses a version. has-review also takes a review with no marker that holds the
+        # workflow's whole lines, so for such a review it exits 0 and this read exits 1: the
+        # comments of a teammate's review written as a round are never handed on as the round's
+        # findings (#168, round 4).
         # The temp files are made in one folder the EXIT trap removes, so an interrupt while the
         # lists are read leaves none behind (#157, R1-4).
         scratch="$(mktemp -d "${TMPDIR:-/tmp}/redline-gh.XXXXXX")"
@@ -983,7 +991,7 @@ case "$cmd" in
         gh api --paginate --slurp "repos/{owner}/{repo}/pulls/$1/comments" | jq '[.[][]]' > "$comments_file" || exit 2
         posted="$(jq -n --slurpfile reviews "$reviews_file" --slurpfile comments "$comments_file" --argjson round "$2" "$MARKS$LINES"'
             $comments[0] as $all
-            | ([$reviews[0][] | select(redline_review($all) and review_round == $round)] | sort_by(.id) | first) as $r
+            | ([$reviews[0][] | select(((.body // "") | marked) == "review" and review_round == $round)] | sort_by(.id) | first) as $r
             | if $r == null then empty else
                 ($r | body_lines) as $b
                 | [$all[] | select(.in_reply_to_id == null and .pull_request_review_id == $r.id and ((.body // "") | test("^\\*\\*R\($round)-[0-9]+\\*\\* · ")))] as $own
@@ -995,7 +1003,7 @@ case "$cmd" in
                            | {id: $id}]}
               end')" || exit 2
         if [[ -z "$posted" ]]; then
-            echo "redline-gh.sh: no Redline round $2 review on pull request $1" >&2
+            echo "redline-gh.sh: no Redline round $2 review on pull request $1 carries the review's marker (a round posted before 0.5.3, or written by hand, has none)" >&2
             exit 1
         fi
         printf '%s\n' "$posted"

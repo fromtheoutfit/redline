@@ -81,8 +81,11 @@ The only door to GitHub. The reviewer, the shaper and the plan approver run its 
 #   posted-review <n> <round>      the round's review as post-review printed it, for a post that
 #                                  has-review skipped (#147): {review_id, html_url, comments:
 #                                  [{id, finding, path, line, side, body}], moved: [{id}]}. The
-#                                  review is the one that is Redline's, as has-review tells one,
-#                                  whose first line is the round (the oldest, should two be). Its
+#                                  review is the one that carries the review's marker at its
+#                                  position (#146) and whose first line is the round (the oldest,
+#                                  should two be). A review with no marker, a teammate's or a
+#                                  round posted before 0.5.3, is never one, whatever lines it
+#                                  holds, though has-review takes it for the round. Its
 #                                  comments are its own root inline comments that open
 #                                  **R<round>-<k>** · , by GitHub's review id, so a teammate's
 #                                  comment that opens the same way, in a review of theirs or as a

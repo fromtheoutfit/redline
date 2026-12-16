@@ -102,7 +102,11 @@
 # Round 1's body also lists a finding that has neither a comment nor a marker and quotes, under
 # Not placed inline, the marker of a finding that has its comment; round 1's review has a comment
 # that opens with no finding and holds an id on a later line, one that opens with another round's
-# id, and a reply that carries the review's own id; and round 2 was posted a second time.
+# id, and a reply that carries the review's own id; and round 2 was posted a second time, with
+# the marker. Rounds 5, 6 and 7 are a teammate's reviews with no marker, each written as a round
+# in one of the whole-line forms `has-review` takes: the scope sentence, an inline comment of its
+# own that opens as the round's finding does, and a finding's marker below Not placed inline
+# (#168, round 4).
 # Its threads hold the replies `replied` reads: two of round 1 that the script posted in the first
 # finding's thread; in the second finding's, a teammate's reply that opens `Redline round 1: `,
 # one of theirs that quotes the reply's marker in a fence, a round 11 reply of Redline's, and a
@@ -1660,11 +1664,18 @@ is "posted-review: each comment keeps its body, as post-review prints it" "$(jq 
 is "posted-review: the finding moved under Not placed inline is listed by its id; a marker quoted there for an id the body does not list, the marker of a finding that has its own comment, and a listed line with neither a comment nor a marker are not" "$(jq -c '.moved' <<<"$out")" '[{"id":"R1-3"}]'
 is "posted-review: the keys are post-review's" "$(jq -c 'keys' <<<"$out")" '["comments","html_url","moved","review_id"]'
 out="$(gh posted-review 38 2 2>"$WORK/err")"; code=$?
-is "posted-review: a round with no marker, as a release before 0.5.3 posted it, is read by its whole lines, as has-review reads it; of two reviews of the round, the older" "$code $(jq -c '[.review_id, [.comments[] | [.id, .finding]], .moved]' <<<"$out") $(gh has-review 38 2; echo $?)" '0 [3802,[[3821,"R2-1"]],[]] 0'
+is "posted-review: a round with no marker, as a release before 0.5.3 posted it, is not read, though has-review reads it by its whole lines: of two reviews of the round, the one that carries the marker (#168, round 4)" "$code $(jq -c '[.review_id, [.comments[] | [.id, .finding]], .moved]' <<<"$out") $(gh has-review 38 2; echo $?)" '0 [3804,[],[]] 0'
 out="$(gh posted-review 38 3 2>"$WORK/err")"; code=$?
 is "posted-review: a teammate's review whose first line is the round, with the marker quoted in a fence, is no round: exit 1, nothing printed, as has-review says" "$code [$out] $(gh has-review 38 3; echo $?)" "1 [] 1"
 has "posted-review: and one line on stderr names the round and the pull request" "$(cat "$WORK/err")" "redline-gh.sh: no Redline round 3 review on pull request 38"
 gh posted-review 38 9 >/dev/null 2>&1; is "posted-review: a round never posted exits 1" "$?" "1"
+out="$(gh posted-review 38 5 2>"$WORK/err")"; code=$?
+is "posted-review: a teammate's review with no marker that holds the round's first line and the scope sentence, which has-review takes for the round, is no round the script posted: exit 1, nothing printed (#168, round 4)" "$code [$out] $(gh has-review 38 5; echo $?)" "1 [] 0"
+is "posted-review: and the line on stderr says the review must carry the marker, and which rounds have none" "$(cat "$WORK/err")" "redline-gh.sh: no Redline round 5 review on pull request 38 carries the review's marker (a round posted before 0.5.3, or written by hand, has none)"
+out="$(gh posted-review 38 6 2>/dev/null)"; code=$?
+is "posted-review: nor is theirs with no marker that has its own inline comment opening as the round's finding does, so that comment is no finding's" "$code [$out] $(gh has-review 38 6; echo $?) $(jq -c '[.[] | select(.id == 3840) | [.pull_request_review_id, .in_reply_to_id, (.body | startswith("**R6-1** · "))]]' "$FIX/comments-38.json")" '1 [] 0 [[3806,null,true]]'
+out="$(gh posted-review 38 7 2>/dev/null)"; code=$?
+is "posted-review: nor is theirs with no marker that lists a finding and holds its marker below Not placed inline, so nothing is read as moved" "$code [$out] $(gh has-review 38 7; echo $?)" "1 [] 0"
 gh posted-review 99 1 >/dev/null 2>&1; is "posted-review: a failed read exits 2" "$?" "2"
 
 echo "# replied: a pass's reply already in a thread (#147)"

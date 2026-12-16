@@ -168,6 +168,8 @@ What changed is who reads. A release before 0.6.2 has the GitHub agent state eac
 
 From 0.6.2 each of those but the last is a read subcommand of `redline-gh.sh` (`replied`, `commented`, `posted-review`, `spec-status`, `record-status`), and the reviewer and the shaper read the title and the description themselves ([running.md](running.md), "What each reader takes"; [scripts.md](scripts.md)).
 
+**A round posted before 0.5.3.** It carries no marker, so `posted-review` exits 1 for it where `has-review` exits 0: the reads a run makes of its own posts (`posted-review`, `replied`, `commented`) take the marker alone (#168, round 4). A run never meets one, since it reads back only what it posted and a resume under another version is refused.
+
 **A run stopped under an older release.** A resume under another version is refused, as it has been since 0.5.1 ("A stopped run across a version change" above), so no step resumed under 0.6.2 meets a prompt of 0.6.1's: start the run fresh. The resume line itself reads differently from 0.6.2 for these steps. A resumed Finish comment is told to run `commented`, where it was told to read `pr-comments`. And a spec status or record status read that stopped as the workflow's own check of an answer not filled in is told that nothing was fixed by hand and to run the command again.
 
 ## What a template bump means

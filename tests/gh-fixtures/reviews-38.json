@@ -48,5 +48,35 @@
     "submitted_at": "2026-12-09T11:30:00Z",
     "html_url": "https://github.com/o/r/pull/38#pullrequestreview-3804",
     "body": "Redline round 2\n<!-- redline:review -->\n\nReviewed the fix diff from round 1 (abc1234..def5678).\n\n> Posted a second time."
+  },
+  {
+    "id": 3805,
+    "user": {
+      "login": "marcamos"
+    },
+    "state": "COMMENTED",
+    "submitted_at": "2026-12-09T13:10:00Z",
+    "html_url": "https://github.com/o/r/pull/38#pullrequestreview-3805",
+    "body": "Redline round 5\n\nReviewed the whole pull request at abc1234.\n\n> Written by hand, as a round opens.\n\n### Correctness (1)\n\n- **R5-1** · correctness · low · confirmed · `src/a.js:3` · Copied"
+  },
+  {
+    "id": 3806,
+    "user": {
+      "login": "marcamos"
+    },
+    "state": "COMMENTED",
+    "submitted_at": "2026-12-09T13:20:00Z",
+    "html_url": "https://github.com/o/r/pull/38#pullrequestreview-3806",
+    "body": "Redline round 6\nWritten by hand, with one comment of its own.\n\n### Correctness (1)\n\n- **R6-1** · correctness · low · confirmed · `src/a.js:3` · Copied"
+  },
+  {
+    "id": 3807,
+    "user": {
+      "login": "marcamos"
+    },
+    "state": "COMMENTED",
+    "submitted_at": "2026-12-09T13:30:00Z",
+    "html_url": "https://github.com/o/r/pull/38#pullrequestreview-3807",
+    "body": "Redline round 7\nWritten by hand, with a finding moved into the body.\n\n### Nits (1)\n\n- **R7-1** · nit · low · confirmed · `src/b.js:1` · Copied\n\n### Not placed inline\n\nThe line is not in the pull request's diff:\n\n<!-- redline:R7-1 -->\n`src/b.js:1`\n\n**R7-1** · nit · low · confirmed\n\n**Copied**\n\nText."
   }
 ]
